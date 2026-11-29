@@ -19,7 +19,7 @@
 | 文件 | 内容 | 核心节点 |
 |------|------|---------|
 | [Schema/剧情/](Schema/剧情/) | 叙事与剧情数据——每节点一文件 + 边.md | Event, SubEvent, Info, Cognition, Choice, StoryArc, Chapter, Section, LineAudio |
-| [Schema/角色美术/](Schema/角色美术/) | 角色域——每节点一文件 + 边.md | Character, AppearanceStyle, CostumeStyle, LanguageStyle, DesignSheet, IllusDesign, StandingIllustration |
+| [Schema/角色美术/](Schema/角色美术/) | 角色域——每节点一文件 + 边.md | Character, AppearanceStyle, CostumeStyle, LanguageStyle, DesignSheet, IllusDesign, StandingIllustration, StandingVideo |
 | [Schema/场景美术/](Schema/场景美术/) | 空间域——每节点一文件 + 边.md | Location, Spot, Scene, SceneLayer |
 | [Schema/声音/](Schema/声音/) | 角色如何从文字变成声音 + 场景 BGM——每节点一文件 + 边.md | VoiceDesign, BgmTrack |
 | ~~属性撰写规范.md~~（已分发并入各模块） | 内容规范随各模块字段表就地承载；跨域总则四条/vibe 四问/标签族纪律/反模式速查见本文末「属性撰写总则」节 | （横切全部模块） |
@@ -51,6 +51,7 @@
 - **DesignSheet** — 角色三视图设计稿（版本链：剪发等永久变更图生图新增版本，active_from 时间线分流）
 - **IllusDesign** — 着装适配立绘设计图（每 (DesignSheet, CostumeStyle) 组合一个）
 - **StandingIllustration** — 具体表情/动作的单张立绘
+- **StandingVideo** — 立绘的视频（首帧 = 该着装的锚点立绘，末帧 = 该立绘；每立绘至多 1 个，立绘批准后推进）
 
 **场景美术**
 - **Location** — 具体地点/游戏场景
@@ -100,6 +101,7 @@
 | outfit_for | CostumeStyle → IllusDesign | 1:N | ✅ | 着装→立绘设计图（每 (DesignSheet, CostumeStyle) 组合一个） |
 | appears_as | SubEvent → IllusDesign | N:N | ❌ | 演出段出场形象（直挂形象版本；写边时按 active_from 选版，读零推理；每 sub 每角色至多 1 条） |
 | expands_to | IllusDesign → StandingIllustration | 1:N | ✅ | 拓展表情/动作变体 |
+| produces | StandingIllustration → StandingVideo | 1:1 | ✅ | 立绘产出立绘视频（立绘更新级联作废重出） |
 | **场景美术** | | | | |
 | anchored_at | SubEvent → Scene | N:N | ❌ | 演出段机位归组（默认每段挂 1 个机位 Scene） |
 | part_of | Location → Spot | 1:N | ❌ | 空间从属（父→子；每 Spot 恰 1 入边） |
@@ -139,6 +141,7 @@ flowchart LR
         DesignSheet["DesignSheet"]
         IllusDesign["IllusDesign"]
         StandingIllus["StandingIllustration"]
+        StandingVideo["StandingVideo"]
     end
 
     subgraph 场景美术["场景美术"]
@@ -174,6 +177,7 @@ flowchart LR
     Choice -->|"option ❌ N:N"| Event
     StoryArc -->|"comprises ❌ N:M"| Event
     IllusDesign -->|"expands_to ✅ 1:N"| StandingIllus
+    StandingIllus -->|"produces ✅ 1:1"| StandingVideo
     Location -->|"part_of ❌ 1:N"| Spot
     Spot -->|"realizes ❌ 1:N"| Scene
     Scene -->|"has_layer ✅ 1:N"| SceneLayer
@@ -327,6 +331,7 @@ flowchart LR
     Costume["CostumeStyle<br/>连帽衫+工装裤"] -->|"outfit_for ✅ 1:N"| Illus1
     Illus1 -->|"expands_to ✅ 1:N"| Stand1["StandingIllustration<br/>微笑"]
     Illus1 -->|"expands_to ✅ 1:N"| Stand2["StandingIllustration<br/>生气"]
+    Stand1 -->|"produces ✅ 1:1"| Video1["StandingVideo<br/>入场视频"]
 ```
 
 > 立绘的表情/动作取材语言风格：经 `Character→has_voice_style→LanguageStyle` 反查（原 ref_style 直连边已删除）。
@@ -361,7 +366,7 @@ MATCH (c:Character) WHERE c.name='角色名' RETURN c.id AS id
 | DesignSheet | produces | IllusDesign |
 | IllusDesign | expands_to | StandingIllustration |
 | SubEvent | appears_as | IllusDesign |
-| StandingIllustration | — | （终端节点，无出边；剧情层的 `LineAudio -[:uses]->` 指向它，边定义见 [剧情/边.md](剧情/边.md)） |
+| StandingIllustration | produces | StandingVideo（终端节点，无出边）；它同时是剧情层 `LineAudio -[:uses]->` 的目标端，边定义见 [剧情/边.md](剧情/边.md) |
 
 > 带 * 的边（involved/has_info 定义见 [剧情/边.md](剧情/边.md)；has_voice_design 定义见 [声音/边.md](声音/边.md)）。
 
