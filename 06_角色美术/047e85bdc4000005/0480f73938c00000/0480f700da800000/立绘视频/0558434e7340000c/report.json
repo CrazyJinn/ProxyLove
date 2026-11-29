@@ -1,0 +1,608 @@
+{
+ "run": "R1Rqznomae_L39",
+ "frames": 39,
+ "fps": 24.0,
+ "seconds": 1.625,
+ "canvas": [
+  1024,
+  1664
+ ],
+ "motion": {
+  "top_y_min_max": [
+   138,
+   178
+  ],
+  "bottom_y_min_max": [
+   1644,
+   1647
+  ],
+  "left_x_min_max": [
+   48,
+   318
+  ],
+  "right_x_min_max": [
+   733,
+   815
+  ],
+  "diff_prev_total": 473.95,
+  "tail_mean": 0.99,
+  "key_color": [
+   1,
+   245,
+   0
+  ]
+ },
+ "key_params": {
+  "lo": 0.2,
+  "hi": 0.8,
+  "amin": 0.35,
+  "despill": true
+ },
+ "fidelity": {
+  "first": {
+   "rgb_mean": 7.307,
+   "rgb_p99": 50.0,
+   "iou": 0.9915,
+   "h_ratio": 1.0013,
+   "feet_dy": 1,
+   "cx_dx": 0.5
+  },
+  "last": {
+   "rgb_mean": 8.393,
+   "rgb_p99": 62.0,
+   "iou": 0.9905,
+   "h_ratio": 1.0,
+   "feet_dy": 0,
+   "cx_dx": 0.5
+  }
+ },
+ "shift": {
+  "last_dy_dx": [
+   0.04,
+   -0.038
+  ],
+  "first_dy_dx": [
+   0.004,
+   -0.02
+  ],
+  "residual_px": 0.073
+ },
+ "flags": [],
+ "align": {
+  "mode": "bbox",
+  "mode_reason": "眼到脚底 1098.5 / 同着装中位数 1083.9 = 1.013",
+  "ratio": 1.0134,
+  "k": 0.99934,
+  "eye_x": 487.24,
+  "eye_y_stand": 138.34,
+  "eye_y_anchor": 149.0,
+  "anchor_margins": {
+   "left": 242,
+   "right": 291,
+   "top": 11,
+   "bottom": 19
+  }
+ },
+ "generation": {
+  "seed": 20261414,
+  "exec_seconds": 715.8,
+  "wall_seconds": 716.5,
+  "mem_peak": {
+   "ram_free_min": 8.66,
+   "commit_left_min": 0.43,
+   "commit_limit_max": 45.45,
+   "vram_free_min": 0.93
+  },
+  "prompt_id": "57f55450-ce81-4f82-bac8-d9d71e65814e",
+  "status": "success"
+ },
+ "frames_detail": [
+  {
+   "i": 0,
+   "bbox": [
+    242,
+    138,
+    733,
+    1645
+   ],
+   "semi_pct": 0.56,
+   "psnr_vs_first": 30.59,
+   "psnr_vs_last": 11.7
+  },
+  {
+   "i": 1,
+   "bbox": [
+    242,
+    138,
+    733,
+    1645
+   ],
+   "semi_pct": 0.63,
+   "diff_prev": 1.91,
+   "psnr_vs_first": 30.82,
+   "psnr_vs_last": 11.72
+  },
+  {
+   "i": 2,
+   "bbox": [
+    242,
+    138,
+    733,
+    1645
+   ],
+   "semi_pct": 0.63,
+   "diff_prev": 0.89,
+   "psnr_vs_first": 30.68,
+   "psnr_vs_last": 11.72
+  },
+  {
+   "i": 3,
+   "bbox": [
+    242,
+    138,
+    733,
+    1645
+   ],
+   "semi_pct": 0.62,
+   "diff_prev": 0.85,
+   "psnr_vs_first": 30.66,
+   "psnr_vs_last": 11.72
+  },
+  {
+   "i": 4,
+   "bbox": [
+    242,
+    138,
+    733,
+    1645
+   ],
+   "semi_pct": 0.64,
+   "diff_prev": 0.86,
+   "psnr_vs_first": 30.58,
+   "psnr_vs_last": 11.72
+  },
+  {
+   "i": 5,
+   "bbox": [
+    242,
+    138,
+    733,
+    1645
+   ],
+   "semi_pct": 0.68,
+   "diff_prev": 1.92,
+   "psnr_vs_first": 30.75,
+   "psnr_vs_last": 11.72
+  },
+  {
+   "i": 6,
+   "bbox": [
+    241,
+    138,
+    733,
+    1645
+   ],
+   "semi_pct": 0.67,
+   "diff_prev": 1.22,
+   "psnr_vs_first": 30.54,
+   "psnr_vs_last": 11.72
+  },
+  {
+   "i": 7,
+   "bbox": [
+    240,
+    139,
+    733,
+    1645
+   ],
+   "semi_pct": 0.7,
+   "diff_prev": 2.1,
+   "psnr_vs_first": 29.78,
+   "psnr_vs_last": 11.72
+  },
+  {
+   "i": 8,
+   "bbox": [
+    236,
+    140,
+    737,
+    1645
+   ],
+   "semi_pct": 0.75,
+   "diff_prev": 8.61,
+   "psnr_vs_first": 24.01,
+   "psnr_vs_last": 11.69
+  },
+  {
+   "i": 9,
+   "bbox": [
+    228,
+    140,
+    745,
+    1645
+   ],
+   "semi_pct": 0.88,
+   "diff_prev": 14.74,
+   "psnr_vs_first": 20.46,
+   "psnr_vs_last": 11.69
+  },
+  {
+   "i": 10,
+   "bbox": [
+    210,
+    144,
+    761,
+    1645
+   ],
+   "semi_pct": 0.95,
+   "diff_prev": 23.41,
+   "psnr_vs_first": 17.61,
+   "psnr_vs_last": 11.67
+  },
+  {
+   "i": 11,
+   "bbox": [
+    192,
+    146,
+    770,
+    1645
+   ],
+   "semi_pct": 0.96,
+   "diff_prev": 20.64,
+   "psnr_vs_first": 16.48,
+   "psnr_vs_last": 11.68
+  },
+  {
+   "i": 12,
+   "bbox": [
+    158,
+    151,
+    778,
+    1645
+   ],
+   "semi_pct": 0.93,
+   "diff_prev": 22.45,
+   "psnr_vs_first": 15.61,
+   "psnr_vs_last": 11.71
+  },
+  {
+   "i": 13,
+   "bbox": [
+    118,
+    157,
+    785,
+    1645
+   ],
+   "semi_pct": 0.94,
+   "diff_prev": 22.48,
+   "psnr_vs_first": 14.92,
+   "psnr_vs_last": 11.72
+  },
+  {
+   "i": 14,
+   "bbox": [
+    64,
+    169,
+    799,
+    1645
+   ],
+   "semi_pct": 0.95,
+   "diff_prev": 33.49,
+   "psnr_vs_first": 14.54,
+   "psnr_vs_last": 11.72
+  },
+  {
+   "i": 15,
+   "bbox": [
+    48,
+    174,
+    803,
+    1645
+   ],
+   "semi_pct": 0.92,
+   "diff_prev": 24.39,
+   "psnr_vs_first": 14.2,
+   "psnr_vs_last": 11.75
+  },
+  {
+   "i": 16,
+   "bbox": [
+    52,
+    178,
+    811,
+    1645
+   ],
+   "semi_pct": 0.92,
+   "diff_prev": 25.59,
+   "psnr_vs_first": 13.45,
+   "psnr_vs_last": 11.89
+  },
+  {
+   "i": 17,
+   "bbox": [
+    78,
+    178,
+    815,
+    1645
+   ],
+   "semi_pct": 0.63,
+   "diff_prev": 26.71,
+   "psnr_vs_first": 12.99,
+   "psnr_vs_last": 12.16
+  },
+  {
+   "i": 18,
+   "bbox": [
+    160,
+    166,
+    809,
+    1647
+   ],
+   "semi_pct": 0.8,
+   "diff_prev": 43.22,
+   "psnr_vs_first": 13.2,
+   "psnr_vs_last": 12.95
+  },
+  {
+   "i": 19,
+   "bbox": [
+    216,
+    158,
+    795,
+    1647
+   ],
+   "semi_pct": 0.78,
+   "diff_prev": 32.11,
+   "psnr_vs_first": 13.06,
+   "psnr_vs_last": 13.47
+  },
+  {
+   "i": 20,
+   "bbox": [
+    242,
+    152,
+    777,
+    1646
+   ],
+   "semi_pct": 0.82,
+   "diff_prev": 32.3,
+   "psnr_vs_first": 12.75,
+   "psnr_vs_last": 14.19
+  },
+  {
+   "i": 21,
+   "bbox": [
+    260,
+    146,
+    757,
+    1645
+   ],
+   "semi_pct": 0.74,
+   "diff_prev": 32.99,
+   "psnr_vs_first": 12.34,
+   "psnr_vs_last": 15.42
+  },
+  {
+   "i": 22,
+   "bbox": [
+    290,
+    140,
+    755,
+    1645
+   ],
+   "semi_pct": 0.71,
+   "diff_prev": 41.95,
+   "psnr_vs_first": 12.0,
+   "psnr_vs_last": 19.2
+  },
+  {
+   "i": 23,
+   "bbox": [
+    304,
+    138,
+    761,
+    1645
+   ],
+   "semi_pct": 0.68,
+   "diff_prev": 20.06,
+   "psnr_vs_first": 11.91,
+   "psnr_vs_last": 21.98
+  },
+  {
+   "i": 24,
+   "bbox": [
+    314,
+    138,
+    765,
+    1645
+   ],
+   "semi_pct": 0.6,
+   "diff_prev": 14.05,
+   "psnr_vs_first": 11.83,
+   "psnr_vs_last": 25.78
+  },
+  {
+   "i": 25,
+   "bbox": [
+    318,
+    138,
+    765,
+    1645
+   ],
+   "semi_pct": 0.59,
+   "diff_prev": 6.44,
+   "psnr_vs_first": 11.81,
+   "psnr_vs_last": 28.67
+  },
+  {
+   "i": 26,
+   "bbox": [
+    318,
+    138,
+    765,
+    1645
+   ],
+   "semi_pct": 0.53,
+   "diff_prev": 4.13,
+   "psnr_vs_first": 11.8,
+   "psnr_vs_last": 30.32
+  },
+  {
+   "i": 27,
+   "bbox": [
+    318,
+    138,
+    765,
+    1645
+   ],
+   "semi_pct": 0.52,
+   "diff_prev": 1.21,
+   "psnr_vs_first": 11.8,
+   "psnr_vs_last": 30.35
+  },
+  {
+   "i": 28,
+   "bbox": [
+    318,
+    138,
+    765,
+    1645
+   ],
+   "semi_pct": 0.51,
+   "diff_prev": 1.02,
+   "psnr_vs_first": 11.8,
+   "psnr_vs_last": 30.36
+  },
+  {
+   "i": 29,
+   "bbox": [
+    318,
+    139,
+    765,
+    1645
+   ],
+   "semi_pct": 0.52,
+   "diff_prev": 0.98,
+   "psnr_vs_first": 11.8,
+   "psnr_vs_last": 30.28
+  },
+  {
+   "i": 30,
+   "bbox": [
+    318,
+    139,
+    765,
+    1645
+   ],
+   "semi_pct": 0.52,
+   "diff_prev": 1.58,
+   "psnr_vs_first": 11.8,
+   "psnr_vs_last": 30.55
+  },
+  {
+   "i": 31,
+   "bbox": [
+    318,
+    139,
+    765,
+    1645
+   ],
+   "semi_pct": 0.51,
+   "diff_prev": 0.97,
+   "psnr_vs_first": 11.8,
+   "psnr_vs_last": 30.46
+  },
+  {
+   "i": 32,
+   "bbox": [
+    318,
+    139,
+    765,
+    1644
+   ],
+   "semi_pct": 0.5,
+   "diff_prev": 0.95,
+   "psnr_vs_first": 11.8,
+   "psnr_vs_last": 30.45
+  },
+  {
+   "i": 33,
+   "bbox": [
+    318,
+    139,
+    765,
+    1644
+   ],
+   "semi_pct": 0.52,
+   "diff_prev": 0.97,
+   "psnr_vs_first": 11.8,
+   "psnr_vs_last": 30.39
+  },
+  {
+   "i": 34,
+   "bbox": [
+    318,
+    139,
+    765,
+    1644
+   ],
+   "semi_pct": 0.47,
+   "diff_prev": 1.71,
+   "psnr_vs_first": 11.79,
+   "psnr_vs_last": 30.12
+  },
+  {
+   "i": 35,
+   "bbox": [
+    318,
+    139,
+    765,
+    1644
+   ],
+   "semi_pct": 0.52,
+   "diff_prev": 2.09,
+   "psnr_vs_first": 11.8,
+   "psnr_vs_last": 30.37
+  },
+  {
+   "i": 36,
+   "bbox": [
+    318,
+    139,
+    765,
+    1644
+   ],
+   "semi_pct": 0.51,
+   "diff_prev": 1.0,
+   "psnr_vs_first": 11.8,
+   "psnr_vs_last": 30.23
+  },
+  {
+   "i": 37,
+   "bbox": [
+    318,
+    139,
+    765,
+    1644
+   ],
+   "semi_pct": 0.51,
+   "diff_prev": 0.97,
+   "psnr_vs_first": 11.8,
+   "psnr_vs_last": 30.23
+  },
+  {
+   "i": 38,
+   "bbox": [
+    318,
+    139,
+    765,
+    1644
+   ],
+   "semi_pct": 0.52,
+   "diff_prev": 0.99,
+   "psnr_vs_first": 11.8,
+   "psnr_vs_last": 30.16
+  }
+ ],
+ "rekeyed": "2026-11-29 15:16:01"
+}

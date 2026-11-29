@@ -1,0 +1,24 @@
+{
+ "run": "QZd8Dxzhdw_L39",
+ "frames": 39,
+ "seed": 20261424,
+ "seconds": 1.625,
+ "prompt_sha256": "fdea0600e9a949a68d6308cc2c9a7892a2c23517e3bfcc5c377a16d257a0f4b3",
+ "anchor_sha256": "b6623448bb994ef31209ca466fd63d691a337c0c513bfe903325dd01c3d2cd13",
+ "stand_sha256": "e53575bf5048e8412f0a37bd2e11c09b691ca2e323f99c202cfe6fa6df51693f",
+ "align_mode": "bbox",
+ "align_k": 1.00066,
+ "canvas": [
+  1024,
+  1664
+ ],
+ "top_pad": 128,
+ "key_color": "00FF00",
+ "model": {
+  "unet": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+  "clip": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+  "vae": "minimax_h3_video_vae_fp16.safetensors",
+  "steps": 20
+ },
+ "created": "2026-11-29 07:28:38"
+}

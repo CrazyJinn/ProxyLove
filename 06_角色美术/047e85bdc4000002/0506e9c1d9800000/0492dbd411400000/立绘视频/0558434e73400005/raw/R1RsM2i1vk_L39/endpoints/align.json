@@ -1,0 +1,57 @@
+{
+ "run": "R1RsM2i1vk_L39",
+ "canvas": [
+  1024,
+  1664
+ ],
+ "top_pad": 128,
+ "key_color": "00FF00",
+ "anchor": "06_角色美术/047e85bdc4000002/0506e9c1d9800000/0492dbd411400000/锚点.png",
+ "stand": "06_角色美术/047e85bdc4000002/0506e9c1d9800000/0492dbd411400000/立绘/R1RsM2i1vk.png",
+ "static": "99_game/assets/portraits/0513a564fa000000.png",
+ "mode": "bbox",
+ "mode_reason": "眼到脚底 1113.3 / 同着装中位数 1096.3 = 1.015",
+ "ratio": 1.0155,
+ "outfit_median": 1096.3,
+ "outfit_n": 9,
+ "k": 0.98338,
+ "stand_bbox": [
+  14,
+  1493,
+  268,
+  746
+ ],
+ "stand_person_h": 1479.0,
+ "game_scale": 0.81136,
+ "anchor_bbox_raw": [
+  10,
+  1514,
+  260,
+  761
+ ],
+ "anchor_bbox": [
+  15,
+  1493,
+  252,
+  745
+ ],
+ "anchor_person_h": 1478.0,
+ "anchor_margins": {
+  "left": 252,
+  "right": 278,
+  "top": 15,
+  "bottom": 42
+ },
+ "eye_x": 497.93,
+ "eye_x_yunet_stand": 498.1,
+ "eye_y_stand": 120.91,
+ "eye_y_anchor": 144.1,
+ "eye_y_anchor_measured": 144.99,
+ "feet_y": 1493,
+ "sha256": {
+  "anchor": "d3166c48b527e4b7e31ff0b730f087b576a46a077a14ae2d6802e10ac6f4919e",
+  "stand": "e6991fe9911cd80bc7b1aa60ff7d0276cb4f4c64c62db7f9eaac7739189b9b52"
+ },
+ "comfy_first": "char-stand-video/R1RsM2i1vk_L39/first.png",
+ "comfy_last": "char-stand-video/R1RsM2i1vk_L39/last.png"
+}
