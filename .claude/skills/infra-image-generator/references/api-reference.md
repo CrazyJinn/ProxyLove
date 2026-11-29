@@ -103,6 +103,6 @@ curl ... \
 
 | 模型 ID | 文生图 | 图生图 | 质量 | 说明 |
 |---------|:------:|:------:|------|------|
-| openai/gpt-image-2.5-sunburst | Y | Y | low/medium/high | 透明背景可用（需措辞+参数双在场，见 SKILL.md） |
+| openai/gpt-image-2.6-sunburst | Y | Y | low/medium/high | 透明背景可用（需措辞+参数双在场，见 SKILL.md） |
 
 > 错误码处理见 [SKILL.md](../SKILL.md) 的「错误处理」节（脚本已内置 429/5xx 自动重试）。
