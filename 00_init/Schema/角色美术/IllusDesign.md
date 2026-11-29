@@ -14,4 +14,6 @@
 
 **status 枚举**：`0` 待生成 → `10` 待审（图片完成即待审，单轮直推）→ `11` 批准
 
+> 本节点下还挂着这套着装的**锚点立绘**（一个 StandingIllustration 节点，`static=1`、`variant_label='平静'`、`expands_to` 入边）：角色穿这套着装、正面平静站姿的全身立绘，是这套着装所有立绘视频的首帧。占位随本节点建立（stager 建占位时一起建 / char-illus-designer 出设计图时 ensure 兜底），图由 `char-stand-designer` 出、dashboard 批准；状态与判据见 `.claude/scripts/standing_anchor.py` 与 [StandingIllustration.md](StandingIllustration.md)「锚点」一节。
+
 ---

@@ -23,9 +23,14 @@ tasks.json 格式（数组，每项一个变体）：
       "output_path": "06_角色美术/.../立绘/<variant>.png",
       "ref_image":   "06_角色美术/.../立绘设计图.png",
       "illus_id": "...", "voice_id": "...",                  # voice_id 已无用（ref_style 边已删，字段保留兼容旧 tasks）
+      "static": 1,                                           # 可选：锚点立绘（static=1）——透明校验之外多过一道锚点量测判据
       "tags": {"eye": "...", "brow": "...", "mouth": "...",
                "head_angle": "...", "hand": "...", "foot": "..."}
     }]
+
+锚点判据（static=1 的任务，与 standing_anchor.py submit 同一套）：1024×1536、人物占画高 ≥92%、透明、
+YuNet 找得到眼睛、与同着装已批准立绘的人物高中位数差 ≤4%（样本 ≥3 才比）、不偏绿。判据不过按透明
+不合格同样处理——覆盖重出（--retry 次），仍不过不写图。
 
 退出码：0 全部成功 / 1 部分或全部失败 / 2 任务文件不可用。
 汇总报告：stdout 末行 JSON（total/done/failed/results）。
@@ -33,6 +38,7 @@ tasks.json 格式（数组，每项一个变体）：
 import argparse
 import concurrent.futures as cf
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -44,6 +50,7 @@ OFOXAI = ROOT / ".claude" / "skills" / "infra-image-generator" / "scripts" / "of
 CYPHER = ROOT / ".claude" / "scripts" / "cypher_exec.py"
 
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(ROOT / ".claude" / "scripts"))
 from check_transparency import main as check_transparency  # noqa: E402
 
 GEN_TIMEOUT = 900   # 单次出图 subprocess 超时（秒）——释然级偶发慢单 10min+ 需容纳
@@ -87,28 +94,47 @@ def generate_once(t: dict) -> None:
         raise RuntimeError(f"ofoxai status={payload.get('status')}: {str(payload)[:300]}")
 
 
-def worker(t: dict, retry: int) -> dict:
-    """单个变体全流程：出图（含透明不合格重试）→ 校验 → 写图。任何失败不写 status。"""
+def anchor_check(t: dict, variants_cache: dict) -> tuple[bool, str]:
+    """锚点量测判据（static=1 的任务）：过 → (True, "")，不过 → (False, 问题串)。
+    variants_cache = {illus_id: (variants, yunet_ok)}，主线程预检时量好（YuNet 模型只找一次）。
+    幕色由 judge_anchor 自动选（绿/蓝），绿着装会落蓝幕——返回的问题串不区分。"""
+    import standing_anchor
+    m = standing_anchor.measure(str(ROOT / t["output_path"]), str(ROOT))
+    variants, yunet_ok = variants_cache.get(t["illus_id"], (None, False))
+    problems, _nd, _screen = standing_anchor.judge_anchor(m, variants, yunet_ok)
+    return (not problems), "；".join(problems)
+
+
+def worker(t: dict, retry: int, variants_cache: dict) -> dict:
+    """单个变体全流程：出图（含透明/锚点判据不合格重试）→ 校验 → 写图。任何失败不写 status。"""
     sid, label = t["stand_id"], t["variant_label"]
+    is_anchor = t.get("static") == 1
     result = {"stand_id": sid, "variant_label": label, "attempts": 0}
     try:
         for attempt in range(1 + retry):
             result["attempts"] = attempt + 1
             generate_once(t)
             rc = check_transparency([t["output_path"]])
-            if rc == 0:
-                break
-            print(f"[warn] {label}({sid}) 第 {attempt + 1} 次出图不透明（rc={rc}），重试", flush=True)
+            if rc != 0:
+                print(f"[warn] {label}({sid}) 第 {attempt + 1} 次出图不透明（rc={rc}），重试", flush=True)
+                continue
+            if is_anchor:
+                ok, why = anchor_check(t, variants_cache)
+                if not ok:
+                    print(f"[warn] {label}({sid}) 第 {attempt + 1} 次出图过不了锚点判据：{why}，重试", flush=True)
+                    continue
+            break
         else:
-            return {**result, "ok": False, "stage": "transparency",
-                    "error": f"透明校验连续 {1 + retry} 次未通过，未写图"}
+            stage = "transparency" if not is_anchor else "anchor_judge"
+            return {**result, "ok": False, "stage": stage,
+                    "error": f"{'锚点判据' if is_anchor else '透明校验'}连续 {1 + retry} 次未通过，未写图"}
         proc = subprocess.run([sys.executable, str(CYPHER), "--stdin", "--multi"],
                               input=build_write_cypher(t), capture_output=True, text=True,
                               cwd=str(ROOT), timeout=60)
         if proc.returncode != 0:
             return {**result, "ok": False, "stage": "write_graph",
                     "error": f"cypher rc={proc.returncode}: {proc.stderr.strip()[:300]}"}
-        print(f"[done] {label}({sid}) status=10", flush=True)
+        print(f"[done] {label}({sid}) status=10{'（锚点，判据已过）' if is_anchor else ''}", flush=True)
         return {**result, "ok": True}
     except subprocess.TimeoutExpired:
         return {**result, "ok": False, "stage": "generate", "error": f"出图超时 >{GEN_TIMEOUT}s"}
@@ -145,10 +171,21 @@ def main(argv) -> int:
     for f in pre_failures:
         print(f"[fail] {f['variant_label']}({f['stand_id']}) {f['error']}", flush=True)
 
+    # 锚点任务的取景样本预量（每着装一次，YuNet 只找一次；worker 里直接用）
+    variants_cache: dict = {}
+    if any(t.get("static") == 1 for t in runnable):
+        import standing_anchor
+        yunet_ok = os.path.exists(os.path.join(ROOT, standing_anchor.YUNET_REL))
+        for illus in sorted({t["illus_id"] for t in runnable if t.get("static") == 1}):
+            variants, probs = standing_anchor.measure_variants(illus, str(ROOT))
+            variants_cache[illus] = (variants, yunet_ok)
+            for p in probs:
+                print(f"[warn] 锚点取景样本（{illus}）：{p}", flush=True)
+
     results = []
     if runnable:
         with cf.ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
-            futures = {pool.submit(worker, t, args.retry): t for t in runnable}
+            futures = {pool.submit(worker, t, args.retry, variants_cache): t for t in runnable}
             for fut in cf.as_completed(futures):
                 results.append(fut.result())
 

@@ -64,13 +64,13 @@ OUTPUT_DIR="02_剧情数据"
 - **固有 Info 宿主查重（细化块机器项）**：新固有 Info 与该 Character 既有的固有 Info（`MATCH (c {id:'…'})-[:has_info]->(i:Info) RETURN i.title LIMIT 50`）语义重复 → 报错退回（防第二套重复设定），不改写；新固有 Info 的 title 含宿主名 → 就地改写去掉宿主名（如「Tony 是理发师」→「是理发师」）；
 - **Info 查重浅验证（2026-11-20 裁定：语义判断归生成端 event-ideator，本层不做语义对照）**：新 Info 的承载事件为图上既有时，其已有 `establishes→` 其他 Info → 该 I3 条目必须带显式「不同侧面」区分标注（reason/区分点），缺 → 报错退回；新 Info title 归一化（去空白/标点）与既有 Info 完全同名 → 拦。除此之外不设任何语义判断；
 - **Cognition 机器项（认知条目，契约见 [Cognition.md](../../../00_init/Schema/剧情/Cognition.md)）**：type 枚举（KNOWS/BELIEVES/SUSPECTS/DOUBTS）；title 条件必填——所信命题 ≠ Info title 时必填、= 事实时不填（填即复述，违规改写为 null）；**认知三元不重复**（认知编年史：同一 (Character, Info) 多条并存合法，仅同 (Character, Info, forms 锚事件或「前史」) 三元重复才报错退回——现查图已有同锚条目即拦）；态度转变 = **追加新条目**（新 Cognition + 三边，forms 锚转变事件，旧条零改动——无任何 SET/DELETE 改写语句）；**主语换挂**（认知归属人 A→B）在新条目照建后于汇报提示「建议摘除旧主语链（dashboard 人工执行）」——删边类不进建议 JSON；**forms 可选、有口径**——指向事件 Info（有 establishes）的认知必须 ≥1 条 forms；**无 forms = 前史认知**（开篇前就知道），只能指向固有 Info（挂 has_info、无 establishes），指向事件 Info 却无 forms → 报错退回；**宿主不给自己建认知**（持有者同时是所指固有 Info 的宿主 → 报错退回）；**锚事件 condition**——establishes 与 forms 的锚事件挂 condition（choice 表达式分支事件）**照常放行**：图是 run 无关的，有效性由跑团端按周目已选支线过滤（跨支不泄漏——非本支锚的认知对其他支线的 run 不可见，见 [Event.md](../../../00_init/Schema/剧情/Event.md) condition 求值口径）；**不查 type×title 映射**（语义表是写作参考非门禁）；
-- 表外字段一律不写：占位 Character 只 name/vibe（细化块有 priority 则加写）、Location 只 name/description/**priority（占位恒 P3）**、Spot 只 name/kind/description、Scene 只 name/scene_type/status=0、CostumeStyle 只 name/vibe/status=0、IllusDesign 只 status=0。
+- 表外字段一律不写：占位 Character 只 name/vibe（细化块有 priority 则加写）、Location 只 name/description/**priority（占位恒 P3）**、Spot 只 name/kind/description、Scene 只 name/scene_type/status=0、CostumeStyle 只 name/vibe/status=0、IllusDesign 只 status=0、StandingIllustration（锚点占位，随 IllusDesign 占位同建）只 variant_label='平静'/static=1/status=0。
 
 **各来源创作域红线**（越域条目报错退回，不改写；混合定稿按条目域各查各的）：
 
 - ideator：不建 SubEvent/Spot/Scene/CostumeStyle/IllusDesign/Choice，不改既有节点属性（I5 的 StoryArc.description 与 I6 的 Event.description 除外——后者仅盘点支线分界契约修正场景：剥 Info 复述/补行为名义/删时间措辞，reason 必含 before/after 摘要）；
 - refiner（I1 细化块）：只产 Character.priority、at 边（type=居住/工作，挂保留名占位或点名轮既有 Location id）、基础固有 Info + has_info 边（节点标签 `Info`）；不建 Event/事件 Info/Choice/Spot/Scene/SubEvent/CostumeStyle/IllusDesign，不改 vibe/name/事件条目；
-- stager：不建 Event/Info/Choice/Location/Character；Event 直挂 anchored_at/appears_as 为违规（EA5）；
+- stager：不建 Event/Info/Choice/Location/Character；Event 直挂 anchored_at/appears_as 为违规（EA5）；建 IllusDesign 占位时必须同时建它的锚点占位（StandingIllustration static=1 + expands_to，见模板——R6 lint 会拦）；
 - novelist（N1）：只提新 Event/Info + 定位边（occurs_at/involved/leads_to/establishes）与认知条目（has_cognition/about/forms），**禁改既有实体属性、禁夹带校验节点、不建固有 Info**。
 
 **违例处置**：可无损改写的（措辞越界、格式、序号、转义）就地改写，**before/after 逐条记入汇报**；改写会改变叙事语义的 → 停下问用户。
@@ -108,7 +108,7 @@ OUTPUT_DIR="02_剧情数据"
 - **执行机制**：
   1. JSON 内全部 cypher 按序写入 `.tmp/consumer/<主题>_执行.cypher`（每语句 `;` 结尾、依赖有序）；
   2. `cypher_exec.py -f <file> --multi` **单事务**执行——全成或全败无半写状态，MERGE 幂等可安全重跑；
-  3. **读回验证**（写后必读回）：逐类节点/边 MATCH 计数对照 JSON 条目数；抽查 refines sync=true、anchored_at/appears_as 挂 SubEvent 不挂 Event、占位节点最小启动集与 status=0；
+  3. **读回验证**（写后必读回）：逐类节点/边 MATCH 计数对照 JSON 条目数；抽查 refines sync=true、anchored_at/appears_as 挂 SubEvent 不挂 Event、占位节点最小启动集与 status=0、每个新建 IllusDesign 下恰有一个 static=1 的锚点占位；
   4. 验证通过 → 删临时文件（`.tmp/` 用后即删）；验证不符 → 保留临时文件并报路径。
 - **失败处置**：事务失败或读回不符 → 原样报错停下，**不擅自重试、不擅自修补**——修复决策交用户（可改共识/定稿重走，或人工 dashboard 处置）。
 - **与 dashboard 通道幂等共存**：雪花 id 固定 + MERGE + `ON CREATE SET`——即使执行后 dashboard 再采纳同一 JSON 也不会重复建节点；两通道互不冲突。
@@ -193,6 +193,9 @@ MATCH (ch:Character {id:'<char_id>'}) MATCH (cs:CostumeStyle {id:'<snowflake>'})
 // IllusDesign 占位——节点本体
 CREATE (idn:IllusDesign {id:'<snowflake>'}) SET idn.status=0;
 MATCH (cs:CostumeStyle {id:'<cs_id_既有或上方占位>'}) MATCH (idn:IllusDesign {id:'<snowflake>'}) MERGE (cs)-[r:outfit_for]->(idn) ON CREATE SET r.sync=true;
+// 锚点占位——每套着装恰一个（平静 · static=1，立绘视频首帧；固定姿势由 char-illus-designer 出设计图时经 standing_anchor.py ensure 补齐）
+CREATE (an:StandingIllustration {id:'<snowflake>'}) SET an.variant_label='平静', an.static=1, an.status=0;
+MATCH (idn:IllusDesign {id:'<snowflake_同上>'}) MATCH (an:StandingIllustration {id:'<snowflake_同上>'}) MERGE (idn)-[r:expands_to]->(an) ON CREATE SET r.sync=true;
 // SubEvent：本体+refines 一体语句；anchored_at / appears_as 各自独立语句
 MATCH (e:Event {id:'<parent_id>'})
 MERGE (sub:SubEvent {id:'<snowflake>'})

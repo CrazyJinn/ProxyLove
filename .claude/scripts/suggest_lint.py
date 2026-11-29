@@ -30,6 +30,10 @@ re.split(r";[ \t]*(?:\\r?\\n|$)")（不复用 cypher_exec.split_cypher_statement
   R5_unsupported_clause      含 WITH/UNWIND/FOREACH/CALL/LOAD CSV/$param（字符串与
                              注释剥离后判定）→ FAIL（不支持形态，fail-closed 要求
                              改写；逃生口 = dashboard Cypher 控制台，不经本护栏）
+  R6_illus_without_anchor    条目级：新建了 IllusDesign 节点，却没有同时新建锚点占位
+                             （StandingIllustration，static=1）并用 expands_to 挂边 → FAIL
+                             （每套着装恰一个锚点，建着装占位时一起建；2026-11-29 约定）。
+                             只引用既有 IllusDesign（MATCH 绑定后挂边）不触发
 
 防误报关键语义：
   - MERGE 节点模式绑定的变量，在同语句后续 MERGE 边中裸引用合法（正确写法即此形态）；
@@ -160,6 +164,7 @@ RULE_R3A = "R3a_semicolon_in_string"
 RULE_R3B = "R3b_semicolon_not_at_eol"
 RULE_R4 = "R4_bare_merge_node"
 RULE_R5 = "R5_unsupported_clause"
+RULE_R6 = "R6_illus_without_anchor"
 
 MSG_R1 = ("边 pattern 端点变量 `{var}` 未在本语句内声明——`;` 分隔的语句间变量不延续，"
           "MERGE/CREATE 会挂错节点或新建幽灵节点。修法：把该端点写成本语句内的 "
@@ -173,6 +178,10 @@ MSG_R3B = ("分号后同行还有内容——dashboard 按『;+换行』拆条�
 MSG_R4 = "裸 MERGE 节点（无标签）违反 cypher_exec 硬约束 4——必须 MERGE (n:Label {{…}})。"
 MSG_R5 = ("语句含建议 JSON 不支持的子句（WITH/UNWIND/FOREACH/CALL/LOAD CSV/$param）——"
           "请改写为自包含的常规 CREATE/MATCH/MERGE/SET/DELETE 语句。")
+MSG_R6 = ("本条目新建了 IllusDesign 节点，但没有同时新建它的锚点占位——每套着装恰一个锚点"
+          "（StandingIllustration，variant_label='平静'，static=1，status=0），建着装占位时一起建"
+          "（CREATE 节点 + MERGE (idn)-[:expands_to {sync:true}]->(an) 挂边，模板见 suggest-consumer 的 stager 域）。"
+          "只引用既有 IllusDesign（MATCH 绑定后挂边）不触发本规则。")
 
 # ── pattern 提取（在 mask 后文本上）──
 
@@ -218,6 +227,46 @@ def _parse_node(inner: str):
     var, props = m.group(1), m.group(2)
     has_label = ": " in inner or bool(re.search(r":\s*[A-Za-z_]", inner))
     return (var, has_label, props is not None)
+
+
+def _label_of(inner: str):
+    """节点模式内层的标签名（无标签 → None）。"""
+    m = re.match(r"\s*[A-Za-z_]\w*\s*:\s*([A-Za-z_]\w*)", inner)
+    return m.group(1) if m else None
+
+
+def _created_standalone_labels(masked: str) -> set:
+    """CREATE / MERGE 治理的独立节点模式（不在边 pattern 内）的标签集合（R6 用）。"""
+    clauses = _clause_walk(masked)
+    path_spans = [(m.start(), m.end()) for m in _PATH_RE.finditer(masked)]
+    labels = set()
+    for nm in re.finditer(r"\(([^()]*)\)", masked):
+        if any(s <= nm.start() < e for s, e in path_spans):
+            continue
+        if not _parse_node(nm.group(1)):
+            continue
+        if _governing_at(clauses, nm.start()) in ("CREATE", "MERGE"):
+            lbl = _label_of(nm.group(1))
+            if lbl:
+                labels.add(lbl)
+    return labels
+
+
+def _r6_check(stmts: list, masked_stmts: list) -> tuple:
+    """R6：条目内有新建 IllusDesign 节点的语句，就必须同时有
+    ① 新建锚点占位的语句（CREATE/MERGE 独立节点 StandingIllustration，含 static=1）
+    ② expands_to 挂边语句（MERGE 边）。返回 (第一条建 IllusDesign 的语句下标 | None, 是否通过)。"""
+    illus_idx = [i for i, ms in enumerate(masked_stmts)
+                 if "IllusDesign" in _created_standalone_labels(ms)]
+    if not illus_idx:
+        return None, True
+    has_anchor = any(
+        "StandingIllustration" in _created_standalone_labels(ms)
+        and re.search(r"static\s*=\s*1", ms)
+        for ms in masked_stmts)
+    has_edge = any(
+        re.search(r"\bMERGE\b[^;]*:\s*expands_to\s*\]", ms) for ms in masked_stmts)
+    return illus_idx[0], (has_anchor and has_edge)
 
 
 def lint_statement(stmt: str) -> dict:
@@ -288,7 +337,7 @@ def lint_statement(stmt: str) -> dict:
 
 
 def lint_cypher(text: str) -> list:
-    """整段 cypher：R3 全文级（按分号位置归属语句）+ 拆条后逐语句 R1/R2/R4/R5。"""
+    """整段 cypher：R3 全文级（按分号位置归属语句）+ 拆条后逐语句 R1/R2/R4/R5 + 条目级 R6。"""
     text = text.strip().rstrip(";")
     stmts = split_statements(text)
     # 各语句在原文中的起始 offset（用于 R3 违规归属）
@@ -298,6 +347,13 @@ def lint_cypher(text: str) -> list:
         offsets.append(idx if idx >= 0 else cursor)
         cursor = idx + len(s)
     results = [lint_statement(s) for s in stmts]
+    # R6（条目级，2026-11-29 锚点占位约定）：新建 IllusDesign 必须同时建锚点占位 + expands_to 挂边
+    r6_idx, r6_ok = _r6_check(stmts, [mask(s) for s in stmts])
+    if r6_idx is not None and not r6_ok:
+        results[r6_idx]["violations"].append({
+            "rule": RULE_R6, "var": "", "at": results[r6_idx]["preview"], "message": MSG_R6,
+        })
+        results[r6_idx]["status"] = "FAIL"
     for pos, where in _scan_semicolons(text):
         if where == "in_string":
             rule, msg = RULE_R3A, MSG_R3A
@@ -462,6 +518,19 @@ SELFTEST_CASES = [
     ("with_clause_fail", "MATCH (n:Event {id:'X3'}) WITH n MERGE (m:Info {id:'X4'});\n", [RULE_R5]),
     ("semicolon_same_line_fail", "CREATE (a:X {id:'1'}); CREATE (b:Y {id:'2'});\n", [RULE_R3B]),
     ("semicolon_in_string_fail", "CREATE (a:X {id:'3'}) SET a.d='半角;分号';\n", [RULE_R3A]),
+    # R6：建 IllusDesign 必须同时建锚点占位 + expands_to 挂边
+    ("r6_illus_without_anchor_fail",
+     "CREATE (idn:IllusDesign {id:'IL9'}) SET idn.status=0;\n"
+     "MATCH (cs:CostumeStyle {id:'CS9'}) MATCH (idn:IllusDesign {id:'IL9'}) MERGE (cs)-[r:outfit_for]->(idn) ON CREATE SET r.sync=true;\n",
+     [RULE_R6]),
+    ("r6_illus_with_anchor_pass",
+     "CREATE (idn:IllusDesign {id:'IL8'}) SET idn.status=0;\n"
+     "CREATE (an:StandingIllustration {id:'AN8'}) SET an.variant_label='平静', an.static=1, an.status=0;\n"
+     "MATCH (idn:IllusDesign {id:'IL8'}) MATCH (an:StandingIllustration {id:'AN8'}) MERGE (idn)-[r:expands_to]->(an) ON CREATE SET r.sync=true;\n",
+     []),
+    ("r6_reference_only_pass",
+     "MATCH (sub:SubEvent {id:'SUB9'}) MATCH (il:IllusDesign {id:'IL7'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false;\n",
+     []),
 ]
 
 

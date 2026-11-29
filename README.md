@@ -82,8 +82,9 @@ sequenceDiagram
 | 节点 | 进入待审 | 批准解锁的下游 |
 |------|---------|-----------------|
 | DesignSheet | 图片完成 → 10 | IllusDesign |
-| IllusDesign | 图片完成 → 10 | StandingIllustration（选绘沿 SubEvent→appears_as→expands_to 取形象；plot-design 按 uses 边推进立绘） |
-| StandingIllustration | 图片完成 → 10 | 无下游；作为发布前置（质量确认） |
+| IllusDesign | 图片完成 → 10（同一次给这套着装 **ensure 锚点占位**：StandingIllustration `static=1`、`variant_label='平静'`，status=0 不出图） | StandingIllustration（选绘沿 SubEvent→appears_as→expands_to 取形象；plot-design 按 uses 边推进立绘——含锚点立绘） |
+| StandingIllustration | 图片完成 → 10 | StandingVideo（立绘批准后由 char-stand-video 推进：首帧 = 该着装的锚点立绘，末帧 = 该立绘；调度方待定）；同时作为发布前置（质量确认） |
+| StandingVideo | 绿底原视频完成 → 10（在 dashboard 看原视频批 / 驳） | 图上无下游；批准后由 `standing-video-finish` 抠像并装进 `99_game`（驳回 10→-1 回 `char-stand-video` 重出） |
 | SceneLayer | 图片完成 → 10 | 无下游；作为发布前置 |
 | VoiceDesign | 候选+试听落盘即写 `10`（无 submit 步；`candidates_path` 非空=候选待选，dashboard 试听「采用」固化 ref 后仍 10 走二审） | `11` → 节级配音（section-voice-publisher 要求 VoiceDesign=11） |
 | Section（定稿态） | 定稿审：创建 `0`（编排就绪待定稿）→ dialoguer 产出 台词.ink 直写 `10` 定稿待审 → 人工批准 `11`；驳回 `10→-1` 重走 dialoguer；-1 亦来自素材 stale 重产/级联；**编辑保存即 11**（人工编辑免审） | `11`（已批）→ 节级拆分+配音 + 该节立绘推进 |
@@ -238,7 +239,7 @@ sequenceDiagram
     Note over A: ⏸ 待审 → 批准 11（见 §2 审批流程）
 
     A->>S4: Skill char-illus-designer char_id 2
-    S4-->>A: IllusDesign → 10 待审
+    S4-->>A: IllusDesign → 10 待审<br/>+ 该着装的锚点占位（平静立绘 static=1，status=0；图由 char-stand-designer 出）
     Note over A: ⏸ 待审 → 批准 11（见 §2 审批流程）
     end
 
@@ -433,8 +434,10 @@ sequenceDiagram
 | char-voice-design | ② 声音设计（与着装并列） | 角色基线音色多候选设计（instruct ≤60 字 + 统一长句 ref_text → 3 候选 ref + 每候选 3 情绪试听，dashboard 试听「采用」固化） | `14_声音设计/<char_id>/candidates/` + `ref.wav`（hexid 目录） | ✅ |
 | bgm-designer | 场景 BGM（scene-design 编排，亦可用户直触） | 缺口自行兜底建 BgmTrack + 生成音乐描述文字给用户 → 用户外部工具手动产 wav 归档 `13_BGM/<bgm_id>/<bgm_id>.wav`（hexid 目录）→ 检测置 2（Scene-has_bgm->BgmTrack 1:1） | BgmTrack vibe/prompt + `13_BGM/<bgm_id>/<bgm_id>.md` 文档 + wav | ✅ |
 | char-design-sheet | ③ 三视图 | 外貌底图设计（参考图图生图：dashboard 上传的真人参考照片 + AppearanceStyle 补充特征，冲突以属性为准） | DesignSheet prompt + 图 | ✅ |
-| char-illus-designer | ④ 立绘设计图 | 着装适配立绘（图生图） | IllusDesign prompt + 图 | ✅ |
+| char-illus-designer | ④ 立绘设计图（+ 锚点占位） | 着装适配立绘（图生图）；设计图保存后给这套着装**建锚点占位**（`standing_anchor.py ensure`：平静立绘 `static=1`、立绘视频的首帧——只建节点不出图）。认领 stager 建的 IllusDesign 占位不建重复节点；设计图重出时把锚点置 -1 跟着重出。每套着装 1 张付费出图（锚点图归 char-stand-designer） | IllusDesign prompt + 图 + 该着装的锚点占位节点 | ✅ |
 | char-stand-designer | ⑤ 立绘变体 | 表情/动作变体（图生图），stand_id 按需模式（变体需求由 section-voice-publisher 配音判断期选绘兜底建缺口，vibe 含变体调性） | StandingIllustration prompt + 图 | ✅（plot-design 直调） |
+| char-stand-video | ⑤′ 立绘视频（生成） | 锚点 → 立绘的首尾帧视频（本机 ComfyUI + MiniMax H3；首帧是该着装的锚点立绘节点 `static=1`——图由 char-stand-designer 出、dashboard 批准（11 才能用），本 skill 只做前置检查、不出任何图）→ 原片自检（在绿底原片上量指标，人带着复查表去批）→ 复查，**到 status=10 为止**，入参立绘 id / 视频 id / 节 id（沿 uses 展开），调度方待定、目前用户直触 | StandingVideo prompt + 绿底原视频 + 原片（帧与视频不入 git） | ✅ |
+| standing-video-finish | ⑤″ 立绘视频（批准之后） | dashboard 批准（10→11）之后：抠像（抠像出来的就是成品帧，不回贴、不替换首尾帧）→ 写 frames_path → 装进正式游戏的雪碧图与清单 → headless 自动检查；顺带把被驳回 / 作废的条目从游戏里下架；入参可选（视频 / 立绘 / 节 id，不给 = 全部），不审批、不改 status | 成品帧 + `99_game/` 立绘动画雪碧图与清单 | ✅（只写 frames_path） |
 | char-prompt-assembler | 纯产出 | 组装角色提示词（四种模式：模式A/A-delta/B/C） | prompt 文件 | ❌ |
 
 ### 场景美术层（Location → SceneLayer）
@@ -493,7 +496,9 @@ sequenceDiagram
 │       ├── 参考图.jpg                # Character.ref_image_path 锚定
 │       └── <ds_id>/                  # hexid(DesignSheet.id)：prompt.md + 设计图.png（多版本各得独立目录）
 │           └── <costume_id>/         # hexid(CostumeStyle.id)：prompt.md + 立绘设计图.png
-│               └── 立绘/             # StandingIllustration：<stand_id>.md + <stand_id>.png（运行时立绘键=hexid(stand_id)）
+│               ├── 立绘/             # StandingIllustration：<stand_id>.md + <stand_id>.png（运行时立绘键=hexid(stand_id)）
+│               ├── 立绘/<hexid>.png|.md  # 表情变体 + 这套着装的锚点立绘（平静 · static=1，立绘视频的首帧；占位 char-illus-designer 建、图 char-stand-designer 出）
+│               └── 立绘视频/          # StandingVideo：<video_id>/prompt.md + run.json + report.json（入库）+ video.mp4 + frames/ + raw/（不入 git）
 │
 ├── 07_场景美术/                      # 场景美术产出（目录=hexid 段：location→spot→scene）
 │   └── <location_id>/                # hexid(Location.id)
@@ -516,7 +521,9 @@ sequenceDiagram
 │
 └── 99_game/                          # Godot 4.3+ 游戏运行时（chapter-publisher 发布目标）
     ├── assets/                       # portraits / scenes / bgm / voices / sfx（发布期按 status=11 收录；文件名=hexid 键）
+    │   └── portraits_anim/           # 立绘动画雪碧图（standing-video-finish 装进来的，不经 chapter-publisher）
     ├── data/chapters/                # 发布后的章节剧本 JSON（<hexid(chapter_id)>.json，ScriptInterpreter 消费）
+    ├── data/portrait_anims.json      # 立绘动画清单（独立于 manifest.json；Game.gd 的立绘层 AnimPortraitLayer 读它）
     ├── scenes/                       # Godot 场景
     ├── scripts/                      # autoload / data / scenes / ui / util
     ├── tools/                        # validate_chapter.py（数据校验，无需 Godot）

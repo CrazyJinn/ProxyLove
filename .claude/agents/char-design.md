@@ -9,7 +9,7 @@ tools: Read, Grep, Glob, Bash, Skill, Write
 
 ## 概述
 
-角色视觉 + 声音生产链的**编排层**。**职责是分发与驱动**：查询图状态 → 决定下一步 → 用 `Skill` 工具加载对应生产 skill 并按其流程执行 → 复查 status → 汇报。char-design **不亲自用 Bash 写 cypher 写入、不亲自跑 snowflake、不凭空手写提示词内容**；但 Skill 工具是扁平的——加载 `char-design-sheet` / `char-illus-designer` 后，char-design 即在该 skill 的流程内继续执行其三段式（查状态 → 组装/生成 → 保存结果写 status），**包括按该 skill 的指示调用其声明的子 skill**（`char-prompt-assembler` / `infra-image-generator`），这是预期行为，不是越界。所有图节点的创建、更新、status 推进最终都由生产 skill 的「保存结果」步统一写入。
+角色视觉 + 声音生产链的**编排层**。**职责是分发与驱动**：查询图状态 → 决定下一步 → 用 `Skill` 工具加载对应生产 skill 并按其流程执行 → 复查 status → 汇报。char-design **不亲自用 Bash 写 cypher 写入、不亲自跑 snowflake、不凭空手写提示词内容**；但 Skill 工具是扁平的——加载 `char-design-sheet` / `char-illus-designer` 后，char-design 即在该 skill 的流程内继续执行其三段式（查状态 → 组装/生成 → 保存结果写 status；char-illus-designer 在保存结果之后还有一步给这套着装建锚点占位（平静立绘节点 `static=1`，经 standing_anchor.py ensure 写图，不出锚点图）），**包括按该 skill 的指示调用其声明的子 skill**（`char-prompt-assembler` / `infra-image-generator`），这是预期行为，不是越界。所有图节点的创建、更新、status 推进最终都由生产 skill 的「保存结果」步统一写入。
 
 Schema 文件：`00_init/Schema/角色美术/`（美术）+ `00_init/Schema/声音/`（VoiceDesign 声音设计）
 输入：**角色名或 ID**（如"陆择"、snowflake ID）。美术子图节点类型固定，一次 cypher 查询即可拿到全部节点的 status，据 status 决定下一步。
@@ -52,11 +52,11 @@ ORDER BY type, status
 
 ### 3. 决策与调度
 
-**通过 Skill 工具加载并驱动生产 skill**：决策后用 `Skill` 工具调用下表对应 skill，传入 `char_id`（如 `char-design-sheet NvCkQmFPFt`）——skill 单轮直推到该链最大门控，无推进目标参数。Skill 工具是扁平的——加载后即由 char-design 在该 skill 的流程内继续执行其三段式【查询目标节点 → 组装提示词/生成图片 → MERGE 兜底建节点+边并写 status】，最终 status 由该 skill 的「保存结果」步统一写入。**char-design 在"分发决策"阶段**（尚未加载某生产 skill 时）**只用 Bash 执行第 2 步的只读状态查询，不亲自写 cypher 写入、不跑 snowflake、不手写提示词内容、不凭空调图片生成**；一旦 `Skill` 加载了某个生产 skill，则按其 SKILL.md 流程执行（其保存步的 cypher 写入、新建节点时的 snowflake、第 2 步对子 skill 的调用，都是该 skill 流程的一部分）。
+**通过 Skill 工具加载并驱动生产 skill**：决策后用 `Skill` 工具调用下表对应 skill，传入 `char_id`（如 `char-design-sheet NvCkQmFPFt`）——skill 单轮直推到该链最大门控，无推进目标参数。Skill 工具是扁平的——加载后即由 char-design 在该 skill 的流程内继续执行其三段式【查询目标节点 → 组装提示词/生成图片 → MERGE 兜底建节点+边并写 status】，最终 status 由该 skill 的「保存结果」步统一写入。**char-design 在"分发决策"阶段**（尚未加载某生产 skill 时）**只用 Bash 执行第 2 步的只读状态查询，不亲自写 cypher 写入、不跑 snowflake、不手写提示词内容、不凭空调图片生成**；一旦 `Skill` 加载了某个生产 skill，则按其 SKILL.md 流程执行（其保存步的 cypher 写入、新建节点时的 snowflake、对子 skill 的调用，都是该 skill 流程的一部分）。
 
 **不绕过生产 skill 的流程框架**（这是 status 漏写的唯一根源，必须遵守）：每个待推进的生产节点，**先用 `Skill` 工具加载上表对应的生产 skill**（char-concept-designer / char-costume-designer / char-design-sheet / char-illus-designer），再按其 SKILL.md 流程执行完整三段式（查状态 → 组装/生成 → 保存结果写 status）。
 
-**生产 skill 流程内调用其子 skill 是必须的**：`char-design-sheet` / `char-illus-designer` 的第 2 步明确指示调用 `char-prompt-assembler`（组装提示词）与 `infra-image-generator`（生成图片）。这两个子 skill 是纯产出层（只产 prompt/图片文件、不读写图、不写 status），加载上述生产 skill 后**必须按其指示调用它们**，最后由该 skill 的「保存结果」步统一写 status。
+**生产 skill 流程内调用其子 skill 是必须的**：`char-design-sheet` / `char-illus-designer` 的第 2 步明确指示调用 `char-prompt-assembler`（组装提示词）与 `infra-image-generator`（生成图片）。锚点的占位由 char-illus-designer 保存结果后经 standing_anchor.py ensure 建（不出图）；锚点的**图**归 char-stand-designer 出（不在本 agent 的调度范围，用户直触或 plot-design 推进）。这两个子 skill 是纯产出层（只产 prompt/图片文件、不读写图、不写 status），加载上述生产 skill 后**必须按其指示调用它们**，最后由该 skill 的「保存结果」步统一写 status。
 
 **真正的越界**（会导致"产物已生成、status 永远停在 -1"的死局）只有两种：① 未先 `Skill <生产skill>` 加载其流程，就凭空直接调 `char-prompt-assembler` / `infra-image-generator`；② 调了子 skill 产出文件后，**不继续走该生产 skill 的「保存结果」步写 status**。判定标准**不是**"工具调用里出现子 skill 名"——在 char-design-sheet / char-illus-designer 流程内出现它们是正确且必须的；判定标准**是**"是否完整走了生产 skill 的三段式、最终由其保存步写入了 status"。
 
@@ -79,7 +79,7 @@ ORDER BY type, status
 | VoiceDesign（声音设计） | char-voice-design | -1/0→10→11 | ✅ |
 | DesignSheet（首版/已有版本推进；前置：用户已放参考图，缺失=用户动作阻塞归「需用户决策」） | char-design-sheet `<char_id>` | -1/0→10→11 | ✅ |
 | DesignSheet（增量版本，剪发等永久变更） | char-design-sheet `<char_id> <base_ds_id> <口述改动>` | 新建→10→11 | ✅ |
-| IllusDesign | char-illus-designer `<char_id> [design_sheet]`（多版本角色建议传） | -1/0→10→11 | ✅ |
+| IllusDesign | char-illus-designer `<char_id> [design_sheet]`（多版本角色建议传；每套着装 1 张付费图；保存后顺带建锚点占位——平静立绘 `static=1`） | -1/0→10→11 | ✅ |
 
 **Status 合法值**（skill 只能写入这些值，禁止其他值如 `3`）：
 - `-1` 作废重做（skill 看到 `-1` 必须重新生成并覆盖旧产物，禁止因文件已存在而跳过）
@@ -91,7 +91,7 @@ ORDER BY type, status
 
 **依赖顺序**：char-concept-designer → {char-costume-designer, char-voice-design} → char-design-sheet → char-illus-designer（char-voice-design 读 LanguageStyle 作生成依据，须在 char-concept-designer 之后；与 char-costume-designer 无依赖、可并列）
 
-**调度方式**：用 `Skill` 工具调用**上表 5 个生产 skill 之一**，参数以 `<char_id>` 为主（char-design-sheet 增量版另传 `<base_ds_id> <口述改动>`、char-illus-designer 可选传 `design_sheet`——见上表）——每个 skill 单轮直推到该链最大门控（char-voice-design = 多候选完整生产直接 10；char-concept-designer / char-costume-designer = 1）。入口决策时 char-design **只从这 5 个生产 skill 选一个加载**，不跳过它们。`char-prompt-assembler` / `infra-image-generator` 是生产 skill 流程**内部**的子 skill——它们**不作为 char-design 的入口调度目标**，但**在已加载 char-design-sheet / char-illus-designer 并执行其第 2 步时，必须按该 skill 指示调用**（理由见上文「不绕过生产 skill 的流程框架」）。
+**调度方式**：用 `Skill` 工具调用**上表 5 个生产 skill 之一**，参数以 `<char_id>` 为主（char-design-sheet 增量版另传 `<base_ds_id> <口述改动>`、char-illus-designer 可选传 `design_sheet`——见上表）——每个 skill 单轮直推到该链最大门控（char-voice-design = 多候选完整生产直接 10；char-concept-designer / char-costume-designer = 1）。入口决策时 char-design **只从这 5 个生产 skill 选一个加载**，不跳过它们。`char-prompt-assembler` / `infra-image-generator` 是生产 skill 流程**内部**的子 skill——它们**不作为 char-design 的入口调度目标**，但**在已加载 char-design-sheet / char-illus-designer 并执行其第 2 步时，必须按该 skill 指示调用**。**已批准着装缺锚点图的情况本 agent 不处理**（调度只看 status，IllusDesign 到 11 就是终点；锚点占位已随 IllusDesign 建好）：缺图由用户直触 `char-stand-designer <锚点立绘 id>` 出图并批。
 
 **节点由 skill 创建**：agent 不直接创建任何图节点或边；节点/边由各 skill 在「保存结果」步用 MERGE 兜底创建，status 由该步统一写入。子 skill（char-prompt-assembler / infra-image-generator）为**纯产出层**——只产 prompt/图片文件、不读写图、不写 status。
 

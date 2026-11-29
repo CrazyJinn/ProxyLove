@@ -30,7 +30,7 @@ OUTPUT_DIR="02_剧情数据"
 
 ## 职责边界
 
-- **创建域 = 演出域三类占位 + SubEvent**：SubEvent + refines 边；anchored_at 边（Scene 缺则建占位，挂 realizes 到既有 Spot，Spot 也缺则建 Spot 占位）；appears_as 边（着装优先继承父/兄弟 sub，套缺则建 CostumeStyle 占位、版本缺则建 IllusDesign 占位）。
+- **创建域 = 演出域三类占位 + SubEvent**：SubEvent + refines 边；anchored_at 边（Scene 缺则建占位，挂 realizes 到既有 Spot，Spot 也缺则建 Spot 占位）；appears_as 边（着装优先继承父/兄弟 sub，套缺则建 CostumeStyle 占位、版本缺则建 IllusDesign 占位 + 它的锚点占位 StandingIllustration static=1）。
 - **着装占位必须同时挂 `Character→has_costume` 归属边**——归属角色 = 该着装缺口所属的 involved 角色（拍板上下文恒明确）；孤儿占位在 dashboard 全链路不可见、体检 E1 误报。
 - **禁建**：Event/Info/Choice/Location/Character（缺叙事基础实体一律报错回 event-ideator 层）；Event 直挂 anchored_at/appears_as（EA5 体检兜查）；改既有节点属性。
 - **sub 与 Scene 的边界**：sub 描述剧情动作（谁做了什么、什么变化），Scene 只管机位/背景画面——人物姿势、表情、位置属立绘与演出指令层；镜头设计（近景/特写切换）是剧本分镜层的事，sub 只到「机位级演出段」粒度。
@@ -49,7 +49,7 @@ OUTPUT_DIR="02_剧情数据"
 ```
 
 - SubEvent 属性仅 id/title/start_time/end_time/description；**无** status/type/involved/occurs_at。
-- 占位节点属性 = 最小启动集（Spot: name/kind/description 无 status 骨架；Scene: name/scene_type；CostumeStyle: name/vibe；IllusDesign: 裸节点——后三者流水线 status=0 起点，含义是"待生产"非"占位标记"）；其余字段由消化方（scene-designer / char-design 链）按各自 Schema 补全。
+- 占位节点属性 = 最小启动集（Spot: name/kind/description 无 status 骨架；Scene: name/scene_type；CostumeStyle: name/vibe；IllusDesign: 裸节点；StandingIllustration 锚点占位: variant_label='平静'/static=1/status=0——后四者流水线 status=0 起点，含义是"待生产"非"占位标记"）；其余字段由消化方（scene-designer / char-design 链）按各自 Schema 补全。
 - 占位 Scene 后续改名/改字段不造成 sub 漂移（title/description 不引用机位信息，见 §2 规范）。
 
 ## 工作流（四步）
@@ -104,7 +104,7 @@ Read [SubEvent.md](../../../00_init/Schema/剧情/SubEvent.md)「description 撰
 | 空间不存在（新房间/新位置） | Spot：name/kind='zone'/description + 归属 Location（必已存在，否则走入口核验报错） |
 | 机位不存在 | Scene：name/scene_type + 归属 Spot |
 | 服装套不存在 | CostumeStyle：name/vibe + 归属 Character（占位即指明归属角色） |
-| 形象版本不存在 | IllusDesign：裸节点 + 归属 CostumeStyle |
+| 形象版本不存在 | IllusDesign：裸节点 + 归属 CostumeStyle，**同时建它的锚点占位**（StandingIllustration：variant_label='平静'、static=1、status=0 + `expands_to` 挂边——每套着装恰一个锚点，立绘视频首帧；固定姿势由 char-illus-designer 出设计图时经 `standing_anchor.py ensure` 补齐） |
 | 着装可继承 | 不占位：appears_as 直接指明继承兄弟 sub 的既有 IllusDesign（id） |
 
 **着装优先级**：兄弟 sub 继承 > CostumeStyle 占位 > IllusDesign 占位。**空间/着装叙事决策（哪个房间、哪套衣服）在本层拍定**——占位节点的 name 即决策载体，命名对照 [references/占位命名规范.md](references/占位命名规范.md)（四类命名模式 + 查重自检——占位与真身重名 = 图上两节点打架）。
@@ -118,7 +118,7 @@ Read [SubEvent.md](../../../00_init/Schema/剧情/SubEvent.md)「description 撰
 - **定稿结构（共识模式两段式；图模式只有第二段）**：
   - **一、事件共识**——共识文档 I 域条目（I1~I5）**逐条照抄**（含 reason，不改写不删减——这是 I 域的权威快照，任何改写都会偏离用户与 ideator 达成的共识）；
   - **二、演出拆解**——本轮 S 域条目（自然语言标签行 + reason；check 分类沿用）：
-    - `S1_placeholder_node` — 占位 Spot/Scene/CostumeStyle/IllusDesign（最小启动集 + 归属；归属可指既有 id、本节上文占位，或 `定稿I1「名称」`——共识占位 Location 物化后的 Spot 挂靠）；
+    - `S1_placeholder_node` — 占位 Spot/Scene/CostumeStyle/IllusDesign（最小启动集 + 归属；归属可指既有 id、本节上文占位，或 `定稿I1「名称」`——共识占位 Location 物化后的 Spot 挂靠；IllusDesign 占位随条目写明它的锚点占位——锚点不单独立条目，跟 IllusDesign 同条）；
     - `S2_subevent` — SubEvent（title/start_time/description 要点）+ 父 Event（图模式写 id；共识模式写 `定稿I2「<父title>」`）+ anchored_at 目标 + appears_as 目标（继承注明来源 sub id）；
     - `S3_gap_fix` — 确定性缺口修复（involved/occurs_at 补边，**仅图模式**且实体在图只缺边；实体缺失一律报错不走此类；共识模式不产 S3——事件还没进图，无「补边」语义）。
 - **写后复查（内容层，LLM 判定两项）**：① 每个 event 的 sub 时间与父事件 start_time 及相互先后因果相容（允许合理重叠）；② 同机位同角色着装一致（EA3 口径）。发现问题就地修正后再落盘。

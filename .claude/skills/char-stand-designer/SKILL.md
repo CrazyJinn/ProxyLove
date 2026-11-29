@@ -1,11 +1,11 @@
 ---
 name: char-stand-designer
 description: |
-  推进 StandingIllustration 图节点（立绘变体：提示词组装 + 透明 PNG 图生图 + 校验 + 产物写入）。
-  入参 stand_id 单个或逗号分隔列表（批量=同批缺口出图并发）。变体缺口由 section-voice-publisher 选绘兜底建、plot-design 按 uses 引用触发；本 skill 逐个交付生成，不做角色级批量备货、不按数量补全。
+  推进 StandingIllustration 图节点（立绘变体 + 锚点立绘 static=1：提示词组装 + 透明 PNG 图生图 + 校验 + 产物写入）。
+  入参 stand_id 单个或逗号分隔列表（批量=同批缺口出图并发）。表情变体缺口由 section-voice-publisher 选绘兜底建、plot-design 按 uses 引用触发；锚点（每套着装一张平静站姿、立绘视频首帧）的占位由 char-illus-designer / event-stager 建，图由本 skill 出、dashboard 批准。本 skill 逐个交付生成，不做角色级批量备货、不按数量补全。
 argument-hint: <stand_id[,stand_id,...]>
 arguments:
-  - stand_id: 单个或逗号分隔多个立绘变体 ID；多个时走批量模式
+  - stand_id: 单个或逗号分隔多个立绘变体 ID（含锚点立绘）；多个时走批量模式
 allowed-tools: Read, Bash, Write, Edit
 ---
 
@@ -20,6 +20,15 @@ allowed-tools: Read, Bash, Write, Edit
 - **单变体**（1 个 id）：走下方三段式（子 skill 链：char-prompt-assembler → infra-image-generator → 校验 → 写图）。
 - **批量模式**（≥2 个 id）：出图是 OfoxAI 纯 IO 等待（单张 30s~10min），串行会把整条编排链堵死——**prompt 组装仍由 LLM 逐个做（创作判断不可并发），出图/校验/写图交给 [scripts/stand_batch.py](scripts/stand_batch.py) 线程池并发**（默认 3 并发，单张超时 15min，透明不合格自动重试 2 次，先产物后写图铁律在每个 worker 内保持），见下方「批量模式流程」。
 
+## 锚点立绘（static=1）
+
+`static=1` 的立绘是这套着装的**锚点**——角色正面平静站姿的全身像，立绘视频的首帧（`char-stand-video` 用它当第一帧；把它自己的 id 传给本 skill 出图、给 char-stand-video 就是首尾帧相同的一段 idle 视频）。占位由 `char-illus-designer` / `event-stager` 建，固定姿势（`vibe` + 六个姿势标签）已写在节点上。它走和普通变体**完全相同**的三段式 / 批量模式，只有四处不同：
+
+1. **姿势不推导**：`vibe` 和六个标签原样取节点上的值放进 char-prompt-assembler 的 data（缺了就先跑 `standing_anchor.py ensure --illus '<illus_id>'` 补齐再组）；`voice.speech_style` 写「平和」。
+2. **提示词不预生成**：占位节点上没有提示词文件（`prompt_path` 为空）——和普通变体一样，出图时由 char-prompt-assembler 按节点上的固定值组装；status=-1 重出时同样重新组装覆盖。
+3. **路径用 hexid**：`立绘/<hexid(stand_id)>.md|.png`（普通变体存量还有裸 id 文件名，锚点一律 hexid——NTFS 大小写脱敏，裸 Base62 会撞名）。
+4. **写图前多一道机器判据**：透明校验过了还不够——锚点还要过 `standing_anchor.py submit` 的量测判据（1024×1536、人物占画高 ≥92%、透明、找得到眼睛、与同着装已批准立绘的取景一致、不偏绿）。**单变体模式**：生成 + 透明校验通过后，跑 `python -I "${CLAUDE_SKILL_DIR}/../../scripts/standing_anchor.py" submit --illus '<illus_id>'` 代替手写保存步的 Cypher——判据过了它会写 `prompt_path` / `image_path` 并置 `status=10`，不过会打印问题并拒绝写图；按问题重出（最多 2 次），仍不过停下报告。**批量模式**：任务清单里给锚点任务加 `"static": 1`，`stand_batch.py` 会自动多过这道判据（不过按透明不合格同样重试）。
+
 ## 参数
 
 | 参数 | 说明 | 默认值 |
@@ -28,7 +37,7 @@ allowed-tools: Read, Bash, Write, Edit
 
 ## 流程（三段式：查状态 → 完成任务 → 保存结果）
 
-> 本 skill 是 status 的唯一写入点；提示词与图片由子 skill 纯产出，本 skill 在「保存结果」步统一写入图。
+> 本 skill 是表情变体与锚点的 status 唯一写入点（`status=10`；锚点经 `submit` 写、判据由代码保证）；提示词与图片由子 skill 纯产出，本 skill 在「保存结果」步统一写入图。
 
 ### 1. 查询目标节点状态
 
@@ -116,7 +125,7 @@ SET stand.prompt_path = '<PROMPT_PATH>',
     stand.status = 10;                      // 图片完成即待审（直写，不经 submit）
 ```
 
-**status 写入**：固定 `10`（待审）。StandingIllustration 是终端节点，无下游。
+**status 写入**：固定 `10`（待审）。StandingIllustration 是终端节点，无下游。**锚点（static=1）例外**：保存结果不用上面的 Cypher，改跑 `standing_anchor.py submit --illus '<illus_id>'`（见「锚点立绘」一节第 4 条）——判据过了它写同样的字段和 status=10，不过不写图。
 
 ## 批量模式流程（≥2 个 stand_id 时替代第 2~3 步的串行子 skill 链）
 
@@ -133,6 +142,8 @@ SET stand.prompt_path = '<PROMPT_PATH>',
      "tags": {"eye": "...", "brow": "...", "mouth": "...",
               "head_angle": "...", "hand": "...", "foot": "..."}}]
    ```
+
+   锚点立绘的任务加 `"static": 1`（脚本对它们多过一道锚点量测判据，见「锚点立绘」一节）。
 
 4. **并发出图+校验+写图（一条命令，长耗时建议后台跑）**：
 
