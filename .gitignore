@@ -22,6 +22,13 @@ __pycache__/
 # 角色参考图（dashboard 上传的用户私有照片，上传时已压缩规范命名，不入 git；06_角色美术 其余产物仍跟踪）
 06_角色美术/*/参考图.*
 
+# 立绘视频（StandingVideo）的帧、原片与预览图：体积大、可重生成，不入 git；目录内 prompt.md / run.json / report.json 仍跟踪
+06_角色美术/**/立绘视频/**/*.png
+06_角色美术/**/立绘视频/**/*.mp4
+06_角色美术/**/立绘视频/**/*.gif
+# 原片自检报告的副本（跟着原片留在 raw/ 下；节点目录的 report.json 才是正本）
+06_角色美术/**/立绘视频/**/raw_check.json
+
 # 外部依赖统一收口 env/（venv + vendored 源码；不入 git，重建见各 venv 对应 requirements）
 env/
 
@@ -30,3 +37,6 @@ env/
 
 # Web 导出产物只落 Desktop/export（曾误导出到项目根并入库，2026-08-30 清理后防再犯）
 99_game/index.*
+
+# Godot 工程整体不入 git（体积大、可由图数据+产物目录重建；发布链自带资源装配）
+99_game/
