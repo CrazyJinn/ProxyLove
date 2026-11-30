@@ -5,7 +5,7 @@
 # 锚点的度量与合格判据在项目根的 .claude/scripts/standing_anchor.py（出锚点和检查锚点的共用一份）；
 # 这里只做三件事：
 #   1. 按着装把清单分组，检查每套着装的锚点节点是不是「已批准（11）且文件合格」（状态以节点为准，档案只是快照）；
-#   2. 量该着装全部已批准立绘的「眼到脚底」距离，写着装档案 .tmp/char-stand-video/outfits/<IllusDesign hexid>.json
+#   2. 量该着装全部已批准立绘的「眼到脚底」距离，写着装档案 .cache/char-stand-video/outfits/<IllusDesign hexid>.json
 #      （举手立绘的判定、键色、去溢色开关；profile 里的英文描述由人补，视频提示词要用）；
 #   3. 锚点不是 11 的着装：打印对应命令（待审 → 先去 dashboard 批；其余 → char-stand-designer 出图），
 #      或用 --drop-bad 把它们的段从清单里摘掉。
@@ -216,7 +216,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("check", help="查每套着装的锚点、写着装档案")
     p.add_argument("--plan", required=True)
-    p.add_argument("--outfits", default=None, help="着装档案目录，默认 .tmp/char-stand-video/outfits")
+    p.add_argument("--outfits", default=None, help="着装档案目录，默认 .cache/char-stand-video/outfits")
     p.add_argument("--drop-bad", action="store_true",
                    help="把锚点缺或不合格的着装的段从清单里摘掉（清单原地重写，摘掉的记录写同目录 plan_dropped.json）")
     p.add_argument("--root", default=None)

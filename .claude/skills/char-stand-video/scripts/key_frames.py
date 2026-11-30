@@ -1,4 +1,4 @@
-# 对一段 H3 生成的键色底帧做后处理。两种模式，同一套指标（metrics.py），两份 report.json 结构相同：
+# 对一段 H3 生成的键色底帧做后处理。两种模式，同一套指标（metrics.measure）：
 #
 #   抠像（默认，批准之后由 standing-video-finish 调）：
 #     原片 → ffmpeg 抠像 → 成品帧（透明底）→ 指标 → 预览图。抠像出来的帧就是成品帧，原样进视频节点的 frames/——
@@ -9,8 +9,10 @@
 #     近似抠像与 ffmpeg 滤镜链是同一组公式，alpha 逐像素一致；差别只在颜色（不做去溢色），色差是估计值。
 #
 # raw 帧是无损母版，只读不动；其余产物写到 raw/<运行名>/<运行名>.mp4 和 <out>/<运行名>/。不改任何游戏文件。
+# 报告只写进工作区的 <out>/<运行名>/report.json（批跑落盘时拷一份放在原片旁，叫 raw_check.json）——它是中间产物，
+# 视频节点的目录里不存任何记录文件；复查表（review.py）是按需拿原片或成品帧现算的，调的是同一个 metrics.measure。
 # 模型会把喂给它的首尾帧重画一遍：直出的第 0 帧、末帧与给定的锚点、立绘不是同一张图（实测 23 段末帧与立绘的颜色平均差约 6–10 / 255、
-# 外形约 1% 的像素不同）。这里只把这个差距量出来写进 report.json 供复查，帧本身不动。
+# 外形约 1% 的像素不同）。这里只把这个差距量出来供复查，帧本身不动。
 #
 # 用法: python -I key_frames.py --raw <raw/<运行名>> --out <out 目录> --name <运行名> [--raw-only]
 #        [--first <喂给模型的首帧.png>] [--last <喂给模型的末帧.png>]
@@ -51,11 +53,6 @@ def run(cmd):
                        encoding="utf-8", errors="replace")
     if r.returncode != 0:
         raise RuntimeError("命令失败（退出码 %d）: %s\n%s" % (r.returncode, " ".join(cmd[:3]), r.stderr[-2500:]))
-
-
-def detect_bg(rgb):
-    border = np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]])
-    return np.median(border, axis=0).round(0).astype(int)
 
 
 def key_chain(bg, lo, hi, amin, despill=True):
@@ -117,9 +114,9 @@ def main():
     ap.add_argument("--fps", type=float, default=24.0)
     ap.add_argument("--cols", type=int, default=6)
     ap.add_argument("--cell", type=int, default=256)
-    ap.add_argument("--lo", type=float, default=0.2, help="覆盖度低于它算全透明")
-    ap.add_argument("--hi", type=float, default=0.8, help="覆盖度高于它算全不透明")
-    ap.add_argument("--amin", type=float, default=0.35)
+    ap.add_argument("--lo", type=float, default=common.DEFAULTS["key_lo"], help="覆盖度低于它算全透明")
+    ap.add_argument("--hi", type=float, default=common.DEFAULTS["key_hi"], help="覆盖度高于它算全不透明")
+    ap.add_argument("--amin", type=float, default=common.DEFAULTS["key_amin"])
     ap.add_argument("--bg", default="#6f7680", help="预览图里垫在人物后面的底色")
     args = ap.parse_args()
 
@@ -134,26 +131,40 @@ def main():
     fdir = os.path.join(od, "frames")
     bgc = tuple(common.parse_hex(args.bg))
 
-    first_rgb = common.imread_rgba(raws[0])[..., :3]
+    raws_l = [common.imread_rgba(p)[..., :3] for p in raws]      # 每张原片只读一次
+    first_rgb = raws_l[0]
     h, w = first_rgb.shape[:2]
-    bg = detect_bg(first_rgb.astype(np.float32))
+    bg = metrics.detect_bg(first_rgb.astype(np.float32))
 
     mp4 = None
     if not args.no_mp4:
         mp4 = common.encode_mp4(ffmpeg, args.raw, args.name, args.fps)
 
+    # 两端点的透明合成图：量首尾帧还原度的尺子（只量不改帧）
+    ref_first = common.imread_rgba(args.ref_first) if args.ref_first else None
+    ref_last = common.imread_rgba(args.ref_last) if args.ref_last else None
+    for tag, ref in (("首帧", ref_first), ("末帧", ref_last)):
+        if ref is not None and ref.shape[:2] != (h, w):
+            raise SystemExit("%s的透明合成图是 %dx%d，与画布 %dx%d 不一致" % (tag, ref.shape[1], ref.shape[0], h, w))
+
     if args.raw_only:
         # 原片自检：每帧「近似抠像」得到透明度与反除背景色后的颜色，拼成一张带透明通道的图去走同一套指标；不落盘
-        def pseudo(pr):
-            a8, rgb_u = common.approx_key(common.imread_rgba(pr)[..., :3], bg, args.lo, args.hi, args.amin)
+        def pseudo(rgb):
+            a8, rgb_u = common.approx_key(rgb, bg, args.lo, args.hi, args.amin)
             return np.concatenate([rgb_u, a8[..., None]], axis=-1)
-        raws_l, keyed, info = metrics.frame_metrics(raws, (pseudo(p) for p in raws), args.first, args.last)
+        keyed_src = (pseudo(rgb) for rgb in raws_l)
     else:
         key_sequence(ffmpeg, args.raw, fdir, args.fps, bg, args.lo, args.hi, args.amin, not args.no_despill)
         keyed_files = common.frame_files(fdir)
         if len(keyed_files) != n:
             raise SystemExit("抠像后 %d 帧, 原帧 %d 帧, 对不上" % (len(keyed_files), n))
-        raws_l, keyed, info = metrics.frame_metrics(raws, keyed_files, args.first, args.last)
+        keyed_src = keyed_files
+
+    # 全部指标（逐帧表、运动范围、帧间差、首尾帧还原度、错位、提示）只在 metrics.measure 里算一遍；
+    # 复查（review.py）现算用的是同一个函数，所以这里的数字之后还能原样重算出来
+    m, keyed = metrics.measure(raws_l, keyed_src, args.first, args.last, ref_first, ref_last, keep_frames=True)
+    info = m["frames_detail"]
+    fid, shift, flags = m["fidelity"], m["shift"], m["flags"]
 
     metrics.contact_sheet(raws_l, os.path.join(od, "sheet_raw.png"), args.cols, args.cell, args.fps)
 
@@ -189,13 +200,6 @@ def main():
         base.save(os.path.join(od, "preview.gif"), save_all=True, append_images=others, duration=delays,
                   loop=0, disposal=2, optimize=False)
 
-    # 首尾帧相对给定端点图的差距（只量不改）+ 对比图
-    ref_first = common.imread_rgba(args.ref_first) if args.ref_first else None
-    ref_last = common.imread_rgba(args.ref_last) if args.ref_last else None
-    for tag, ref in (("首帧", ref_first), ("末帧", ref_last)):
-        if ref is not None and ref.shape[:2] != (h, w):
-            raise SystemExit("%s的透明合成图是 %dx%d，与画布 %dx%d 不一致" % (tag, ref.shape[1], ref.shape[0], h, w))
-    fid, shift, flags = metrics.endpoint_checks(ref_first, ref_last, keyed[0], keyed[-1])
     if not args.raw_only and (ref_first is not None or ref_last is not None):
         picks = ([("锚点图", np.asarray(on_bg(ref_first, bgc)))] if ref_first is not None else []) + \
                 [("第 0 帧", keyed_rgb[0]), ("中间帧", keyed_rgb[n // 2]), ("末帧", keyed_rgb[-1])] + \
@@ -210,20 +214,18 @@ def main():
             cd.text((j * (tw + 6) + 4, 4), label, fill=(0, 0, 0), font=font)
         cmp_im.save(os.path.join(od, "compare.png"))
 
-    diffs = [r.get("diff_prev", 0.0) for r in info]
-    rng = metrics.ranges(info)
     rep = {"stage": "raw" if args.raw_only else "keyed",
            "name": args.name, "frames": n, "fps": args.fps, "seconds": round(n / args.fps, 3), "size": [w, h],
            "raw_mp4": mp4, "key_color": bg.tolist(),
            "key_params": None if args.raw_only else {"lo": args.lo, "hi": args.hi, "amin": args.amin,
                                                      "despill": not args.no_despill},
            "head_box": head_box if not args.raw_only else None,
-           "top_y_min_max": rng["top_y_min_max"],
-           "bottom_y_min_max": rng["bottom_y_min_max"],
-           "left_x_min_max": rng["left_x_min_max"],
-           "right_x_min_max": rng["right_x_min_max"],
-           "diff_prev_total": round(sum(diffs), 2),
-           "tail_mean": round(float(np.mean(diffs[-3:])), 2) if len(diffs) >= 3 else 0.0,
+           "top_y_min_max": m["top_y_min_max"],
+           "bottom_y_min_max": m["bottom_y_min_max"],
+           "left_x_min_max": m["left_x_min_max"],
+           "right_x_min_max": m["right_x_min_max"],
+           "diff_prev_total": m["diff_prev_total"],
+           "tail_mean": m["tail_mean"],
            "fidelity": fid, "shift": shift, "flags": flags, "frames_detail": info}
     if args.raw_only:
         rep["approx"] = {"method": "多余绿近似抠像（numpy，不存帧、不去溢色）", "lo": args.lo, "hi": args.hi, "amin": args.amin,

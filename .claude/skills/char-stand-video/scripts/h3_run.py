@@ -6,11 +6,13 @@
 # 用法:
 #   python -I h3_run.py --name <运行名> --length <帧数> --prompt <提示词文件> --first-frame <ComfyUI input 下的相对路径>
 #        --last-frame <ComfyUI input 下的相对路径> --outdir <raw 目录> --logdir <日志目录> --postdir <自检产物目录>
-#        [--seed N] [--steps 20] [--width 1024] [--height 1664] [--server http://127.0.0.1:8188] [--timeout 10800]
+#        [--seed N] [--steps 20] [--width 768] [--height 1344] [--server http://127.0.0.1:8188] [--timeout 10800]
 #        [--first-file <首帧 PNG>] [--last-file <末帧 PNG>] [--ref-first <首帧透明合成图>] [--ref-last <末帧透明合成图>]
 #        [--ffmpeg <ffmpeg.exe>] [--check] [--no-post] [--unet …] [--clip …] [--vae-name …]
 #
 # --check 只查节点定义，不提交。注意：/prompt 没有「只校验」模式，提交就是真跑。
+# --seed 不给就是每次随机（uuid 取 53 位）：重出就该和上一版不同，同种子重出是 bug（2026-11-30 用户裁定；想复现某一段才显式给）。
+# 画布默认 768×1344（立绘原画 1024×1536 按 σ=0.75 缩到 768×1152，上方垫 192 的余量），贴 MiniMax H3 的训练域；宽高要是 32 的倍数。
 # 帧数按 17k+5 向上取整（24 帧/秒：22 / 39 / 56 / 73 …）。帧文件落在 <outdir>/<运行名>/f_00001_.png …；
 # 运行记录（耗时、内存峰值、工作流 JSON、提示词全文）落在 <logdir>/<运行名>.json。
 # 生成成功后自动调用同目录的 key_frames.py --raw-only（原片自检：编码绿底 mp4、在原片上把指标量一遍、出原片拼图）。
@@ -143,10 +145,11 @@ def main():
     ap.add_argument("--prompt", required=True, help="提示词文件（全文就是要送给模型的文本）")
     ap.add_argument("--first-frame", required=True, help="首帧：ComfyUI input 下的相对路径")
     ap.add_argument("--last-frame", default=None, help="末帧：ComfyUI input 下的相对路径（不给就是只给首帧）")
-    ap.add_argument("--seed", type=int, default=None)
+    ap.add_argument("--seed", type=int, default=None, help="随机种子；不给就是每次随机（2026-11-30 起不再有确定性公式）")
     ap.add_argument("--steps", type=int, default=20)
-    ap.add_argument("--width", type=int, default=1024)
-    ap.add_argument("--height", type=int, default=1664)
+    _cw, _ch = common.parse_size(common.DEFAULTS["canvas"])      # 生成画布的默认值只在 common.DEFAULTS 里定一次
+    ap.add_argument("--width", type=int, default=_cw, help="生成画布宽，默认 %d（common.DEFAULTS.canvas）" % _cw)
+    ap.add_argument("--height", type=int, default=_ch, help="生成画布高，默认 %d（common.DEFAULTS.canvas）" % _ch)
     ap.add_argument("--server", default=common.DEFAULTS["comfy_server"])
     ap.add_argument("--outdir", required=True, help="raw 帧目录（服务端把帧写到 <outdir>/<运行名>/）")
     ap.add_argument("--logdir", required=True)

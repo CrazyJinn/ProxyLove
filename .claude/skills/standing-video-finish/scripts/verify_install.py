@@ -1,11 +1,11 @@
 # 立绘视频装进游戏之后的自动检查，一条命令跑完（都是 headless，不开窗口）：
 #   覆盖检查 → 导入 → 接线（正式场景用的是动画层、接了 line_ready，清单与雪碧图都读得进来）→ 对位（左中右三槽）→ 头顶余量 → 冒烟。
-# 属于 skill standing-video-finish。每一步的完整输出写进 .tmp/char-stand-video/verify/，这里只打结论。
+# 属于 skill standing-video-finish。每一步的完整输出写进 .cache/char-stand-video/verify/，这里只打结论。
 #
 # 这里只查数据和接线。游戏里的画面（每句是不是从锚点自然过渡到表情、播完停住时对不对）由用户自己进游戏看，
 # 不自动抓图——2026-11-29 用户裁定：验证他自己做，需要自动化验证时会另行要求写代码。
 #
-# 以**清单**为驱动：清单里有几条立绘视频，就对几条做对位 / 头顶余量 / 冒烟。安装报告（.tmp 里的 install_report.json）
+# 以**清单**为驱动：清单里有几条立绘视频，就对几条做对位 / 头顶余量 / 冒烟。安装报告（工作区里的 install_report.json）
 # 缺了键就明确失败，不悄悄少查——以前报告缺失时会打印「立绘视频条目 0 个」然后「2 步通过」，是个假通过。
 #
 # 用法（从项目根跑；导入前先关 Godot 编辑器）：
@@ -17,7 +17,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# 公共模块在上游 skill char-stand-video 里（两个 skill 共用一份，工作区也共用 .tmp/char-stand-video/）
+# 公共模块在上游 skill char-stand-video 里（两个 skill 共用一份，工作区也共用 .cache/char-stand-video/）
 sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "..", "char-stand-video", "scripts")))
 import common  # noqa: E402
 
@@ -107,7 +107,7 @@ def main():
         "" if not missing else "——缺 %d 个: %s" % (len(missing), ", ".join(missing[:8]) + (" …" if len(missing) > 8 else ""))),
         os.path.join(out, "coverage.log"), show_tail=False)
     if missing:
-        print("       安装报告 %s 里没有这些键。多半是 .tmp 工作区被清过，或者这些段是绕过 install.py 手工放进清单的。" % report_path)
+        print("       安装报告 %s 里没有这些键。多半是工作区里的安装报告被清过，或者这些段是绕过 install.py 手工放进清单的。" % report_path)
         print("       补法：跑 standing-video-finish（finish.py run）——它按帧指纹发现这些段没装而重装并重建报告；")
         print("       之后重新跑本检查。在那之前下面的步骤只覆盖有安装记录的 %d 条。" % len(new_keys))
     if not new_keys:

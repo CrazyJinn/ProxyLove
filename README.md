@@ -498,7 +498,8 @@ sequenceDiagram
 │           └── <costume_id>/         # hexid(CostumeStyle.id)：prompt.md + 立绘设计图.png
 │               ├── 立绘/             # StandingIllustration：<stand_id>.md + <stand_id>.png（运行时立绘键=hexid(stand_id)）
 │               ├── 立绘/<hexid>.png|.md  # 表情变体 + 这套着装的锚点立绘（平静 · static=1，立绘视频的首帧；占位 char-illus-designer 建、图 char-stand-designer 出）
-│               └── 立绘视频/          # StandingVideo：<video_id>/prompt.md + run.json + report.json（入库）+ video.mp4 + frames/ + raw/（不入 git）
+│               └── 立绘视频/          # StandingVideo：<video_id>/prompt.md（入库）+ video.mp4 + frames/（不入 git）；没有记录文件，也没有端点图；
+                                    #   原片、端点图等中间产物在 .cache/char-stand-video/work/nodes/<video hexid>/（raw/ 与 endpoints/，不入 git）
 │
 ├── 07_场景美术/                      # 场景美术产出（目录=hexid 段：location→spot→scene）
 │   └── <location_id>/                # hexid(Location.id)

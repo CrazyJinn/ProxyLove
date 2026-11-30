@@ -27,7 +27,9 @@ standing-video-finish           抠像 → 成品帧 → 装进正式游戏
 
 本 skill 交出去的是**绿底原片**和一张复查表。视频模型不出透明通道，原片是绿底的；抠像是批准之后的事——人没批的视频不该花后处理的功夫，而且批准的就是原片本身。
 
-**两头都是模型出的帧，不做任何替换**（用户 2026-11-29 裁定）：不回贴、不把首尾帧换成给定的锚点图 / 立绘图，游戏里播完也不换成真立绘或静态立绘。模型会把首尾帧重画一遍（实测末帧与立绘的颜色平均差约 6–10 / 255、外形约 1% 的像素不同），这个差距只量出来写进 `report.json`，帧本身不动。
+**两头都是模型出的帧，不做任何替换**（用户 2026-11-29 裁定）：不回贴、不把首尾帧换成给定的锚点图 / 立绘图，游戏里播完也不换成真立绘或静态立绘。模型会把首尾帧重画一遍（实测末帧与立绘的颜色平均差约 6–10 / 255、外形约 1% 的像素不同），这个差距只量出来给复查，帧本身不动。
+
+**产物目录里没有任何记录文件，也没有端点图**（用户 2026-11-30 裁定）：没有 `run.json`、没有 `report.json`，节点目录里只有 `prompt.md` 与 `video.mp4`。指标是派生数据，复查时由 `review.py` 拿原片或成品帧**现算**；「当前版是哪一版」看原片目录下唯一的那个子目录；重出一律删旧、不留底；每次提交默认随机 seed。
 
 每个「角色 × 着装」（IllusDesign）只有一张锚点，所以同一着装下所有视频的起点一致。锚点是图里的**普通立绘节点**：`(:StandingIllustration {variant_label:'平静', static:1})`，挂在 `IllusDesign ─expands_to→` 下——占位由 `char-illus-designer`（出设计图时）/ `event-stager`（建着装占位时）建，图由 `char-stand-designer` 出、人在 dashboard 批准（10→11）。**本 skill 不出任何图**：开跑之前只检查每套着装的锚点节点是不是已批准且文件合格，不是的着装这次跳过，并告诉用户怎么补。视频是图里的 `StandingVideo` 节点，上游是 `StandingIllustration ─produces→`，立绘批准（`status=11`）之后才推进——立绘还会被重做的视频没有意义。锚点也一样：**锚点节点必须是 11** 才拿它当首帧。
 
@@ -36,7 +38,7 @@ standing-video-finish           抠像 → 成品帧 → 装进正式游戏
 | 1 | 查状态：哪些立绘要做、视频节点在不在 | `graph.py show` | — |
 | 2 | 前置检查：每套着装的锚点在不在、合不合格；量已批准立绘、写着装档案 | `anchor.py check` | 着装档案的英文描述要人补；锚点不合格的着装这次跳过 |
 | 3 | 建视频节点：没有的兜底建 | `graph.py create` | 首次对一批立绘做时要告诉用户新增几个节点 |
-| 4 | 提示词 → 生成 → 复查 | `gen_prompts.py` / `batch_run.py` / `review.py` | 动作表要人确认；后台跑，39 帧约 12 分钟一段；标红的换种子重出 |
+| 4 | 提示词 → 生成 → 复查 | `gen_prompts.py` / `batch_run.py` / `review.py` | 动作表要人确认；后台跑，39 帧约 6–7 分钟一段；标红的直接重出（种子每次随机） |
 | 5 | 交给人审批 | — | 用户去 dashboard 看绿底视频批 / 驳 |
 
 **流程到 status=10 为止**。写图只有两处：第 3 步兜底建节点（`status=0`），第 4 步每段完成后保存结果（`status=10`）。生成失败不写 status。
@@ -53,10 +55,14 @@ standing-video-finish           抠像 → 成品帧 → 装进正式游戏
 
 ```bash
 PY=D:/python/python.exe; S="${CLAUDE_SKILL_DIR}/scripts"
-$PY -I "$S/graph.py" show --ids <ids> --plan .tmp/char-stand-video/plan.json
+$PY -I "$S/graph.py" show --ids <ids> --plan .cache/char-stand-video/plan.json
 ```
 
-工作区固定在 `.tmp/char-stand-video/`（与 `standing-video-finish` 共用）：`plan.json`（清单）、`motions.tsv`（动作表）、`outfits/`（着装档案）、`work/logs/`（每段的运行日志）、`work/endpoints/`（首尾帧合成图）、`work/out/`（原片自检的中间产物）。这些是工作文件；**产物本体在视频节点的目录里**（见「产物」）。收尾时只删 `work/comfy_out/` 和 ComfyUI `input/char-stand-video/` 下的副本，其余留着。
+工作区固定在 `.cache/char-stand-video/`（与 `standing-video-finish` 共用）：`plan.json`（清单）、`motions.tsv`（动作表）、`outfits/`（着装档案）、`work/logs/`（每段的运行日志）、`work/endpoints/`（首尾帧合成图的散件）、`work/out/`（原片自检的中间产物）、**`work/nodes/<视频 hexid>/`（节点目录：`raw/<运行名>/` 是原片，`endpoints/` 是必留的端点三件套）**。正式的产物在视频节点的目录里（见「产物」），**原片和端点图是中间产物，只在工作区**。
+
+这个工作区**不在 `.tmp/` 下**（2026-11-30 用户裁定）：里面有要跨会话长期留着的东西（还没装进游戏的原片、必留的端点图、手写的着装档案、动作表、安装报告），`.tmp/` 是用后即删的临时区，放那里会被当成垃圾清掉。`.cache/` 已在 `.gitignore` 里；别的 skill 的临时文件照旧放 `.tmp/`。
+
+收尾时只删 `work/comfy_out/` 和 ComfyUI `input/char-stand-video/` 下的副本，其余留着。**`work/nodes/` 下的东西不能删**：原片是批准之后的抠像、重抠、复查要用的，端点三件套是复查和安装要用的；原片由下游 `standing-video-finish` 在装进游戏并验收之后用 `finish.py clean` 清理（只清 `raw/`，`endpoints/` 留着）。
 
 ## 流程（三段式：查状态 → 完成任务 → 保存结果）
 
@@ -70,14 +76,14 @@ $PY -I "$S/graph.py" show --ids <ids> --plan .tmp/char-stand-video/plan.json
 $PY -I "$S/batch_run.py" check
 ```
 
-它核对服务、模型、ffmpeg、服务端队列、上次中断留下的 `STOP_BATCH`、磁盘余量。有 FAIL 就先处理，别带着问题提交。
+它核对服务、模型、ffmpeg、服务端队列、上次中断留下的 `STOP_BATCH`、磁盘余量、画布在不在 MiniMax H3 的训练域内。有 FAIL 就先处理，别带着问题提交。
 
 ### 1. 查询目标节点状态
 
 **先读字段表**：Read [StandingVideo.md](../../../00_init/Schema/角色美术/StandingVideo.md) 与 [边.md](../../../00_init/Schema/角色美术/边.md) 的 `produces`——字段全集以表为准。
 
 ```bash
-$PY -I "$S/graph.py" show --ids <ids> --plan .tmp/char-stand-video/plan.json
+$PY -I "$S/graph.py" show --ids <ids> --plan .cache/char-stand-video/plan.json
 ```
 
 脚本自己做这几件事（Cypher 都在 `graph.py` 里）：给的是节 id 就沿 `Section ─produces→ LineAudio ─uses→ StandingIllustration` 展开成立绘，给的是视频 id 就定位到它的立绘；一次查询取回每张立绘的着装链（IllusDesign / DesignSheet / Character）、姿势字段和它已有的视频节点；打印清单并写出 `plan.json`。之后的脚本都读这份清单。
@@ -85,13 +91,13 @@ $PY -I "$S/graph.py" show --ids <ids> --plan .tmp/char-stand-video/plan.json
 拿到清单后判定：
 
 - **前驱校验**：立绘 `status = 11` 才做。`-1` / `0` / `10` 的立绘会被重做，现在出的视频会作废——跳过并在汇报里说明。
-- **已有视频节点**：只看它的 status——`0` / `-1` 生成并覆盖旧产物（被驳回的重出，旧原片会留底）；`10` 可以重做；`11` 跳过（用户明确要重做时先 `graph.py redo --ids <视频id>` 置回 `-1`）。批跑脚本自己也会按图里此刻的 status 再判一遍（见 4.2 的「续跑与重出」）。
+- **已有视频节点**：只看它的 status——`0` / `-1` 生成并覆盖旧产物（被驳回的重出，上一版直接删、不留底）；`10` 可以重做；`11` 跳过（用户明确要重做时先 `graph.py redo --ids <视频id>` 置回 `-1`）。批跑脚本自己也会按图里此刻的 status 再判一遍（见 4.2 的「续跑与重出」）。
 - 清单里报「挂了多个 StandingVideo」时不要动手，交给用户。
 
 ### 2. 前置检查：锚点与着装档案（只检查，不出图）
 
 ```bash
-$PY -I "$S/anchor.py" check --plan .tmp/char-stand-video/plan.json --drop-bad
+$PY -I "$S/anchor.py" check --plan .cache/char-stand-video/plan.json --drop-bad
 ```
 
 它对清单里的每套着装做三件事：检查锚点节点是不是「已批准（11）且文件合格」（状态以节点为准，档案里记 `anchor_state` 快照）；量该着装**全部已批准**立绘的「眼到脚底」距离（判举手立绘要用，锚点自己不算进样本）；写出着装档案 `outfits/<IllusDesign hexid>.json`（键色、去溢色开关、举手判定的样本）。锚点的度量与合格判据在项目根的 `.claude/scripts/standing_anchor.py`，和出锚点图的 `char-stand-designer` 共用一份——那边说合格的，这里一定合格。
@@ -101,7 +107,7 @@ $PY -I "$S/anchor.py" check --plan .tmp/char-stand-video/plan.json --drop-bad
 **着装档案里的英文描述要人补**（`outfits/<hexid>.json` 的 `profile`：`description` 人物与背景、`anchor_pose` 锚点姿势、`fabric` 衣物、`subject` she/he）。提示词里每套着装共用这一段；照着原画写，别照着 CostumeStyle 的字段猜。`check` 会报缺哪几项。想看各套着装的锚点长什么样，拼一张总览图：
 
 ```bash
-$PY -I "$S/anchor.py" sheet --plan .tmp/char-stand-video/plan.json
+$PY -I "$S/anchor.py" sheet --plan .cache/char-stand-video/plan.json
 ```
 
 键色、举手立绘的判定、对齐口径的细节见 [references/素材与对齐.md](references/素材与对齐.md)。
@@ -111,7 +117,7 @@ $PY -I "$S/anchor.py" sheet --plan .tmp/char-stand-video/plan.json
 清单里有立绘还没有视频节点（「视频节点」一列是「无」）时兜底建。这是写图库，第一次对一批立绘做时先告诉用户会新增几个节点，再跑：
 
 ```bash
-$PY -I "$S/graph.py" create --plan .tmp/char-stand-video/plan.json
+$PY -I "$S/graph.py" create --plan .cache/char-stand-video/plan.json
 ```
 
 每张立绘建一个 `StandingVideo {status: 0}` 和一条 `produces {sync: true}` 边（单事务，建完读回核对，并更新清单里的产物目录）。排在锚点检查之后：锚点不合格的着装已经被摘出清单，不会给它们建出一批做不了的视频节点。
@@ -135,8 +141,8 @@ $PY -I "$S/graph.py" create --plan .tmp/char-stand-video/plan.json
 先用 `--dry-run --print` 把全部提示词打出来看一遍，⚠ 给用户确认后再写文件：
 
 ```bash
-$PY -I "$S/gen_prompts.py" --plan .tmp/char-stand-video/plan.json --motions .tmp/char-stand-video/motions.tsv --dry-run --print
-$PY -I "$S/gen_prompts.py" --plan .tmp/char-stand-video/plan.json --motions .tmp/char-stand-video/motions.tsv
+$PY -I "$S/gen_prompts.py" --plan .cache/char-stand-video/plan.json --motions .cache/char-stand-video/motions.tsv --dry-run --print
+$PY -I "$S/gen_prompts.py" --plan .cache/char-stand-video/plan.json --motions .cache/char-stand-video/motions.tsv
 ```
 
 后者把每段的提示词写进 `<产物目录>/prompt.md`（所以要先做完第 3 步的建节点）。模板结构、各段怎么写、经验与反例见 [references/提示词写法.md](references/提示词写法.md)。
@@ -146,17 +152,17 @@ $PY -I "$S/gen_prompts.py" --plan .tmp/char-stand-video/plan.json --motions .tmp
 #### 4.2 生成
 
 ```bash
-$PY -I "$S/batch_run.py" run --plan .tmp/char-stand-video/plan.json --motions .tmp/char-stand-video/motions.tsv [--only <立绘键,…>] [--no-graph --anchor <临时锚点>]
+$PY -I "$S/batch_run.py" run --plan .cache/char-stand-video/plan.json --motions .cache/char-stand-video/motions.tsv [--only <立绘键,…>] [--no-graph --anchor <临时锚点>]
 ```
 
-**放后台跑**，输出写文件，别接管道（一段 39 帧约 12 分钟、73 帧约 23 分钟；24 段要 4–9 小时）。每一段脚本自动做：
+**放后台跑**，输出写文件，别接管道（一段 39 帧的耗时见 [references/环境与接口.md](references/环境与接口.md) 的耗时表；一批几十段要几小时）。每一段脚本自动做：
 
-1. 首尾帧对齐合成（`align_endpoints.py`）：锚点缩放到与立绘等高、同一脚底线、眼位同一竖线，两张图合成到 1024×1664 的键色画布上（上方 128 像素是给抬头留的余量）；拷进 ComfyUI `input/` 并校验一致。
+1. 首尾帧对齐合成（`align_endpoints.py`）：锚点缩放到与立绘等高、同一脚底线、眼位同一竖线——**量测与对齐在立绘原画画幅 1024×1536 里做**，合成完再整张缩到 768×1152、上方垫 192 像素的键色余量，得到 **768×1344 的生成画布**（贴 MiniMax H3 的训练域；`--sigma` / `--top-pad` 可改）；拷进 ComfyUI `input/` 并校验一致。
 2. 按这一段的帧数拼提示词。
-3. `h3_run.py`：本地预检节点定义 → 提交 → 每 2 秒轮询、盯内存看门狗 → 成功后自动做**原片自检**（`key_frames.py --raw-only`：把无损帧编码成绿底 `mp4`、在原片上把指标量一遍、出原片拼图）。
-4. 产物落进视频节点的目录（见「产物」）；端点图存进 `raw/<运行名>/endpoints/`。**这里不抠像**——上一版的成品帧挪到它那个运行名的 `raw/` 下留着。
-5. 保存结果（见下）。
-6. 末 3 帧平均帧间差仍大于 4 → 再出一版 73 帧的，两版原片都留，采用长的那版。
+3. `h3_run.py`：本地预检节点定义 → 提交（**种子每次随机**）→ 每 2 秒轮询、盯内存看门狗 → 成功后自动做**原片自检**（`key_frames.py --raw-only`：把无损帧编码成绿底 `mp4`、在原片上把指标量一遍、出原片拼图）。
+4. 产物落盘（见「产物」）：视频节点的目录里只放 `prompt.md`、`video.mp4`；原片与端点图进工作区的节点目录 `work/nodes/<视频 hexid>/`（`raw/<运行名>/` 是原片，`endpoints/` 是必留的三件套）。**这里不抠像**。**重出时上一版一律直接删**（成品帧、原片、端点图、预览；不留底、不记作废来源）。
+5. 保存结果（见下）。写图失败时日志里会给出补写图的命令：节点是 -1 的段重跑批跑会**重新生成**，只想补写图就照那条命令手工跑。
+6. 末 3 帧平均帧间差仍大于 4 → 再出一版 73 帧的，采用长的那版，短的那版删掉。
 
 **续跑与重出**（脚本自己判，依据只有图里此刻的 status——批跑开始时会重新读图，不信可能已经过期的 `plan.json`）：
 
@@ -165,9 +171,9 @@ $PY -I "$S/batch_run.py" run --plan .tmp/char-stand-video/plan.json --motions .t
 | 11（已批准） | 不做。批准过的视频不覆盖，要重做先 `graph.py redo` |
 | 10（待审） | 跳过（续跑：这一版已经交上去了） |
 | 0 / 没有 status | 不重新生成，只补写图（上一次落盘成功但写图没成） |
-| -1（被驳回 / 作废） | 照常重新生成并覆盖；同名旧原片挪成 `raw/<运行名>_old<k>/` 留底，不删 |
+| -1（被驳回 / 作废） | 照常重新生成并覆盖；上一版直接删，不留底 |
 
-所以**被驳回的段重跑同一条命令就会重出**；想换种子再加 `--retry N`（运行名带 `_rN`、种子加 1000×N）。`--force` 是盘上已有同名完整产物也重做（旧原片照样留底）。
+所以**被驳回的段重跑同一条命令就会重出**，不用加参数——种子每次都是随机的，重出必然和上一版不同。`--retry N` 只是给运行名加 `_rN` 后缀（想区分第几次重出时用）；`--force` 是盘上已有同名完整产物也重做。想**复现**某一段（排查问题）才用 `--only <立绘键> --seed N`，`--seed` 只能配合恰好一个立绘键。重出之后第 0 帧如果与上一版逐像素相同，复查表会记一条提示——那说明种子没换，按 bug 处理。
 
 **可中断续跑**：重跑同一条命令即可。中断后 `work/logs/STOP_BATCH` 会留在那里——处理完原因（多半是内存）要删掉它，否则批跑一开就停。批跑和监控循环会不断向系统登记「需要保持运行」（本机 4 小时无操作会自动睡眠），所以几小时的批次不需要另起看护进程。
 
@@ -180,18 +186,18 @@ $PY -I "$S/batch_run.py" run --plan .tmp/char-stand-video/plan.json --motions .t
 #### 4.3 复查
 
 ```bash
-$PY -I "$S/review.py" --plan .tmp/char-stand-video/plan.json
+$PY -I "$S/review.py" --plan .cache/char-stand-video/plan.json
 ```
 
-打印指标表（每段一行：末帧与立绘的差距、首帧残余错位、脚底漂移、末 3 帧差、提示）并拼总览图 `.tmp/char-stand-video/review.png`。数字来自原片自检，表里标「原片自检，色差为估计值」——几何量（外接框、交并比、脚底线、帧间差、错位）与抠像之后完全相等，只有色差因为不做去溢色而是估计的（误差约 ±2）。三档：**红**（末帧与立绘不够像 / 残余错位 > 1.5 px / 贴到画布边 / 途中脚底比首尾两头低 20 px 以上）；**看**（结尾还在动、举手口径、色差估计离门槛不到 2 级等）要人判断；**OK**。
+打印指标表（每段一行：末帧与立绘的差距、首帧残余错位、脚底漂移、末 3 帧差、提示）并拼总览图 `.cache/char-stand-video/review.png`。**数字是现算的**，不读任何记录文件：有成品帧就用成品帧，没有就用原片做近似抠像（与原片自检同一套公式），两头都没有的段报「没法复查」。表里标「原片自检，色差为估计值」——几何量（外接框、交并比、脚底线、帧间差、错位）与抠像之后完全相等，只有色差因为不做去溢色而是估计的（误差约 ±2）。三档：**红**（末帧与立绘不够像 / 残余错位 > 1.5 px / 贴到画布边 / 途中脚底比首尾两头低 20 px 以上）；**看**（结尾还在动、举手口径、色差估计离门槛不到 2 级等）要人判断；**OK**。带 px 的门槛按画布宽缩放：这里写的 1.5 px / 20 px 是 1024×1664 画布上的数，新出的 768×1344 段是它的 0.75 倍（存量段照旧）。每段要读几十张图、算几秒到十几秒，默认多进程并行（`--jobs N` 调整）。
 
-指标只是初筛，**要看图**：每段 `raw/<运行名>/sheet_raw.png`（绿底逐帧拼图）与 `.tmp/char-stand-video/review.png`。看的是：首帧是锚点姿势、末帧是立绘姿势；中间是一条自然的运动路径，没有涂抹、重影、多手；不说话、脸不崩；大小位置不变、脚不离地；背景纯色无阴影。
+指标只是初筛，**要看图**：每段 `work/nodes/<视频 hexid>/raw/<运行名>/sheet_raw.png`（绿底逐帧拼图）与 `.cache/char-stand-video/review.png`。看的是：首帧是锚点姿势、末帧是立绘姿势；中间是一条自然的运动路径，没有涂抹、重影、多手；不说话、脸不崩；大小位置不变、脚不离地；背景纯色无阴影。
 
-不满意的段：改动作表或换种子重出（`batch_run.py run … --only <键> --retry 1`：运行名带 `_r1`、种子加 1000；再不行 `--retry 2`），新产物落进节点目录并重新写图，那一次的原片照样留在 `raw/` 下。**标红的段在交给用户之前就重出**——人是要带着这张表去 dashboard 批的。指标含义与门槛见 [references/后处理与指标.md](references/后处理与指标.md)。
+不满意的段：改动作表后重出（`batch_run.py run … --only <键>`，种子每次随机，不用换种子），新产物落盘并重新写图，上一版被删掉。**标红的段在交给用户之前就重出**——人是要带着这张表去 dashboard 批的。指标含义与门槛见 [references/后处理与指标.md](references/后处理与指标.md)。
 
 ### 5. 保存结果（MERGE 兜底 + 写产物 + 推进 status）
 
-批跑在每一段产物落盘之后自动执行（脚本 `batch_run.py` 调 `graph.py save`，先核对 `prompt.md`、`video.mp4`、原片帧都在盘上，才写图）：
+批跑在每一段产物落盘之后自动执行（脚本 `batch_run.py` 调 `graph.py save`，先核对这一版的产物齐——节点目录里有 `prompt.md`、`video.mp4`；工作区的节点目录下有必留的端点三件套 `endpoints/`；原片目录下恰好一个带帧的子目录、里面有端点五件和原片自检报告 `raw_check.json`——才写图）：
 
 ```cypher
 MATCH (st:StandingIllustration {id: '<stand_id>'}), (v:StandingVideo {id: '<video_id>'})
@@ -203,7 +209,7 @@ SET v.prompt_path = '<产物目录>/prompt.md',
     v.status = 10;
 ```
 
-路径是项目根相对路径，产物目录是 `06_角色美术/<char_hexid>/<ds_hexid>/<costume_hexid>/立绘视频/<video_hexid>`（目录树 = 图链路径的 hexid 段）。两条语句以 `;` 分隔、单事务、写后读回核对。`frames_path` 显式置空：这一版还没抠像，上一版的成品帧已经挪走，图里不能再指着它。**status 写入**：固定 `10`（待审）。StandingVideo 是终端节点，无下游。
+路径是项目根相对路径，产物目录是 `06_角色美术/<char_hexid>/<ds_hexid>/<costume_hexid>/立绘视频/<video_hexid>`（目录树 = 图链路径的 hexid 段）。两条语句以 `;` 分隔、单事务、写后读回核对。`frames_path` 显式置空：这一版还没抠像，上一版的成品帧已经删掉，图里不能再指着它。**status 写入**：固定 `10`（待审）。StandingVideo 是终端节点，无下游。
 
 ### 6. 交给人审批
 
@@ -217,19 +223,30 @@ SET v.prompt_path = '<产物目录>/prompt.md',
 
 ## 产物
 
-视频节点的目录里（生成本 skill 交出去时的样子）：
+生成本 skill 交出去时，一个视频节点的东西分两处：
 
 ```
-prompt.md     提示词全文（入库）
-run.json      这次生成的参数：帧数、种子、对齐口径、锚点与立绘的指纹、模型与步数、去溢色设置（入库）
-report.json   指标（原片自检版，stage = raw）：运动范围、首尾帧还原度、提示（入库）
-video.mp4     绿底原视频，给人看的可播放副本——dashboard 审批看的就是它（不入库）
-raw/<运行名>/ 原片：模型直出的无损帧 + 原视频 + endpoints/（喂给模型的首尾帧与对齐记录）
-              + sheet_raw.png（原片逐帧拼图）+ raw_check.json（自检报告的副本），母版只读；每次生成留一份（不入库）
-              同名重出时换下来的旧原片在 raw/<运行名>_old<k>/；上一版的成品帧在它那个运行名的 raw/<运行名>/frames/
+视频节点的目录（06_角色美术/<char>/<ds>/<costume>/立绘视频/<视频 hexid>/）
+├─ prompt.md        提示词全文（入库）
+└─ video.mp4        绿底原视频，给人看的可播放副本——dashboard 审批看的就是它（不入库）
+
+工作区（.cache/char-stand-video/work/nodes/<视频 hexid>/）——原片和端点图是中间产物，不在这里就没有了
+├─ endpoints/       必留的三件套：原片清理之后还留着
+│  ├─ first_rgba.png / last_rgba.png   首尾帧的透明底合成图：复查量还原度的尺子、安装取参照图，都是它
+│  └─ align.json                       对齐口径、缩放、眼位、外接框、余量
+└─ raw/<运行名>/     恒只有一个子目录 = 当前版
+   ├─ f_00001_.png …                   模型直出的无损帧（768×1344，键色底），母版只读
+   ├─ <运行名>.mp4                      原视频
+   ├─ endpoints/                        五件：三件套 + 喂给模型的键色底 first.png / last.png
+   ├─ sheet_raw.png                     原片逐帧拼图
+   └─ raw_check.json                    原片自检报告
 ```
 
-批准之后 `standing-video-finish` 会往这里加 `frames/`（透明底成品帧）、三张抠像后的预览，并把 `report.json` 换成抠像版。帧和视频不入 git，所以它们只存在于做出它们的这台机器上；换机器要按 `run.json` 重跑。
+- **没有任何记录文件**：没有 `run.json`、没有 `report.json`。「当前版是哪一版」= 原片目录下唯一的那个子目录；指标要用时由 `review.py` 现算。
+- **节点目录里没有端点图**（2026-11-30 用户裁定：端点图也一并挪进工作区）。三件套有两份，都在工作区的节点目录里、内容相同：`endpoints/` 那份**必留**（下游 `finish.py clean` 只清 `raw/`，复查量还原度、安装取参照图读它），原片旁那份跟着原片走（自检出对比图、抠像读它，原片清理时一起删）。
+- 批准之后 `standing-video-finish` 会往节点目录里加 `frames/`（透明底成品帧）和三张抠像后的预览，并在装进游戏、验收之后清掉工作区里的原片（`raw/`；`endpoints/` 留着）。
+- 原片、端点图和成品帧不入 git，只存在于做出它们的这台机器上；工作区被清掉之后只能重新生成（种子随机，不能复现旧版），不能重抠——已装的段连重装也不行（安装要读 `endpoints/last_rgba.png`）。
+- 2026-11-30 之前生成的存量段还是 1024×1664 的画布，重出时才换成新画布。
 
 ## 边界
 

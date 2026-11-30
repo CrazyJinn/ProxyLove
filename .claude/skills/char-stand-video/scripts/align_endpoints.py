@@ -16,10 +16,15 @@
 用法（从项目根跑）：
   python -I align_endpoints.py --anchor <锚点.png> --stand <立绘原画.png> --static <99_game/assets/portraits/<键>.png>
          --out <端点目录> --run <运行名> [--outfit <着装档案.json>] [--mode auto|bbox|eye]
-         [--comfy-input <ComfyUI/input 目录>] [--size 1024x1536] [--top-pad 128] [--bg 00FF00] [--soft 48,160]
-产物（都在 --out 下）：first.png / last.png（键色底，喂给模型）、first_rgba.png / last_rgba.png（透明底，画布同尺寸，
+         [--comfy-input <ComfyUI/input 目录>] [--size 1024x1536] [--sigma 0.75] [--top-pad 192] [--bg 00FF00] [--soft 48,160]
+产物（都在 --out 下，都是生成画布的尺寸）：first.png / last.png（键色底，喂给模型）、first_rgba.png / last_rgba.png（透明底，
 抠像后量首尾帧还原度、出对比图用）、align.json（口径、缩放、眼位、外接框、余量）。给了 --comfy-input 就把两张键色底图拷进去并校验一致。
-"""
+
+画幅（2026-11-30 用户裁定 D9）：--size 是立绘原画的画幅（1024×1536），**量测与对齐全部在这个坐标系里做，一步不改**——
+k 是比值，YuNet 在 1024 宽的脸上更稳，着装档案里的中位数也是在这个画幅上量的。合成完再把整张图按 --sigma 缩到生成画幅
+（0.75 → 768×1152，贴 MiniMax H3 的训练域：短边 768、长边 ≤ 1344），最后在上方垫 --top-pad 的键色余量 → 768×1344。
+所以 align.json 里的像素字段（外接框、眼位、脚底、余量）都是源画幅坐标，换算成生成画布坐标乘 sigma；
+只有 canvas / top_pad 是生成画布坐标。"""
 import argparse
 import json
 import os
@@ -56,8 +61,12 @@ def stand_frame(x_rgba, static, person_h):
 
 
 def build(args, root):
-    W, H = common.parse_size(args.size)
-    pad = args.top_pad
+    W, H = common.parse_size(args.size)          # 立绘原画画幅：量测与对齐都在这个坐标系里
+    sigma = float(args.sigma)                    # 源画幅 → 生成画幅的缩放
+    W2, H2 = int(round(W * sigma)), int(round(H * sigma))
+    pad = args.top_pad                           # 生成画布上方垫的键色余量（生成画布坐标）
+    if W2 % 32 or (H2 + pad) % 32:
+        raise SystemExit("生成画布 %dx%d 的宽高不是 32 的倍数（模型节点要求）" % (W2, H2 + pad))
     bg = common.parse_hex(args.bg)
     lo, hi = (int(v) for v in args.soft.split(","))
     a_path, x_path, s_path = (common.abs_path(root, p) for p in (args.anchor, args.stand, args.static))
@@ -114,28 +123,41 @@ def build(args, root):
     if min(margins.values()) < 2:
         raise SystemExit("锚点贴到画布边了（余量 %s），先查锚点或立绘" % margins)
 
+    def shrink(rgba):
+        """源画幅 → 生成画幅。在预乘 alpha 空间里做面积平均缩小：透明像素里存的 RGB 不会渗进边缘。"""
+        if sigma == 1.0:
+            return rgba
+        return common.from_pm(cv2.resize(common.to_pm(rgba), (W2, H2), interpolation=cv2.INTER_AREA))
+
     def to_canvas(rgba):
-        c = np.zeros((H + pad, W, 4), np.uint8)
-        c[pad:pad + H] = rgba
+        c = np.zeros((H2 + pad, W2, 4), np.uint8)
+        c[pad:] = rgba
         return c
 
     def on_key(rgba, use_soft):
+        # 软阈值在源分辨率的 alpha 上做（阈值是按原画的光晕标定的）；先在源分辨率合成到键色底上，再整张缩小——
+        # 「与纯色底合成」和「面积平均」都是线性运算，先后次序不影响结果
         a = common.soft_alpha(rgba[..., 3], lo, hi) if use_soft else rgba[..., 3]
-        out = np.empty((H + pad, W, 3), np.uint8)
+        comp = common.over(rgba, a, bg)
+        if sigma != 1.0:
+            comp = cv2.resize(comp, (W2, H2), interpolation=cv2.INTER_AREA)
+        out = np.empty((H2 + pad, W2, 3), np.uint8)
         out[:] = bg
-        out[pad:pad + H] = common.over(rgba, a, bg)
+        out[pad:] = comp
         return out
 
     out = common.abs_path(root, args.out) if not os.path.isabs(args.out) else args.out
     os.makedirs(out, exist_ok=True)
     common.imwrite(os.path.join(out, "first.png"), on_key(a1, not args.no_soft))
     common.imwrite(os.path.join(out, "last.png"), on_key(X, not args.no_soft))
-    common.imwrite(os.path.join(out, "first_rgba.png"), to_canvas(a1))
-    common.imwrite(os.path.join(out, "last_rgba.png"), to_canvas(X))
+    common.imwrite(os.path.join(out, "first_rgba.png"), to_canvas(shrink(a1)))
+    common.imwrite(os.path.join(out, "last_rgba.png"), to_canvas(shrink(X)))
 
     eyes1 = common.detect_eyes(a1, yunet)
     info = {
-        "run": args.run, "canvas": [W, H + pad], "top_pad": pad, "key_color": args.bg,
+        "run": args.run, "canvas": [W2, H2 + pad], "top_pad": pad, "sigma": sigma,
+        "source_size": [W, H], "coords": "source_px",     # 下面带像素的单位字段都是源画幅坐标（乘 sigma 得生成画布坐标）
+        "key_color": args.bg,
         "anchor": common.rel(root, a_path), "stand": common.rel(root, x_path), "static": common.rel(root, s_path),
         "mode": mode, "mode_reason": why, "ratio": round(ratio, 4) if ratio is not None else None,
         "outfit_median": median, "outfit_n": n, "k": round(float(k), 5),
@@ -148,9 +170,9 @@ def build(args, root):
         "eye_y_anchor": round(eyes_a["cy"] * k + ty, 2),
         "eye_y_anchor_measured": round(eyes1["cy"], 2) if eyes1 else None,
         "feet_y": sf["feet_y"],
-        "sha256": {"anchor": common.sha256(a_path), "stand": common.sha256(x_path)},
     }
     common.save_json(os.path.join(out, "align.json"), info)
+    print("画布：立绘原画 %dx%d × σ=%g → %dx%d，上方垫 %d → 生成画布 %dx%d" % (W, H, sigma, W2, H2, pad, W2, H2 + pad))
     print("对齐口径 %s（%s）；锚点缩放 %.4f，平移 (%.2f, %.2f)" % (mode, why, k, tx, ty))
     print("立绘：人物高 %.0f，外接框 %s，眼位 x=%.2f（YuNet %s），脚底 y=%d" % (
         sf["person_h"], sf["bbox"], sf["eye_x"],
@@ -188,8 +210,10 @@ def main():
     ap.add_argument("--comfy-input", default=os.path.join(common.DEFAULTS["comfy_root"], "input"),
                     help="ComfyUI/input 目录；两张键色底图会拷进去（--no-comfy-copy 不拷）")
     ap.add_argument("--no-comfy-copy", action="store_true", help="只在本机合成，不拷进 ComfyUI input")
-    ap.add_argument("--size", default="1024x1536", help="立绘原画尺寸（画幅高度 = 它的高度 + 头顶余量）")
-    ap.add_argument("--top-pad", type=int, default=common.DEFAULTS["top_pad"])
+    ap.add_argument("--size", default=common.DEFAULTS["stand_size"], help="立绘原画画幅（量测与对齐在这个坐标系里做）")
+    ap.add_argument("--sigma", type=float, default=common.DEFAULTS["sigma"],
+                    help="原画画幅 → 生成画幅的缩放（默认 %g → 768×1152；给 1.0 就是原尺寸）" % common.DEFAULTS["sigma"])
+    ap.add_argument("--top-pad", type=int, default=common.DEFAULTS["top_pad"], help="生成画布上方垫的键色余量（生成画布坐标）")
     ap.add_argument("--bg", default=common.DEFAULTS["bg"])
     ap.add_argument("--soft", default=common.DEFAULTS["soft"])
     ap.add_argument("--no-soft", action="store_true")

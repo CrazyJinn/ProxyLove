@@ -9,19 +9,25 @@
 #     --reinstall  已装进游戏的也重装（不重新抠像）——换机器后雪碧图缺失、安装报告丢了的时候用
 #     --no-graph   试做：拷一份到工作区里抠，不写图、不进游戏
 #     --dry-run    只打印判定，不抠像、不改任何文件
+#   python -I finish.py clean [--ids …] [--apply]     安装验收之后清原片：只清已装进游戏且成品帧没变过的段，默认演练
 #
-# 每一段的判定（看的是**文件和报告**，不是图里的 frames_path——那只是本 skill 写出去的结果，可能没写上）：
+# 原片和端点图都在工作区 .cache/char-stand-video/ 的节点目录下（work/nodes/<视频 hexid>/），不在节点目录里；节点目录里只有
+# prompt.md、video.mp4 与抠像之后的 frames/（和三张预览）。工作区节点目录下两样：
+#   raw/         原片（raw/<运行名>/）。必须活到抠像、装进游戏并验收之后，唯一的清理入口是 clean；
+#   endpoints/   必留的三件套（透明底参照 ×2 + align.json）。复查量还原度、安装取参照图都靠它，原片清理之后还留着，clean 不清它。
+#
+# 每一段的判定（看的是**文件**，不是图里的 frames_path——那只是本 skill 写出去的结果，可能没写上）：
 #   11、未抠像          抠像 → 写 frames_path → 复查 → 装进游戏
 #   11、已抠像、未装    装进游戏（上次装到一半失败 / 换机器缺雪碧图 / 重做过抠像）
 #   11、已抠像、已装    已完成，跳过
 #   不是 11、在清单里   从游戏里摘掉、雪碧图删掉（驳回 / 级联作废之后靠这一步下架）
 #   不是 11、不在清单   不动
-#   异常（立绘不是 11、缺原片、缺 run.json）  跳过并报告
-# 「已抠像」= report.json 的 stage 是 keyed（旧报告没有 stage 但有 fidelity 也算）∧ 报告的运行名 = run.json 的 ∧
-#            frames/ 帧数 = 报告帧数 = 原片帧数。  「已装」= 清单有该条目 ∧ 安装报告里记的帧指纹与现在的 frames/ 一致 ∧ 雪碧图都在。
+#   异常（立绘不是 11、要抠像却没有原片）  跳过并报告
+# 「已抠像」= frames/ 里有帧，且第 1 帧是带透明通道的 PNG（内容自证：成品帧是透明底，原片是不透明的键色底）。
+#            原片还在的时候顺带对一下帧数，那只是流程内检查。  「已装」= 清单有该条目 ∧ 安装报告里记的帧指纹与现在的 frames/ 一致 ∧ 雪碧图都在。
+# 产物目录里没有任何记录文件（2026-11-30）：「当前版是哪一版」看原片目录下唯一的那个子目录，指标要的话由 review.py 现算。
 # 复查标红的段照装（内容指标在生成阶段就算过，人带着复查表去批的；批准了就装），只在汇报里放在最前面提示。
 import argparse
-import datetime
 import os
 import shutil
 import sys
@@ -33,9 +39,8 @@ sys.path.insert(0, UP)
 sys.path.insert(0, HERE)
 import common  # noqa: E402
 import graph  # noqa: E402
-import metrics  # noqa: E402
 import review  # noqa: E402
-from batch_run import ENDPOINT_FILES, call_logged, store_endpoints  # noqa: E402
+from batch_run import call_logged, store_endpoints, store_keep_endpoints  # noqa: E402
 from install import frames_sig  # noqa: E402
 
 PY = [sys.executable, "-I"]
@@ -48,11 +53,8 @@ def log(msg):
 
 
 def load_json(path, default=None):
-    """load_json 的防截断版：文件在但不是合法 JSON（写到一半被打断）按「没有」处理，不让整轮崩掉。"""
-    try:
-        return common.load_json(path, default)
-    except ValueError:
-        return default
+    """读 JSON：文件在但不是合法 JSON（写到一半被打断、被手改坏）按「没有」处理，不让整轮崩掉。"""
+    return common.load_json_safe(path, default)
 
 
 def scope_clips(args, root):
@@ -74,32 +76,25 @@ def scope_clips(args, root):
     return clips, anomalies
 
 
-def keyed_state(od):
-    """成品帧在不在、是不是现在这一版。返回 None（连 run.json 都没有）或一个状态 dict。
-    只看文件与报告：report.json 的 stage 是 keyed（旧报告没有 stage 但有 fidelity 也算）、运行名与 run.json 一致、
-    frames/ 帧数 = 报告帧数 = 原片帧数。"""
-    rj = load_json(os.path.join(od, "run.json"))
-    if not rj or not rj.get("run"):
-        return None
-    run = rj["run"]
-    rep = load_json(os.path.join(od, "report.json")) or {}
-    n_raw = len(common.frame_files(os.path.join(od, "raw", run)))
-    n_f = len(common.frame_files(os.path.join(od, "frames")))
-    stage = rep.get("stage") if isinstance(rep, dict) else None
-    is_keyed = bool(rep) and (stage == "keyed" or (stage is None and isinstance(rep.get("fidelity"), dict)))
-    same_run = bool(rep) and rep.get("run") == run
-    n_rep = rep.get("frames") if isinstance(rep, dict) else None
-    ok = bool(is_keyed and same_run and n_f > 0 and n_f == n_rep and (n_raw == 0 or n_f == n_raw))
+def keyed_state(od, node=None, root=None):
+    """成品帧在不在、是不是抠像出来的帧、和原片对不对得上。返回状态 dict（run / raw / frames / keyed / why）。
+    「已抠像」的判据是内容自证（2026-11-30 用户裁定，不再看记录文件）：frames/ 里有帧，且第 1 帧是带透明通道的 PNG
+    （成品帧是透明底，原片是不透明的键色底）。原片还在的时候顺带对一下帧数——那只是流程内检查，不是判据；
+    原片清理过（装进游戏并验收之后）的段只剩成品帧，照样算已抠像。"""
+    run = common.current_run(od, node, root)
+    n_raw = len(common.frame_files(common.raw_dir(od, node, run, root))) if run else 0
+    files = common.frame_files(os.path.join(od, "frames"))
+    n_f = len(files)
+    has_alpha = bool(files) and common.first_frame_transparent(files[0])
+    ok = has_alpha and (n_raw == 0 or n_f == n_raw)
     if ok:
         why = ""
     elif n_f == 0:
         why = "已批准、未抠像"
-    elif not is_keyed:
-        why = "frames/ 里有 %d 帧，但 report.json 不是抠像版（%s）" % (n_f, "原片自检版" if stage == "raw" else "没有首尾帧还原度")
-    elif not same_run:
-        why = "frames/ 是上一版（%s）的，这一版是 %s" % (rep.get("run"), run)
+    elif not has_alpha:
+        why = "frames/ 里有 %d 帧，但第 1 帧不是带透明通道的 PNG（不是抠像出来的帧）" % n_f
     else:
-        why = "帧数对不上：成品帧 %d、报告 %s、原片 %d" % (n_f, n_rep, n_raw)
+        why = "帧数对不上：成品帧 %d、原片 %d" % (n_f, n_raw)
     return {"run": run, "raw": n_raw, "frames": n_f, "keyed": ok, "why": why}
 
 
@@ -114,7 +109,7 @@ def installed_state(c, ctx):
             return False, "清单里有条目，但雪碧图 %s 不在（换机器 / 被清过）" % part.get("sheet")
     rec = ctx["inst_report"].get(key)
     if not isinstance(rec, dict):
-        return False, "清单里有条目，但安装报告里没有这一段（.tmp 工作区被清过？）"
+        return False, "清单里有条目，但安装报告里没有这一段（工作区里的安装报告被清过？）"
     if "frames_sig" not in rec:
         return False, "安装报告是旧版的，没记成品帧指纹——重装一次就能确认游戏里是现在这一版"
     if rec.get("frames_sig") != frames_sig(os.path.join(common.abs_path(root, c["out_dir"]), "frames")):
@@ -130,13 +125,14 @@ def classify(c, st, ctx):
     if vs == 11:
         if c.get("status") != 11:
             return "anomaly", "立绘不是已批准状态（%s）——视频批准了但立绘还会重做，不装" % common.STATUS_TEXT.get(c["status"], c["status"])
-        if st is None:
-            return "anomaly", "产物目录里没有 run.json"
-        if not st["raw"]:
-            return "anomaly", "原片不在盘上（raw/%s/ 没有 f_*.png；换机器要按 run.json 重跑生成）" % st["run"]
+        if args.rekey and not st["raw"]:
+            return "anomaly", "原片已经清理（装进游戏并验收之后清掉的），没法重做抠像——要重做只能重新生成、重新审批"
         if args.rekey:
             return "key", "重做抠像（--rekey）"
         if not st["keyed"]:
+            if not st["raw"]:
+                # 要抠像却没有原片：工作区被清过、换了机器，或者原片目录下不止一个子目录（不变量被破坏，见 common.current_run）
+                return "anomaly", "原片不在盘上（原片目录下没有恰好一个带帧的子目录）——只能重新生成，再审批"
             return "key", st["why"]
         ok, why = installed_state(c, ctx)
         if args.reinstall:
@@ -151,7 +147,7 @@ def survey(args, root):
     """范围内的每一段：取状态、判定。返回 (rows, anomalies, ctx)；rows = [(clip, state, 判定, 说明)]。"""
     game = os.path.join(root, "99_game")
     manifest = common.load_json(os.path.join(game, "data", "portrait_anims.json")) or {}
-    rep = common.load_json(os.path.join(common.work_dir(root), "install_report.json"))
+    rep = load_json(os.path.join(common.work_dir(root), "install_report.json"))
     ctx = {"root": root, "args": args, "actions": manifest.get("actions") or {},
            "inst_report": (rep or {}) if isinstance(rep, dict) else {}}
     clips, anomalies = scope_clips(args, root)
@@ -160,7 +156,7 @@ def survey(args, root):
         if not c.get("out_dir"):
             rows.append((c, None, "anomaly", "查不到产物目录（视频节点没写路径，或上游链断了）"))
             continue
-        st = keyed_state(common.abs_path(root, c["out_dir"]))
+        st = keyed_state(common.abs_path(root, c["out_dir"]), c.get("video_hexid") or c["key"], root)
         rows.append((c, st) + classify(c, st, ctx))
     if not args.ids:
         # 游戏清单里挂着、却没进范围的条目：范围是「全部有视频的立绘」，所以它们要么立绘 / 视频节点已被删（安装脚本会摘），
@@ -195,72 +191,75 @@ def print_table(rows, anomalies):
         "%s %d" % (VERDICT_TEXT[k], n[k]) for k in ("key", "install", "done", "prune", "skip", "anomaly") if n.get(k)) or "无"))
 
 
-def resolve_despill(c, od, outfits):
-    """去溢色开关：先看着装档案（与生成时同一来源，改了档案就按新的）；没有就按 run.json 里记的生成时的设置；
-    再没有就按上一版 report.json 里记的；都没有就默认开。返回 bool（True = 不做去溢色）。"""
+def resolve_despill(c, outfits):
+    """去溢色开关：看着装档案的 key.no_despill（生成时就是从它取的）；档案里没有就默认开。返回 bool（True = 不做去溢色）。
+    档案可以由 anchor.py check 从锚点图重新量出来——档案丢了、而这套着装身上有绿 / 青色时，先重建档案再抠，别带着默认值硬抠。"""
     prof = load_json(os.path.join(outfits, c["illus_hexid"] + ".json")) or {}
     v = (prof.get("key") or {}).get("no_despill")
     if v is None:
-        v = (load_json(os.path.join(od, "run.json")) or {}).get("no_despill")
-    if v is None:
-        kp = (load_json(os.path.join(od, "report.json")) or {}).get("key_params")
-        if isinstance(kp, dict) and "despill" in kp:
-            v = not bool(kp.get("despill"))
+        log("  %s %s：着装档案里没有 key.no_despill（%s）——去溢色按默认开；这套着装身上有绿 / 青色时，先跑 anchor.py check 重建档案再抠"
+            % (c["who"], c["variant"], os.path.join(outfits, c["illus_hexid"] + ".json")))
     return bool(v)
 
 
-def adopt_keyed(od, run, post, prev_report):
-    """抠像之后的落盘。原片目录 raw/<运行名>/ 不动；上一版成品帧挪到 raw/<运行名>/frames_prev/ 留着（只留最近换下来的那一版）；
-    换上新的成品帧和预览。run.json、prompt.md、video.mp4 不变（生成没变）。返回节点目录里的新报告。"""
+def adopt_keyed(od, post):
+    """抠像之后的落盘：换上新的成品帧，拷三张预览。原片不动；正式目录里不写任何记录文件（指标要的话由 review.py 现算）。
+    换下来的上一版成品帧直接删（2026-11-30 用户裁定 D4：不留底）。为了中途出错不留半成品：新帧先挪进 frames.new，
+    旧的改名让位，新的换名顶上，最后才删旧的；换名失败就把旧的挪回去。"""
     od = os.path.abspath(od)
-    raw_dir = os.path.join(od, "raw", run)
-    ep = os.path.join(raw_dir, "endpoints")
-    frames_dir, prev_dst = os.path.join(od, "frames"), os.path.join(raw_dir, "frames_prev")
+    frames_dir, new_dir = os.path.join(od, "frames"), os.path.join(od, "frames.new")
+    shutil.rmtree(new_dir, ignore_errors=True)
+    shutil.move(os.path.join(post, "frames"), new_dir)
+    old_dir = None
     if os.path.isdir(frames_dir):
-        if os.path.isdir(prev_dst):
-            shutil.rmtree(prev_dst)
-        shutil.move(frames_dir, prev_dst)
-    shutil.move(os.path.join(post, "frames"), frames_dir)
+        old_dir = frames_dir + ".old"
+        shutil.rmtree(old_dir, ignore_errors=True)
+        os.rename(frames_dir, old_dir)
+    try:
+        os.rename(new_dir, frames_dir)
+    except BaseException:
+        if old_dir and not os.path.isdir(frames_dir):
+            os.rename(old_dir, frames_dir)          # 换名没成：把旧帧挪回去，别留下「一帧都没有」的节点目录
+        raise
+    if old_dir:
+        shutil.rmtree(old_dir, ignore_errors=True)
     for f in PREVIEWS:
         shutil.copyfile(os.path.join(post, f), os.path.join(od, f))
-    key_rep = load_json(os.path.join(post, "report.json"), {}) or {}
-    report = metrics.build_node_report("keyed", run, key_rep, load_json(os.path.join(ep, "align.json")) or {},
-                                       (prev_report or {}).get("generation"))
-    report["keyed"] = key_rep.get("keyed") or datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    common.save_json(os.path.join(od, "report.json"), report)
-    return report
+    for f in ("run.json", "report.json"):              # 2026-11-30 之前的产物里遗留的记录文件：正式目录里不该有
+        if os.path.exists(os.path.join(od, f)):
+            os.remove(os.path.join(od, f))
 
 
 def key_one(c, ctx):
-    """对一段抠像。返回 ({"status": done / fail, …}, 节点目录里的新报告)。"""
+    """对一段抠像。返回 {"status": done / fail, …}。"""
     root, work, args, outfits = ctx["root"], ctx["work"], ctx["args"], ctx["outfits"]
     key = c["key"]
+    node = c.get("video_hexid") or key
     tag = "%s %s（%s）" % (c["who"], c["variant"], key)
     src_dir = common.abs_path(root, c["out_dir"])
     od = src_dir
-    if args.no_graph:                              # 试做：拷一份到工作区里做，不碰节点目录（会被替换的成品帧也一起拷，落盘路径才和真做时一样）
+    if args.no_graph:                              # 试做：把正式目录拷一份到工作区里做，不碰节点目录（会被替换的成品帧也一起拷，落盘路径才和真做时一样）；
+        #                                          # 原片本来就在工作区，只读它
         od = os.path.join(work, "test_finish", key)
         if os.path.isdir(od):
             shutil.rmtree(od)
-        shutil.copytree(src_dir, od, ignore=shutil.ignore_patterns(*PREVIEWS, "frames_prev"))
-    run_json = load_json(os.path.join(od, "run.json"))
-    prev_report = load_json(os.path.join(od, "report.json")) or {}
-    if not run_json or not run_json.get("run"):
-        return {"status": "fail", "why": "产物目录里没有 run.json"}, None
-    run = run_json["run"]
-    raw_dir = os.path.join(od, "raw", run)
-    raws = common.frame_files(raw_dir)
+        shutil.copytree(src_dir, od, ignore=shutil.ignore_patterns(*PREVIEWS))
+    run = common.current_run(src_dir, node, root)
+    raw_dir = common.raw_dir(src_dir, node, run, root) if run else None      # 原片在工作区 .cache/char-stand-video/（common.raw_dir），不在节点目录里
+    raws = common.frame_files(raw_dir) if raw_dir else []
     if not raws:
-        return {"status": "fail", "why": "原片目录 raw/%s/ 里没有 f_*.png" % run}, None
-    ep = os.path.join(raw_dir, "endpoints")
-    if not all(os.path.exists(os.path.join(ep, f)) for f in ENDPOINT_FILES):
-        # 早期生成的段：端点图只在工作区里，补存进原片目录
+        return {"status": "fail", "why": "原片目录（%s）下不是恰好一个带帧的子目录，找不到要抠的原片"
+                % common.raw_base(src_dir, node, root)}, None
+    ep = common.raw_endpoints_dir(src_dir, node, run, root)                  # 五件：键色底 + 透明底参照 + 对齐记录
+    if not all(os.path.exists(os.path.join(ep, f)) for f in common.ENDPOINT_FILES):
+        # 早期生成的段：端点图只在工作区的散件里（align_endpoints 的输出目录），补存到原片旁，三件套补进节点目录
         src = os.path.join(work, "endpoints", c["video_hexid"] or key, run)
-        if all(os.path.exists(os.path.join(src, f)) for f in ENDPOINT_FILES):
+        if all(os.path.exists(os.path.join(src, f)) for f in common.ENDPOINT_FILES):
             store_endpoints(src, raw_dir)
+            store_keep_endpoints(src, src_dir, node, root)
         else:
-            return {"status": "fail", "why": "找不到端点图（原片目录的 endpoints/ 和工作区里都没有），量不了首尾帧还原度"}, None
-    no_despill = resolve_despill(c, od, outfits)
+            return {"status": "fail", "why": "找不到端点图（原片旁的 endpoints/ 和工作区散件里都没有），量不了首尾帧还原度"}, None
+    no_despill = resolve_despill(c, outfits)
     post = os.path.join(work, "out", run)
     if os.path.isdir(post):
         shutil.rmtree(post)
@@ -276,13 +275,14 @@ def key_one(c, ctx):
         return {"status": "fail", "why": "抠像出错", "log": klog}, None
     if len(common.frame_files(os.path.join(post, "frames"))) != len(raws):
         return {"status": "fail", "why": "抠像后帧数对不上", "log": klog}, None
-    report = adopt_keyed(od, run, post, prev_report)
+    adopt_keyed(od, post)
+    report = load_json(os.path.join(post, "report.json"), {}) or {}      # 工作区里的自检报告，只用来打日志
     fid = report.get("fidelity") or {}
     log("完成 %s：末帧与立绘的差距 %s；首帧残余错位 %s px" % (
         tag, (fid.get("last") or {}).get("rgb_mean"), (report.get("shift") or {}).get("residual_px")))
     for f in report.get("flags") or []:
         log("  注意 %s：%s" % (tag, f))
-    return {"status": "done", "run": run, "frames": len(raws), "out_dir": od}, report
+    return {"status": "done", "run": run, "frames": len(raws), "out_dir": od}, None
 
 
 def write_frames_path(c, ctx, klog):
@@ -351,10 +351,9 @@ def cmd_finish(args, root):
     if n_fixed:
         log("补写了 %d 个节点的 frames_path（成品帧早在盘上，只是图里没写上）" % n_fixed)
 
-    # 复查：这一轮抠过像的段（只提示不拦；内容指标在生成阶段就算过，人带着复查表批的）
+    # 复查：这一轮抠过像的段（只提示不拦；内容指标在生成阶段就算过，人带着复查表批的）。指标是现算的，每段十几秒，所以并行
     if keyed_now and not args.no_graph:
-        for c in keyed_now:
-            level, m, hints = review.judge(c, root)
+        for c, (level, m, hints) in zip(keyed_now, review.judge_many(keyed_now, root)):
             tag = "%s %s（%s）" % (c["who"], c["variant"], c["key"])
             if level == "red":
                 reds.append("%s：%s" % (tag, "；".join(hints)))
@@ -401,6 +400,49 @@ def cmd_finish(args, root):
     return 1 if rc else 0
 
 
+def dir_size(d):
+    return sum(os.path.getsize(os.path.join(b, f)) for b, _, fs in os.walk(d) for f in fs)
+
+
+def purge_raw(od, node, root):
+    """清掉一个视频节点的原片目录（工作区节点目录下的 raw/ 整个：原片帧、原视频、原片旁的端点五件、原片拼图、自检报告）。
+    同一节点目录下的必留三件套 endpoints/ 不动——原片清掉之后，复查量还原度、重装取参照图还靠它。
+    只给 cmd_clean 调（原片唯一的清理入口）。原片目录不在时什么都不做。"""
+    base = common.raw_base(od, node, root)
+    if os.path.isdir(base):
+        shutil.rmtree(base, ignore_errors=True)
+
+
+def cmd_clean(args, root):
+    """安装验收之后清原片——原片唯一的清理入口（2026-11-30 用户裁定 D8）。
+    只清「已批准 ∧ 已抠像 ∧ 已装进游戏且成品帧指纹与现在一致」的段的原片目录（raw/）：成品帧在正式目录里，游戏里能播，
+    原片已经没有用处。同一节点目录下的必留三件套（endpoints/）留着。待审的、没装成的、要重抠的一律不动。
+    默认只演练，--apply 才真删。清掉之后这些段不能再重抠，要重做只能重新生成、重新审批。"""
+    rows, anomalies, ctx = survey(args, root)
+    todo = [(c, st) for c, st, verdict, why in rows if verdict == "done" and st["raw"]]
+    already = sum(1 for c, st, verdict, why in rows if verdict == "done" and not st["raw"])
+    print("%s范围内 %d 段：已装进游戏且原片还在的 %d 段%s；原片已经清过的 %d 段；其余 %d 段不动" % (
+        "[演练] " if not args.apply else "", len(rows), len(todo), "会被清" if args.apply else "会被清（演练，没删）", already,
+        len(rows) - len(todo) - already))
+    freed = 0
+    for c, st in sorted(todo, key=lambda x: x[0]["key"]):
+        d = common.raw_base(common.abs_path(root, c["out_dir"]), c["video_hexid"], root)
+        size = dir_size(d) if os.path.isdir(d) else 0
+        freed += size
+        print("  %s %s（%s）  原片 %s  %.0f MB" % (c["who"], c["variant"], c["key"], st["run"], size / 2 ** 20))
+    for a in anomalies:
+        print("!! %s: %s" % (a["stand"], a["why"]))
+    if not args.apply:
+        print("演练：没删任何东西，合计 %.2f GB。确认之后加 --apply（只清原片目录 raw/，必留的端点三件套 endpoints/ 留着）" % (freed / 2 ** 30))
+        return 0
+    for c, st in todo:
+        purge_raw(common.abs_path(root, c["out_dir"]), c["video_hexid"], root)
+    after = [c for c, st in todo if os.path.isdir(common.raw_base(common.abs_path(root, c["out_dir"]), c["video_hexid"], root))]
+    print("清了 %d 段的原片，释放 %.2f GB%s。这些段以后不能重抠，要重做只能重新生成、重新审批" % (
+        len(todo) - len(after), freed / 2 ** 30, "（%d 段没删干净，见上）" % len(after) if after else ""))
+    return 1 if after else 0
+
+
 def main():
     common.utf8_stdio()
     ap = argparse.ArgumentParser(description="已批准立绘视频的后半程：抠像 → 写 frames_path → 装进正式游戏（skill standing-video-finish）")
@@ -413,10 +455,15 @@ def main():
         p.add_argument("--no-graph", action="store_true", help="试做：拷一份到工作区里抠，不写图、不进游戏")
         p.add_argument("--dry-run", action="store_true", help="只打印判定，不抠像、不改任何文件")
         p.add_argument("--json", default=None, help="（show）把判定写成 JSON")
-        p.add_argument("--outfits", default=None, help="着装档案目录，默认 .tmp/char-stand-video/outfits")
-        p.add_argument("--work", default=None, help="工作目录，默认 .tmp/char-stand-video/work")
+        p.add_argument("--outfits", default=None, help="着装档案目录，默认 .cache/char-stand-video/outfits")
+        p.add_argument("--work", default=None, help="工作目录，默认 .cache/char-stand-video/work")
         p.add_argument("--root", default=None)
         p.set_defaults(fn=cmd_finish)
+    p = sub.add_parser("clean", help="安装验收之后清原片（只清已装进游戏且成品帧没变过的段；默认演练）")
+    p.add_argument("--ids", default=None, help="视频 id / 立绘 id / 节 id，逗号分隔；不给 = 全部立绘视频")
+    p.add_argument("--apply", action="store_true", help="真删；不带就只列出会清哪些")
+    p.add_argument("--root", default=None)
+    p.set_defaults(fn=cmd_clean, rekey=False, reinstall=False)
     args = ap.parse_args()
     root = common.project_root(args.root)
     return args.fn(args, root)

@@ -246,25 +246,33 @@ def cmd_create(args, root):
     return 0
 
 
-def _raw_count(od_abs):
-    """节点目录里当前这一版原片的帧数（run.json 的 run 对应的 raw/<运行名>/）。run.json 缺失或对不上返回 0。"""
-    run_json = common.load_json(os.path.join(od_abs, "run.json"))
-    run = (run_json or {}).get("run")
-    return len(common.frame_files(os.path.join(od_abs, "raw", run))) if run else 0
+def _raw_count(od_abs, video, root=None):
+    """节点目录里当前这一版原片的帧数：原片目录下唯一的那个子目录（common.current_run）。
+    0 个或不止 1 个子目录、或里面没有帧，都返回 0。"""
+    run = common.current_run(od_abs, common.to_hexid(video), root)
+    return len(common.frame_files(common.raw_dir(od_abs, common.to_hexid(video), run, root))) if run else 0
 
 
 def cmd_save(args, root):
     """生成完成后的保存结果（batch_run.py 调）：写 prompt_path / video_path + status = 10，并把 frames_path 置空。
-    置空是因为这一版还没抠像——上一版的成品帧已经挪去 raw/ 留底了，图里不能再指着它。
+    置空是因为这一版还没抠像——上一版的成品帧在落盘时已经删掉了，图里不能再指着它。
+    先产物后写图：这一版的产物要齐（common.products_complete）——节点目录里有 prompt.md、video.mp4；
+    工作区的节点目录（work/nodes/<视频 hexid>/）下有必留的端点三件套 endpoints/，原片目录 raw/ 下恰好一个带帧的子目录、
+    里面有端点五件和**原片自检报告 raw_check.json**（自检没做完的版本不交上去）。
     节点当前是 11（已批准）时拒写：批准过的视频不覆盖，要重做先 graph.py redo。"""
     out_dir = args.out_dir.replace("\\", "/").rstrip("/")
+    od_abs = common.abs_path(root, out_dir)
+    node = common.to_hexid(args.video)
     paths = {"prompt_path": out_dir + "/prompt.md", "video_path": out_dir + "/video.mp4"}
     missing = [p for p in paths.values() if not os.path.exists(common.abs_path(root, p))]
     if missing:
         raise SystemExit("先产物后写图：这些产物还不在盘上，不写图: %s" % ", ".join(missing))
-    n = _raw_count(common.abs_path(root, out_dir))
-    if n == 0:
-        raise SystemExit("原片目录里没有 f_*.png（run.json 的 run 对不上 raw/）: %s" % out_dir)
+    run = common.current_run(od_abs, node, root)
+    if not run or not common.products_complete(od_abs, node, run, with_check=True, root=root):
+        raise SystemExit("先产物后写图，这一版的产物不齐，不写图: %s\n  节点目录里要有 prompt.md、video.mp4；工作区的节点目录（%s）下要有必留的端点三件套 "
+                         "endpoints/，原片目录 raw/ 下恰好一个带帧的子目录，里面有 endpoints/ 五件和原片自检报告 raw_check.json"
+                         % (out_dir, common.node_work_dir(od_abs, node, root)))
+    n = len(common.frame_files(common.raw_dir(od_abs, node, run, root)))
     cur = _video_status([args.video], root)
     if not cur:
         raise SystemExit("查不到视频节点 %s" % args.video)
@@ -289,13 +297,17 @@ def cmd_save(args, root):
 
 def cmd_frames(args, root):
     """抠像完成后的保存结果（standing-video-finish 调）：只写 frames_path，status 不动。
-    节点必须是 11（只有已批准的视频才有成品帧）；frames/ 里要有帧，且帧数等于原片——先产物后写图。写后读回。"""
+    节点必须是 11（只有已批准的视频才有成品帧）；frames/ 里要有帧，第 1 帧得是带透明通道的 PNG（内容自证：这是抠像出来的帧，
+    不是原片），原片还在时帧数要等于原片——先产物后写图。写后读回。"""
     out_dir = args.out_dir.replace("\\", "/").rstrip("/")
     od_abs = common.abs_path(root, out_dir)
-    n = len(common.frame_files(os.path.join(od_abs, "frames")))
+    files = common.frame_files(os.path.join(od_abs, "frames"))
+    n = len(files)
     if n == 0:
         raise SystemExit("成品帧目录里没有 f_*.png: %s/frames" % out_dir)
-    n_raw = _raw_count(od_abs)
+    if not common.first_frame_transparent(files[0]):
+        raise SystemExit("成品帧的第 1 帧不是带透明通道的 PNG（背景不透明）——这不是抠像出来的帧，不写图: %s/frames" % out_dir)
+    n_raw = _raw_count(od_abs, args.video, root)
     if n_raw and n_raw != n:
         raise SystemExit("成品帧 %d 张，原片 %d 张，对不上，不写图: %s" % (n, n_raw, out_dir))
     cur = _video_status([args.video], root)

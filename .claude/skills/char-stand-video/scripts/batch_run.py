@@ -1,4 +1,4 @@
-# 批跑：按清单逐段做「首尾帧对齐 → 生成 → 原片自检 → 产物落到视频节点的目录 → 写图（status=10）」，可中断续跑。
+# 批跑：按清单逐段做「首尾帧对齐 → 生成 → 原片自检 → 产物落盘 → 写图（status=10）」，可中断续跑。
 #
 # 流程到 status=10 为止：抠像、进游戏是批准之后的事，归 standing-video-finish
 # （2026-11-29 用户裁定：人在 dashboard 看绿底视频审批，批准 10→11 / 驳回 10→-1）。
@@ -6,24 +6,29 @@
 # 用法（从项目根跑；长批次放后台，输出写文件，别接管道）：
 #   python -I batch_run.py check                                    执行前自检（服务、模型、ffmpeg、队列、磁盘）
 #   python -I batch_run.py run --plan <plan.json> --motions <motions.tsv> [--only <立绘键,…>] [--frames 39] [--long 73]
-#                                   [--no-long] [--no-graph] [--anchor <临时锚点>] [--force]
-#                                   [--retry N]      N ≥ 1：运行名带 _rN、种子加 1000×N（换种子重出）
+#                                   [--no-long] [--no-graph] [--anchor <临时锚点>] [--force] [--retry N] [--seed N]
+#                                   [--sigma 0.75] [--top-pad 192]
+#                                   [--only <立绘键> --seed N]    只做一段并指定种子（想复现某一段时用）
 # 每一段：
-#   1. 对齐合成两端点（align_endpoints.py），拷进 ComfyUI input 并校验；
+#   1. 对齐合成两端点（align_endpoints.py）：量测与对齐在立绘原画画幅（1024×1536）里做，合成后按 σ 缩到 768×1152、
+#      上方垫 192 的余量 → 768×1344 的生成画布（2026-11-30 用户裁定 D9：贴 MiniMax H3 的训练域）；拷进 ComfyUI input 并校验；
 #   2. 按 FL2VA 模板拼这一段、这个帧数的提示词；
 #   3. h3_run.py 提交并监控（看门狗），成功后自动做原片自检（key_frames.py --raw-only：编码绿底 mp4、
 #      在原片上把指标量一遍、出原片拼图。**不抠像**）；
-#   4. 产物落进视频节点目录：video.mp4、raw/<运行名>/（原片帧 + 原视频 + endpoints/ + sheet_raw.png + raw_check.json）、
-#      prompt.md、run.json、report.json（stage = raw）；上一版的成品帧挪到它那个运行名的 raw/ 下留着，不删；
-#   5. 写图：prompt_path + video_path + status=10，frames_path 置空（--no-graph 时不写，产物放 .tmp 的工作区）；
-#   6. 末 3 帧平均帧间差仍大于 tail_limit → 再出一版更长的（--long），两版原片都留，采用长的那版。
+#   4. 产物落盘（adopt）：正式目录里只放 prompt.md、video.mp4；原片（帧 + 原视频 + endpoints/ 五件 + sheet_raw.png +
+#      raw_check.json）放进工作区（.cache/char-stand-video/）的 work/nodes/<视频 hexid>/raw/<运行名>/，必留的端点三件套
+#      （透明底参照 ×2 + align.json）放进同一节点目录的 endpoints/（原片清理之后还留着）。
+#      **不写任何记录文件**（2026-11-30 用户裁定：run.json / report.json 都不要——指标是派生数据，复查时由 review.py 现算）；
+#   5. 写图：prompt_path + video_path + status=10，frames_path 置空（--no-graph 时不写，产物放工作区的 work/test/）；
+#   6. 末 3 帧平均帧间差仍大于 tail_limit → 再出一版更长的（--long），采用长的那版，短的那版删掉。
 #
+# 种子（2026-11-30 用户裁定 D1）：每次提交默认随机——重出就该和上一版不同，跑出同样的结果反而是 bug。
+#   不再有「种子 = 基数 + 序号」的公式；--retry N 只是给运行名加 _rN 后缀；想复现某一段时用 --only <键> --seed N。
 # 续跑与重出——只认 status，不认「文件在不在」（文件在不代表这一版还有效）：
 #   - 批跑开始时重新读图取每个视频节点的 status，不信可能已经过期的 plan.json（几小时的批次里人可能已经在 dashboard 批过 / 驳过）；
-#   - status = 11（已批准）的段不做：批准过的视频不覆盖，要重做先 graph.py redo；
 #   - 盘上已有同一运行名的完整产物时：节点是 10 且图里路径与盘上一致 → 跳过（续跑）；
 #     节点是 0 / 没有 status（落盘成功、写图失败的那一次）→ 不重新生成，只补写图；
-#     节点是 -1（被驳回 / 被级联作废）→ 照常重新生成并覆盖，旧原片挪成 raw/<运行名>_old<k>/ 留底；
+#     节点是 -1（被驳回 / 被级联作废）→ 照常重新生成并覆盖，上一版直接删（D2–D5：不留底、不记作废来源）；
 #   - adopt 之前再查一次 status：是 11 就不覆盖节点目录（防长版重出时人刚好批了短版）。
 # 锚点（首帧，平静立绘 static=1）的图归 char-stand-designer 出，本 skill 不出任何图：着装档案里 anchor_ok 不是真的段在这里直接拦下（先跑 anchor.py check --plan），
 # 且开跑前按锚点节点重查一次 status——档案是快照，中间锚点被驳回就过期了。
@@ -41,12 +46,13 @@ sys.path.insert(0, HERE)
 import common  # noqa: E402
 import gen_prompts  # noqa: E402
 import graph  # noqa: E402
-import metrics  # noqa: E402
 
 PY = [sys.executable, "-I"]
-# 端点图：喂给模型的首尾帧（键色底）、透明底参照、对齐记录。跟着原片一起存在 raw/<运行名>/endpoints/，
-# 这样批准之后「抠像」不依赖 .tmp 工作区里的中间文件
-ENDPOINT_FILES = ("first.png", "last.png", "first_rgba.png", "last_rgba.png", "align.json")
+# 端点图：喂给模型的首尾帧（键色底）、透明底参照、对齐记录。落盘之后都在工作区的节点目录里（.cache/char-stand-video/work/nodes/<视频 hexid>/），
+# 不进正式目录：五件（含键色底）跟着原片走，在 raw/<运行名>/endpoints/ 下，原片清理时一起删；
+# 其中三件（透明底参照 + 对齐记录）另存一份在节点目录的 endpoints/ 下，原片清掉之后还留着（必留的三件套）。
+# 清单与路径在 common.py（两个 skill 共用）。
+ENDPOINT_FILES = common.ENDPOINT_FILES
 
 
 def log(msg):
@@ -154,6 +160,11 @@ def cmd_check(args, root):
         item(bool(hit), label, hit[0] if hit else "在 %s 下都找不到 %s" % ("；".join(dirs[key]), name))
     p = common.DEFAULTS["ffmpeg"]
     item(os.path.exists(p), "ffmpeg", p)
+    w0, h0 = common.parse_size(common.DEFAULTS["stand_size"])
+    w, h = int(round(w0 * common.DEFAULTS["sigma"])), int(round(h0 * common.DEFAULTS["sigma"])) + common.DEFAULTS["top_pad"]
+    item(w % 32 == 0 and h % 32 == 0 and min(w, h) == 768 and w * h <= 1032192, "画布在 H3 训练域内",
+         "%dx%d（立绘原画 %dx%d × σ=%g + 余量 %d；要 32 的倍数、短边 768、面积 ≤ 1,032,192）" % (
+             w, h, w0, h0, common.DEFAULTS["sigma"], common.DEFAULTS["top_pad"]))
     yunet = "99_game/tools/face_detection_yunet.onnx"
     item(os.path.exists(common.abs_path(root, yunet)), "YuNet 眼位模型", yunet)
     stop = os.path.join(work, "logs", "STOP_BATCH")
@@ -174,15 +185,16 @@ def store_endpoints(src, raw_dir):
     return dst
 
 
-def products_complete(od, run):
-    """节点目录里这一版（运行名 run）的产物齐不齐：prompt.md / run.json / report.json / video.mp4、原片帧、端点图。
-    不看 frames/——那是批准之后才有的。"""
-    if not all(os.path.exists(os.path.join(od, f)) for f in ("prompt.md", "run.json", "report.json", "video.mp4")):
-        return False
-    if not common.frame_files(os.path.join(od, "raw", run)):
-        return False
-    ep = os.path.join(od, "raw", run, "endpoints")
-    return all(os.path.exists(os.path.join(ep, f)) for f in ENDPOINT_FILES)
+def store_keep_endpoints(src, od, node_key=None, root=None):
+    """把必留的三件套（透明底参照 first_rgba / last_rgba + 对齐记录 align.json）存进工作区节点目录的 endpoints/
+    （common.endpoints_dir）。原片清理之后，复查量还原度、安装取参照图、看对齐口径都还靠它。
+    先清后写，不往上一次的目录里叠加。"""
+    dst = common.endpoints_dir(od, node_key, None, root)
+    shutil.rmtree(dst, ignore_errors=True)
+    os.makedirs(dst)
+    for f in common.ENDPOINT_KEEP:
+        shutil.copyfile(os.path.join(src, f), os.path.join(dst, f))
+    return dst
 
 
 def live_video(video, root):
@@ -209,62 +221,67 @@ def resume_decision(cur, out_dir):
     return "resave"                    # 0 / 没有 status / 路径对不上：落盘成功但写图没成，补写图
 
 
-def adopt(root, work, c, run, frames, out_dir, post, endpoints, rec, no_despill=None):
-    """把一次成功生成的产物落进视频节点的目录。返回 (report_dict, run_json_dict)。
-    落完之后节点目录里是：prompt.md / run.json / report.json（原片自检版，stage = raw）/ video.mp4（绿底，审批看它）/
-    raw/<运行名>/（原片帧 + 原视频 + endpoints/ + sheet_raw.png + raw_check.json）。没有 frames/：抠像是批准之后的事。
-    换下来的东西一律挪走留底、不删：上一版的成品帧挪到它那个运行名的 raw/ 下；同名重出的旧原片挪成 <运行名>_old<k>/。"""
+def adopt(root, work, c, run, frames, out_dir, post, endpoints, rec, node_key=None):
+    """把一次成功生成的产物落盘。返回原片自检报告（工作区 out/<运行名>/report.json 的内容，多的话只多一条提示）。
+    落完之后：
+      正式目录（out_dir）里只有 prompt.md、video.mp4——没有端点图，没有成品帧（抠像是批准之后的事），也没有任何记录文件；
+      工作区的节点目录（common.node_work_dir）下有两样：
+        endpoints/   必留的三件套（透明底参照 ×2 + align.json），原片清理之后还留着；
+        raw/         原片目录，下面只有 <运行名>/ 这一个子目录：原片帧 + 原视频 + endpoints/（五件，含键色底）+ sheet_raw.png + raw_check.json。
+      原片是中间产物，装进游戏并验收之后由 finish.py clean 清（只清 raw/）。
+    统一删旧（2026-11-30 用户裁定 D2–D5）：不管是人工驳回、上游级联作废，还是已批准后手动 redo，重出时上一版一律直接删——
+    驳回的旧产物没有归档价值，重出也不该复现旧版；不记作废来源。删除时机就是这里（重新生成落盘时），不是 status 置 -1 的时候。
+    node_key：这个视频节点的工作区键（视频 hexid；--no-graph 试做时为空，原片和端点图都跟着试做产物走）。"""
     od = os.path.abspath(out_dir) if os.path.isabs(out_dir) else common.abs_path(root, out_dir)
     os.makedirs(od, exist_ok=True)
-    prev = common.load_json(os.path.join(od, "run.json"))
-    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    raw_src, raw_dst = os.path.join(work, "comfy_out", run), os.path.join(od, "raw", run)
-    old_dst = None
-    if os.path.isdir(raw_dst):
-        # 同名重出（驳回 / 作废之后没换种子，或 --force）：旧原片不删——每次生成留一份
-        k = 1
-        while os.path.isdir("%s_old%d" % (raw_dst, k)):
-            k += 1
-        old_dst = "%s_old%d" % (raw_dst, k)
-        shutil.move(raw_dst, old_dst)
-    frames_dir = os.path.join(od, "frames")
-    if os.path.isdir(frames_dir):
-        if prev and prev.get("run"):
-            base = old_dst if (prev["run"] == run and old_dst) else os.path.join(od, "raw", prev["run"])
-            keep = os.path.join(base, "frames")
-        else:
-            keep = os.path.join(od, "raw", "_unknown_%s" % stamp, "frames")
-        if os.path.isdir(keep):                       # 那里已经有一份换下来的成品帧了：再换下来的另起一个名字
-            keep = keep + "_" + stamp
-        shutil.move(frames_dir, keep)                 # 上一版的成品帧跟着它那个运行名留在 raw/ 下
-    os.makedirs(os.path.dirname(raw_dst), exist_ok=True)
+    base = common.raw_base(od, node_key, root)
+    raw_src, raw_dst = os.path.join(work, "comfy_out", run), common.raw_dir(od, node_key, run, root)
+
+    # 新原片必须恰好是这一次生成出来的。ComfyUI 的 SaveImage 不覆盖同名文件（编号接着已有的往后排）：
+    # comfy_out/<运行名>/ 里如果有上次没搬走的残留，同名重跑会把两段拼在一个目录里，帧数对账还看不出来。
+    # run_one 提交前会先清这个目录，这里是第二道闸。
+    n_new = len(common.frame_files(raw_src))
+    if not n_new:
+        raise SystemExit("comfy_out/%s 里没有原片帧，没法落盘（见 work/logs/%s.log）" % (run, run))
+    if rec.get("frames") and n_new != len(rec["frames"]):
+        raise SystemExit("comfy_out/%s 里有 %d 帧，但这一次生成只出了 %d 帧——目录里混进了上次留下的文件。"
+                         "删掉这个目录再重跑这一段" % (run, n_new, len(rec["frames"])))
+
+    # D1：每次提交默认随机 seed。重出之后第 0 帧与上一版逐像素相同，只可能是种子没换（bug），或者是显式 --seed 的复现——记一条，要能看见
+    same_note = None
+    old_run = common.current_run(od, node_key, root)
+    if old_run:
+        old_first, new_first = os.path.join(base, old_run, "f_00001_.png"), os.path.join(raw_src, "f_00001_.png")
+        if os.path.exists(old_first) and common.sha256(old_first) == common.sha256(new_first):
+            same_note = "与上一版（%s）的第 0 帧逐像素相同：种子没有换？每次提交默认随机 seed，重出不该复现旧版" % old_run
+
+    # 统一删旧：上一版的成品帧、原片（含历史上留下的 _old<k> / _rN / frames_prev）、必留的端点三件套、三张抠像预览、
+    # 旧版留下的记录文件（run.json / report.json，2026-11-30 之前的产物里还有），全部直接删。
+    # 三件套必须在 新原片搬进来 之前删：落盘中途出错时，宁可它是「没有」（写图闸门 products_complete 会拦下），
+    # 也不能留着上一版的——安装取参照图读的是它，旧的会让新视频按旧图摆位
+    shutil.rmtree(os.path.join(od, "frames"), ignore_errors=True)
+    shutil.rmtree(base, ignore_errors=True)
+    shutil.rmtree(common.endpoints_dir(od, node_key, None, root), ignore_errors=True)
+    shutil.rmtree(os.path.join(od, "raw"), ignore_errors=True)       # 原片放在节点目录时的旧位置
+    shutil.rmtree(os.path.join(od, "endpoints"), ignore_errors=True)  # 端点图放在节点目录时的旧位置
+    for f in ("preview.gif", "sheet.png", "compare.png", "run.json", "report.json"):
+        if os.path.exists(os.path.join(od, f)):
+            os.remove(os.path.join(od, f))
+
+    os.makedirs(base, exist_ok=True)
     shutil.move(raw_src, raw_dst)
     shutil.copyfile(os.path.join(raw_dst, run + ".mp4"), os.path.join(od, "video.mp4"))
-    store_endpoints(endpoints, raw_dst)
+    store_endpoints(endpoints, raw_dst)                               # 五件跟着原片走（工作区）
+    store_keep_endpoints(endpoints, od, node_key, root)               # 必留的三件套存进节点目录（工作区）
     for src, dst in ((os.path.join(endpoints, "prompt.txt"), os.path.join(od, "prompt.md")),
                      (os.path.join(post, "sheet_raw.png"), os.path.join(raw_dst, "sheet_raw.png")),
                      (os.path.join(post, "report.json"), os.path.join(raw_dst, "raw_check.json"))):
         shutil.copyfile(src, dst)
-    for f in ("preview.gif", "sheet.png", "compare.png"):
-        # 上一版抠像之后的预览：成品帧已经挪走，它们跟着作废（批准后抠像时会重新出）
-        if os.path.exists(os.path.join(od, f)):
-            os.remove(os.path.join(od, f))
-    align = common.load_json(os.path.join(endpoints, "align.json")) or {}
-    report = metrics.build_node_report(
-        "raw", run, common.load_json(os.path.join(post, "report.json"), {}) or {}, align,
-        {k: rec.get(k) for k in ("seed", "exec_seconds", "wall_seconds", "mem_peak", "prompt_id", "status")})
-    common.save_json(os.path.join(od, "report.json"), report)
-    run_json = {"run": run, "frames": frames, "seed": rec.get("seed"), "seconds": round(frames / 24.0, 3),
-                "prompt_sha256": common.sha256(os.path.join(od, "prompt.md")),
-                "anchor_sha256": (align.get("sha256") or {}).get("anchor"),
-                "stand_sha256": (align.get("sha256") or {}).get("stand"),
-                "align_mode": align.get("mode"), "align_k": align.get("k"), "canvas": align.get("canvas"),
-                "top_pad": align.get("top_pad"), "key_color": align.get("key_color"),
-                "no_despill": no_despill,
-                "model": {"unet": rec.get("unet"), "clip": rec.get("clip"), "vae": rec.get("vae"), "steps": rec.get("steps")},
-                "created": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
-    common.save_json(os.path.join(od, "run.json"), run_json)
-    return report, run_json
+    report = common.load_json_safe(os.path.join(raw_dst, "raw_check.json"), {}) or {}
+    if same_note:
+        report["flags"] = list(report.get("flags") or []) + [same_note]
+        common.save_json(os.path.join(raw_dst, "raw_check.json"), report)
+    return report
 
 
 def run_one(c, frames, retry, ctx):
@@ -274,14 +291,16 @@ def run_one(c, frames, retry, ctx):
     run = "%s_L%d%s" % (c["stand"], frames, "_r%d" % retry if retry else "")
     out_dir = c["out_dir"] if not args.no_graph else os.path.join(work, "test", key)
     od = common.abs_path(root, out_dir)
+    node_key = None if args.no_graph else (c["video_hexid"] or key)      # 试做模式没有视频节点：原片跟着试做产物走
     tag = "%s %s（%s）" % (c["who"], c["variant"], key)
     if os.path.exists(os.path.join(work, "logs", "STOP_BATCH")):
         log("停：存在 logs/STOP_BATCH")
         return {"status": "stop"}
     common.hold_awake()
-    prev = common.load_json(os.path.join(od, "run.json"))
-    if prev and prev.get("run") == run and not args.force and products_complete(od, run):
-        # 盘上已有这一版的完整产物。要不要重做只看图里的 status（见文件头「续跑与重出」）
+    cur_run = common.current_run(od, node_key, root)
+    if cur_run == run and not args.force and common.products_complete(od, node_key, run, root=root):
+        # 盘上已有这一版的完整产物（原片目录下唯一的子目录就是它，见 common.current_run）。
+        # 要不要重做只看图里的 status（见文件头「续跑与重出」）
         if args.no_graph:
             log("跳过 %s：%s 已有完整产物" % (tag, run))
             return {"status": "skip", "run": run}
@@ -302,11 +321,11 @@ def run_one(c, frames, retry, ctx):
             if rc != 0:
                 log("失败 %s：补写图没成功（见 %s）" % (tag, ep_log))
                 return {"status": "fail", "why": "补写图失败", "log": ep_log}
-            rep = common.load_json(os.path.join(od, "report.json"), {}) or {}
+            rep = common.load_json_safe(os.path.join(common.raw_dir(od, node_key, run, root), "raw_check.json"), {}) or {}
             return {"status": "done", "run": run, "frames": frames, "reused": True,
-                    "flags": list(rep.get("flags") or []), "tail": (rep.get("motion") or {}).get("tail_mean") or 0.0,
+                    "flags": list(rep.get("flags") or []), "tail": rep.get("tail_mean") or 0.0,
                     "seconds": 0, "out_dir": out_dir}
-        log("%s %s 的产物还在，但节点是 -1（被驳回 / 作废）→ 重新生成并覆盖，旧原片留底" % (tag, run))
+        log("%s %s 的产物还在，但节点是 -1（被驳回 / 作废）→ 重新生成并覆盖，上一版直接删" % (tag, run))
     for i in range(args.queue_wait):
         if comfy_stats(args.server)["queue"] == 0:
             break
@@ -316,7 +335,7 @@ def run_one(c, frames, retry, ctx):
         log("停：服务端队列一直不空")
         return {"status": "stop"}
 
-    prof = common.load_json(os.path.join(ctx["outfits"], c["illus_hexid"] + ".json"))
+    prof = common.load_json_safe(os.path.join(ctx["outfits"], c["illus_hexid"] + ".json"))
     motion = ctx["motions"].get(key.lower())
     if not prof or not motion:
         log("失败 %s：缺着装档案或动作表里的这一行" % tag)
@@ -348,15 +367,16 @@ def run_one(c, frames, retry, ctx):
         return {"status": "fail", "why": "缺游戏静态立绘"}
     endpoints = os.path.join(work, "endpoints", c["video_hexid"] or key, run)
     key_color = (prof.get("key") or {}).get("color", common.DEFAULTS["bg"])
-    w, h0 = common.parse_size(args.size)
-    pad, height = common.DEFAULTS["top_pad"], h0 + common.DEFAULTS["top_pad"]
-    seed = ctx["seed_base"] + c["_idx"] + 1000 * retry
+    w0, h0 = common.parse_size(args.size)                               # 立绘原画画幅（量测与对齐在它里面做）
+    w, h = int(round(w0 * args.sigma)), int(round(h0 * args.sigma))     # 生成画幅（默认 0.75 → 768×1152）
+    pad, height = args.top_pad, h + args.top_pad                        # 上方垫余量 → 生成画布（默认 768×1344）
+    seed = args.seed                      # D1：不给就是每次随机（h3_run.py 自己取）；给了就是显式复现某一段
 
     # 1. 对齐合成
     ep_log = os.path.join(work, "logs", run + ".log")
     cmd = PY + [os.path.join(HERE, "align_endpoints.py"), "--anchor", anchor, "--stand", c["image"], "--static", c["static"],
                 "--out", endpoints, "--run", run, "--outfit", os.path.join(ctx["outfits"], c["illus_hexid"] + ".json"),
-                "--mode", args.mode, "--size", args.size, "--top-pad", str(pad), "--bg", key_color]
+                "--mode", args.mode, "--size", args.size, "--sigma", str(args.sigma), "--top-pad", str(pad), "--bg", key_color]
     if args.no_comfy_copy:
         cmd.append("--no-comfy-copy")
     log("%s 对齐合成 → %s" % (tag, run))
@@ -370,45 +390,55 @@ def run_one(c, frames, retry, ctx):
         f.write(text)
     # 3. 生成 + 原片自检
     post = os.path.join(work, "out", run)
+    # ComfyUI 的 SaveImage 不覆盖同名文件（编号接着目录里已有的往后排）。上一次失败 / 被中断 / 生成期间节点被批准而没搬走的
+    # comfy_out/<运行名>/ 如果还在，同名重跑就会把两段拼在一个目录里——提交之前先清掉
+    shutil.rmtree(os.path.join(work, "comfy_out", run), ignore_errors=True)
     cmd = PY + [os.path.join(HERE, "h3_run.py"), "--name", run, "--length", str(frames), "--prompt",
                 os.path.join(endpoints, "prompt.txt"), "--first-frame", "char-stand-video/%s/first.png" % run,
-                "--last-frame", "char-stand-video/%s/last.png" % run, "--seed", str(seed), "--width", str(w),
+                "--last-frame", "char-stand-video/%s/last.png" % run, "--width", str(w),
                 "--height", str(height), "--outdir", os.path.join(work, "comfy_out"), "--logdir", os.path.join(work, "logs"),
                 "--postdir", os.path.join(work, "out"), "--timeout", "10800",
                 "--first-file", os.path.join(endpoints, "first.png"), "--last-file", os.path.join(endpoints, "last.png"),
                 "--ref-first", os.path.join(endpoints, "first_rgba.png"), "--ref-last", os.path.join(endpoints, "last_rgba.png")]
-    log("%s 提交生成 %s（%d 帧，seed %d）…日志 %s" % (tag, run, frames, seed, ep_log))
+    if seed is not None:
+        cmd += ["--seed", str(seed)]
+    log("%s 提交生成 %s（%d 帧，%s）…日志 %s" % (tag, run, frames, "seed %d（显式指定）" % seed if seed is not None else "随机 seed", ep_log))
     t0 = time.time()
     if call_logged(cmd, ep_log, root) != 0 or not os.path.exists(os.path.join(post, "report.json")):
         log("失败 %s：生成或原片自检没成功，见 %s" % (tag, ep_log))
         return {"status": "fail", "why": "生成或原片自检失败", "log": ep_log}
-    rec = common.load_json(os.path.join(work, "logs", run + ".json"), {}) or {}
+    rec = common.load_json_safe(os.path.join(work, "logs", run + ".json"), {}) or {}
     if os.path.exists(os.path.join(work, "logs", "STOP_BATCH")):
         log("停：看门狗留下了 STOP_BATCH")
         return {"status": "stop"}
-    # 4. 落产物（动节点目录之前再看一眼图：生成期间被批准的不覆盖）
+    # 4. 落盘（动节点目录之前再看一眼图：生成期间被批准的不覆盖）
     if not args.no_graph:
         cur = live_video(c["video"], root)
         if cur and cur["status"] == 11:
             log("跳过 %s：生成期间这个视频节点已被批准（11），不覆盖节点目录；这次的原片留在 %s" % (
                 tag, os.path.join(work, "comfy_out", run)))
             return {"status": "skip", "run": run, "why": "生成期间已被批准"}
-    report, run_json = adopt(root, work, c, run, frames, out_dir, post, endpoints, rec,
-                             no_despill=(prof.get("key") or {}).get("no_despill"))
+    report = adopt(root, work, c, run, frames, out_dir, post, endpoints, rec, node_key=node_key)
     # 5. 写图
     if not args.no_graph:
         rc = call_logged(PY + [os.path.join(HERE, "graph.py"), "save", "--stand", c["stand"], "--video", c["video"],
                                "--out-dir", out_dir], ep_log, root)
         if rc != 0:
-            log("失败 %s：产物已落盘，但写图没成功（见 %s）——重跑同一条命令会补写图，不会重新生成" % (tag, ep_log))
+            # 产物已经在盘上。节点是 0 / 没有 status 时重跑同一条命令只会补写图；节点是 -1 时重跑会重新生成——那就手工补写图
+            st_now = (live_video(c["video"], root) or {}).get("status")
+            how = ("节点还是 0 / 没有 status：重跑同一条命令会补写图，不会重新生成" if st_now in (0, None)
+                   else "节点是 %s：重跑会重新生成，只想补写图就手工跑下面这一条" % st_now)
+            log("失败 %s：产物已落盘，但写图没成功（见 %s）。%s：\n    python -I %s save --stand %s --video %s --out-dir %s"
+                % (tag, ep_log, how, os.path.join(HERE, "graph.py"), c["stand"], c["video"], out_dir))
             return {"status": "fail", "why": "写图失败", "log": ep_log}
     fid, flags = report.get("fidelity") or {}, list(report.get("flags") or [])
-    log("完成 %s %s：%d 帧，服务端 %s 秒；末帧与立绘的差距（估计）%s；首帧残余错位 %s px；节点 status=10，等 dashboard 审批" % (
-        tag, run, frames, rec.get("exec_seconds"), (fid.get("last") or {}).get("rgb_mean"),
-        (report.get("shift") or {}).get("residual_px")))
+    log("完成 %s %s：%d 帧，%dx%d，服务端 %s 秒；末帧与立绘的差距（估计）%s；首帧残余错位 %s px；%s" % (
+        tag, run, frames, w, height, rec.get("exec_seconds"), (fid.get("last") or {}).get("rgb_mean"),
+        (report.get("shift") or {}).get("residual_px"),
+        "试做（--no-graph），没有写图" if args.no_graph else "节点 status=10，等 dashboard 审批"))
     for f in flags:
         log("  注意 %s：%s" % (tag, f))
-    tail = (report.get("motion") or {}).get("tail_mean") or 0.0
+    tail = report.get("tail_mean") or 0.0
     if tail > common.DEFAULTS["tail_limit"]:
         flags.append("末 3 帧平均帧间差 %.2f > %.1f：结尾还在动" % (tail, common.DEFAULTS["tail_limit"]))
     return {"status": "done", "run": run, "frames": frames, "flags": flags, "tail": tail, "seconds": round(time.time() - t0),
@@ -430,8 +460,7 @@ def cmd_run(args, root):
         for a in anomalies:
             log("!! %s: %s" % (a["stand"], a["why"]))
     clips = []
-    for i, c in enumerate(plan["clips"], 1):
-        c["_idx"] = i
+    for c in plan["clips"]:
         if only and c["key"].lower() not in only:
             continue
         if c["status"] != 11:
@@ -451,10 +480,12 @@ def cmd_run(args, root):
     if not clips:
         print("没有要做的段")
         return 0
-    ctx = {"root": root, "work": work, "args": args, "motions": motions, "outfits": outfits, "seed_base": args.seed_base}
+    ctx = {"root": root, "work": work, "args": args, "motions": motions, "outfits": outfits}
     status_path = os.path.join(work, "batch_status.json")
     status = common.load_json(status_path, {}) or {}
-    log("开始：%d 段，先出 %d 帧%s" % (len(clips), args.frames, "，第 %d 次重试（运行名带 _r%d，种子 +%d）" % (args.retry, args.retry, 1000 * args.retry) if args.retry else ""))
+    log("开始：%d 段，先出 %d 帧%s%s" % (
+        len(clips), args.frames, "，运行名带 _r%d" % args.retry if args.retry else "",
+        "，种子 %d（显式指定）" % args.seed if args.seed is not None else "，每次随机 seed"))
     results, todo_long = [], []
     for c in clips:
         r = run_one(c, args.frames, args.retry, ctx)
@@ -475,7 +506,9 @@ def cmd_run(args, root):
     n_done = sum(1 for _, r in results if r["status"] == "done")
     n_fail = sum(1 for _, r in results if r["status"] == "fail")
     log("结束：完成 %d，失败 %d，跳过 %d；明细 %s" % (n_done, n_fail, sum(1 for _, r in results if r["status"] == "skip"), status_path))
-    if not args.no_graph and n_done:
+    if args.no_graph and n_done:
+        log("这是试做（--no-graph）：产物在 %s，没有写图、不进待审队列" % os.path.join(work, "test"))
+    elif n_done:
         log("节点现在是 10（待审）：跑 review.py 出复查表，请用户去 dashboard 看绿底视频审批；批准之后跑 standing-video-finish")
     return 1 if n_fail else 0
 
@@ -497,23 +530,33 @@ def main():
     p.add_argument("--frames", type=int, default=39)
     p.add_argument("--long", type=int, default=73)
     p.add_argument("--no-long", action="store_true", help="结尾还在动也不加长重出")
-    p.add_argument("--no-graph", action="store_true", help="不写图；产物放 .tmp 工作区（技术验证用）")
+    p.add_argument("--no-graph", action="store_true", help="不写图；产物放工作区的 work/test/（技术验证用）")
     p.add_argument("--anchor", default=None, help="临时锚点（覆盖清单里各着装的锚点；技术验证用）")
     p.add_argument("--mode", default="auto", choices=("auto", "bbox", "eye"))
     p.add_argument("--force", action="store_true",
-                   help="盘上已有同一运行名的完整产物也重新生成（旧原片挪成 raw/<运行名>_old<k>/ 留底；换种子重出请用 --retry）")
+                   help="盘上已有同一运行名的完整产物也重新生成（上一版直接删，不留底）")
     p.add_argument("--retry", type=int, default=0,
-                   help="第几次重试：运行名带 _r<N>、种子加 1000×N。每段原片都保留，所以重出要用新的运行名")
+                   help="给运行名加 _r<N> 后缀（第 N 次重出）。只是个名字，不影响种子——种子每次都是随机的")
+    p.add_argument("--seed", type=int, default=None,
+                   help="显式指定种子，只想复现某一段时用。只能配合 --only 恰好一个立绘键；不给就是每次随机")
     p.add_argument("--outfits", default=None)
-    p.add_argument("--work", default=None, help="工作目录，默认 .tmp/char-stand-video/work")
+    p.add_argument("--work", default=None, help="工作目录，默认 .cache/char-stand-video/work")
     p.add_argument("--server", default=common.DEFAULTS["comfy_server"])
     p.add_argument("--queue-wait", type=int, default=20, help="开跑前等服务端队列清空，最多等这么多个 30 秒")
-    p.add_argument("--seed-base", type=int, default=20261400, help="种子 = 这个数 + 清单序号（重试再 +1000×次数）")
-    p.add_argument("--size", default="1024x1536")
+    p.add_argument("--size", default=common.DEFAULTS["stand_size"], help="立绘原画画幅（量测与对齐在这个坐标系里做）")
+    p.add_argument("--sigma", type=float, default=common.DEFAULTS["sigma"],
+                   help="原画画幅 → 生成画幅的缩放，默认 %g（768×1344 画布）；给 1.0 并配 --top-pad 128 就是旧的 1024×1664 画布，用来对照"
+                   % common.DEFAULTS["sigma"])
+    p.add_argument("--top-pad", type=int, default=common.DEFAULTS["top_pad"],
+                   help="生成画布上方垫的头顶余量，默认 %d" % common.DEFAULTS["top_pad"])
     p.add_argument("--no-comfy-copy", action="store_true")
     p.add_argument("--root", default=None)
     p.set_defaults(fn=cmd_run)
     args = ap.parse_args()
+    if getattr(args, "seed", None) is not None and len([x for x in (args.only or "").split(",") if x.strip()]) != 1:
+        # 整批同一个种子没有意义（每段提示词不同，谈不成「复现」），还容易让人以为种子又变回了确定性的
+        print("--seed 只能配合 --only <恰好一个立绘键> 用（复现某一段）；不给 --seed 就是每次随机")
+        return 2
     root = common.project_root(args.root)
     if getattr(args, "anchor", None) and not getattr(args, "no_graph", False):
         # 临时锚点是技术验证用的：不带 --no-graph 会把验证产物写进图（status=10 绕过了 dashboard 审批）

@@ -1,10 +1,14 @@
-"""指标：外接框、首尾帧还原度、整体错位、逐帧表、节点目录 report.json 的拼装。
+"""指标：外接框、首尾帧还原度、整体错位、逐帧表——一段视频的全部指标都在 measure() 里算，只写这一份。
 
-原片自检（key_frames.py --raw-only，生成阶段在绿底原片上量）和抠像（key_frames.py，批准后在成品帧上量）共用这一套，
-所以两份 report.json 结构相同、数值可以直接对比，review.py 的判定也只用写一遍。
+三处调用，同一套数字：
+  - 原片自检（key_frames.py --raw-only，生成阶段在键色底原片上量，结果写进工作区的自检报告 raw_check.json）；
+  - 抠像（key_frames.py，批准后在成品帧上量）；
+  - 复查（review.py，按需现算，不读任何记录文件）。
+产物目录里不存指标：指标是派生数据，原片或成品帧在就能重算。
 
 这里的度量函数是从 key_frames.py / batch_run.py 原样搬来的，搬的时候拿 23 段的旧 report.json 逐项对过值。
-以后要改公式，同样先对旧值再改（踩过一次：把「除以透明度」照抄进来，色差凭空多了一级）。"""
+以后要改公式，同样先对旧值再改（踩过一次：把「除以透明度」照抄进来，色差凭空多了一级）；
+2026-11-30 把指标收进 measure()、复查改成现算时，又拿 97 段的旧报告逐项对过（逐帧表逐帧相同）。"""
 import math
 import os
 import sys
@@ -19,6 +23,25 @@ import common  # noqa: E402
 # 末帧「够像立绘」的门槛（颜色平均差 / 交并比 / 高度比偏差 / 脚底线差 px）。末帧是游戏里停住的画面，差太多说明这一段没落到立绘上。
 # 只在这里定义一次：抠像时的提示（endpoint_checks）和复查表（review.py）用的是同一个门槛。
 LAST_LIKE = (14.0, 0.96, 0.015, 3)
+BASE_W = 1024          # 下面带 px 的门槛是在多宽的生成画布上标定的（2026-11-30 之前全是 1024×1664）
+
+
+def thresholds(canvas_w=None):
+    """一段画布对应的全部门槛。带 px 的按 canvas_w / BASE_W 缩放——画幅小了，同一段动作占的像素也少；
+    无量纲的（颜色平均差、交并比、高度比）不动。不给 canvas_w 就是标定时的值。
+    按宽而不按高算：画布宽就是人物的缩放比（2026-11-30 起生成画布 768×1344，宽是原来的 0.75）；
+    画布高里还掺着头顶余量（128 → 192），1344 / 1664 = 0.81 并不是人物的比例。
+    存量段还是 1024×1664，按各自的画布宽取门槛，新旧并存。"""
+    k = 1.0 if not canvas_w else float(canvas_w) / BASE_W
+    return {"last_like": LAST_LIKE[:3] + (LAST_LIKE[3] * k,),      # 末帧「够像立绘」
+            "max_shift": 6.0 * k,          # 相位相关的峰离原点超过它就不可信
+            "residual_red": 1.5 * k,       # 首帧残余错位超过它：人物整体漂了，要重出
+            "residual_look": 0.5 * k,      # 超过它：要人看
+            "edge": 8.0 * k,               # 内容离画布边不到它：余量很小
+            "sink": 20.0 * k,              # 途中脚底比两头都低超过它：人物下沉，要重出
+            "hop": 6.0 * k,                # 途中腾空超过它：小跳
+            "stance": 6.0 * k,             # 锚点与立绘的脚底线差超过它：提示一下
+            "head": 120.0 * k}             # 头顶起伏超过它：要人看
 
 
 def bbox(a, thr=0.5):
@@ -60,18 +83,20 @@ def fid(cur, ref):
     return out
 
 
-def endpoint_checks(ref_first, ref_last, first, last, max_shift=6.0, last_like=LAST_LIKE):
+def endpoint_checks(ref_first, ref_last, first, last, canvas_w=None):
     """首尾帧相对给定端点图的差距（只量不改）。返回 (fidelity, 错位, 提示)。
     fidelity: {"first": 第 0 帧 vs 锚点合成图, "last": 末帧 vs 立绘合成图, 或 None}
-    错位:    两头的整体平移各是多少（相位相关，亚像素），以及两者之差——差得多说明人物在片中整体漂了，该换种子。
-    last_like: 末帧「够像立绘」的门槛（颜色平均差 / 交并比 / 高度比偏差 / 脚底线差 px）。"""
+    错位:    两头的整体平移各是多少（相位相关，亚像素），以及两者之差——差得多说明人物在片中整体漂了，该重出。
+    canvas_w: 这一段的画布宽，带 px 的门槛按它缩放（见 thresholds）；不给就是标定时的 1024。"""
     out, shift, flags = {"first": None, "last": None}, {"last_dy_dx": [0.0, 0.0], "first_dy_dx": [0.0, 0.0], "residual_px": 0.0}, []
+    th = thresholds(canvas_w)
+    last_like = th["last_like"]
 
     def off(ref, frame, label):
         if ref is None or frame.shape != ref.shape:
             return None
         dy, dx = common.phase_shift(common.luma_pm(common.to_pm(ref)), common.luma_pm(common.to_pm(frame)))
-        if math.hypot(dy, dx) > max_shift:      # 相位相关只在两张图本来就几乎重合时可信
+        if math.hypot(dy, dx) > th["max_shift"]:     # 相位相关只在两张图本来就几乎重合时可信
             flags.append("%s与端点图的相位相关峰离原点 %.1f px，不可信，按不错位处理" % label)
             return 0.0, 0.0
         return dy, dx
@@ -83,8 +108,8 @@ def endpoint_checks(ref_first, ref_last, first, last, max_shift=6.0, last_like=L
         shift["first_dy_dx"] = [round(o_first[0], 3), round(o_first[1], 3)]
         ry, rx = o_first[0] + (o_last[0] if o_last else 0.0), o_first[1] + (o_last[1] if o_last else 0.0)
         shift["residual_px"] = round(float(math.hypot(ry, rx)), 3)
-        if shift["residual_px"] > 1.5:
-            flags.append("首尾两帧相对各自端点图的错位相差 %.2f px：人物整体漂了 → 换种子" % shift["residual_px"])
+        if shift["residual_px"] > th["residual_red"]:
+            flags.append("首尾两帧相对各自端点图的错位相差 %.2f px：人物整体漂了 → 重出" % shift["residual_px"])
     if ref_first is not None and first.shape == ref_first.shape:
         out["first"] = fid(first, ref_first)
         if out["first"]["rgb_mean"] is not None and (out["first"]["rgb_mean"] > last_like[0] * 2 or (out["first"]["iou"] or 0) < 0.9):
@@ -95,19 +120,34 @@ def endpoint_checks(ref_first, ref_last, first, last, max_shift=6.0, last_like=L
                or abs((f["h_ratio"] or 0) - 1.0) > last_like[2] or abs(f["feet_dy"] or 0) > last_like[3])
         if bad:
             flags.append("末帧与立绘合成图不够像（颜色平均差 %s、交并比 %s、高度比 %s、脚底差 %s px；"
-                         "门槛 %.0f / %.2f / ±%.1f%% / %d px）→ 换种子重出" % (
+                         "门槛 %.0f / %.2f / ±%.1f%% / %g px）→ 重出" % (
                              f["rgb_mean"], f["iou"], f["h_ratio"], f["feet_dy"], last_like[0], last_like[1], last_like[2] * 100, last_like[3]))
     return out, shift, flags
 
 
+def _rgb_f32(x):
+    """首尾帧键色底 → float32 RGB。路径或 uint8 数组（RGB / RGBA）都行。"""
+    if x is None:
+        return None
+    if isinstance(x, np.ndarray):
+        return x[..., :3].astype(np.float32)
+    return common.imread_rgba(x)[..., :3].astype(np.float32)
+
+
+def detect_bg(rgb):
+    """键色：第 1 帧四边像素的中位数（模型把 #00FF00 渲染成约 (1, 245, 0)，蓝幕同理，不要写死）。"""
+    border = np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]])
+    return np.median(border, axis=0).round(0).astype(int)
+
+
 def frame_metrics(raws, keyed, first=None, last=None):
     """逐帧指标。raws / keyed 是等长的可迭代对象，每给一对：原片 RGB（uint8 (H, W, 3)）与带透明通道的图
-    （uint8 RGBA——抠像后的成品帧，或原片近似抠像的结果）。
+    （uint8 RGBA——抠像后的成品帧，或原片近似抠像的结果）。帧间差在原片 RGB 上算。
     帧间差只在「本帧或上一帧不是背景」的像素上算：不加这层掩码拿整帧算，差值会小一半，「结尾还在动」就看不出来。
-    first / last 是喂给模型的首帧、末帧（键色底 PNG）的路径，量「这一帧离首尾多远」用。
+    first / last 是喂给模型的首帧、末帧（键色底），路径或 uint8 数组都行，量「这一帧离首尾多远」用。
     返回 (raws 列表, keyed 列表, 逐帧记录列表)。"""
-    first = common.imread_rgba(first)[..., :3].astype(np.float32) if first else None
-    last = common.imread_rgba(last)[..., :3].astype(np.float32) if last else None
+    first = _rgb_f32(first)
+    last = _rgb_f32(last)
     raws_l, keyed_l, info = [], [], []
     prev = None
     for i, (pr, pk) in enumerate(zip(raws, keyed)):
@@ -159,15 +199,24 @@ def contact_sheet(images, path, cols, cell, fps):
     im.save(path)
 
 
-def build_node_report(stage, run, key_rep, align, generation):
-    """视频节点目录里 report.json 的内容：一次后处理的报告 + 对齐记录 + 生成记录。
-    stage 是 "raw"（原片自检，生成时写的）或 "keyed"（抠像后 standing-video-finish 写的）。"""
-    return {"stage": stage, "run": run, "frames": key_rep.get("frames"), "fps": key_rep.get("fps"),
-            "seconds": key_rep.get("seconds"), "canvas": key_rep.get("size"),
-            "motion": {k: key_rep.get(k) for k in ("top_y_min_max", "bottom_y_min_max", "left_x_min_max", "right_x_min_max",
-                                                   "diff_prev_total", "tail_mean", "key_color")},
-            "key_params": key_rep.get("key_params"),
-            "fidelity": key_rep.get("fidelity"), "shift": key_rep.get("shift"), "flags": key_rep.get("flags") or [],
-            "align": {k: align.get(k) for k in (
-                "mode", "mode_reason", "ratio", "k", "eye_x", "eye_y_stand", "eye_y_anchor", "anchor_margins")},
-            "generation": generation or {}, "frames_detail": key_rep.get("frames_detail")}
+def measure(raws, keyed, first=None, last=None, ref_first=None, ref_last=None, keep_frames=False):
+    """一段的指标。raws / keyed 等长，每给一对：
+      raws   原片 RGB（uint8 (H, W, 3)）——帧间差与 psnr 在它上面算。原片已清理时可以是「成品帧垫了键色」的图，那样帧间差是估算；
+      keyed  带透明通道的图（uint8 RGBA）——抠像后的成品帧，或原片近似抠像的结果。
+    first / last      喂给模型的首尾帧（键色底），路径或数组；不给就不算逐帧的 psnr。
+    ref_first / ref_last  两端点的透明合成图（uint8 RGBA 数组）；给了才量首尾帧还原度。
+    keep_frames=True 时返回 (指标, 带透明通道的帧列表)——拼预览图要用；否则只返回指标。
+    指标 dict 的同名项与 key_frames.py 的自检报告一致：
+      frames / size / top_y_min_max / bottom_y_min_max / left_x_min_max / right_x_min_max /
+      diff_prev_total / tail_mean / fidelity / shift / flags / frames_detail"""
+    _, frames, info = frame_metrics(raws, keyed, first, last)
+    n = len(frames)
+    h, w = frames[0].shape[:2]
+    fid, shift, flags = endpoint_checks(ref_first, ref_last, frames[0], frames[-1], canvas_w=w)   # 门槛按这一段的画布宽缩放
+    diffs = [r.get("diff_prev", 0.0) for r in info]
+    out = {"frames": n, "size": [w, h]}
+    out.update(ranges(info))
+    out.update({"diff_prev_total": round(sum(diffs), 2),
+                "tail_mean": round(float(np.mean(diffs[-3:])), 2) if len(diffs) >= 3 else 0.0,
+                "fidelity": fid, "shift": shift, "flags": flags, "frames_detail": info})
+    return (out, frames) if keep_frames else out

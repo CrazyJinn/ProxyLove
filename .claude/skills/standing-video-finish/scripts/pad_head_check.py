@@ -5,7 +5,7 @@
 #
 # 用法（从项目根跑）：
 #   python -I pad_head_check.py [--report <install_report.json>] [--out <图.png>] [--only <立绘键,…>]
-# 默认读 .tmp/char-stand-video/install_report.json（install.py 写的），图写到 .tmp/char-stand-video/pad_head_check.png。
+# 默认读 .cache/char-stand-video/install_report.json（install.py 写的），图写到 .cache/char-stand-video/pad_head_check.png。
 import argparse
 import os
 import sys
@@ -14,7 +14,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# 公共模块在上游 skill char-stand-video 里（两个 skill 共用工作区 .tmp/char-stand-video/）
+# 公共模块在上游 skill char-stand-video 里（两个 skill 共用工作区 .cache/char-stand-video/）
 sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "..", "char-stand-video", "scripts")))
 import common  # noqa: E402
 

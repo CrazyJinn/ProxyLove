@@ -22,12 +22,16 @@ __pycache__/
 # 角色参考图（dashboard 上传的用户私有照片，上传时已压缩规范命名，不入 git；06_角色美术 其余产物仍跟踪）
 06_角色美术/*/参考图.*
 
-# 立绘视频（StandingVideo）的帧、原片与预览图：体积大、可重生成，不入 git；目录内 prompt.md / run.json / report.json 仍跟踪
+# 立绘视频（StandingVideo）的固定工作区：还没装进游戏的那部分原片、必留的端点图、着装档案（手写的英文描述）、动作表、安装报告。
+# 不入 git，但要长期留着——不是临时文件，不放 .tmp（.tmp 用后即删）。
+.cache/
+
+# 立绘视频（StandingVideo）：成品帧与预览图体积大、可重生成，不入 git；目录内只有 prompt.md 跟踪。
+# 2026-11-30 起产物目录里没有记录文件（run.json / report.json 已去掉，指标由 review.py 现算），也没有端点图；
+# 原片、端点图等中间产物不在产物目录里（在 .cache/char-stand-video/ 工作区，已被上面的 .cache/ 规则覆盖）。
 06_角色美术/**/立绘视频/**/*.png
 06_角色美术/**/立绘视频/**/*.mp4
 06_角色美术/**/立绘视频/**/*.gif
-# 原片自检报告的副本（跟着原片留在 raw/ 下；节点目录的 report.json 才是正本）
-06_角色美术/**/立绘视频/**/raw_check.json
 
 # 外部依赖统一收口 env/（venv + vendored 源码；不入 git，重建见各 venv 对应 requirements）
 env/

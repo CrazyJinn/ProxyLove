@@ -117,6 +117,8 @@ python 99_game/tools/deploy_r2.py     # 上传 R2：index.wasm/pck brotli+Conten
 
 一切**临时要执行的文件**——一次性 .py 脚本、批量 .cypher 文件（`cypher_exec.py -f` 用）、任务/中间 JSON、候选下载、skill 工作区——一律放仓库根 `.tmp/` 下，禁止散落项目根或其他生产目录污染 git status。skills 已有约定子目录（`.tmp/novelist/`、`.tmp/ambient/` 等）与命名前缀（`.tmp/voice-tasks-<stem>-sec<MM>.json` 这类），沿用既有模式。临时文件用后即删（skill 收尾步约定），不留跨轮残留；需要长期保留的产物不进 `.tmp/`，写不进 git 的东西也不要指望它长期存在。跑团守护进程的状态仓不在这里：它随工具走，在 `Harness/tabletop-dialoguer/.tmp/tabletop/`（`<节 hexid>/journal.jsonl` 是断点续跑的唯一真相，运行中与待续跑的节不得手工清理；丢了只是重跑，不丢图状态）。
 
+**例外——立绘视频（StandingVideo）的固定工作区在 `.cache/char-stand-video/`，不放 `.tmp/`**（2026-11-30 用户裁定）：里面有几样要跨会话长期留着、又不入 git 的东西——还没装进游戏的原片（`work/nodes/<视频 hexid>/raw/<运行名>/`，批准之后的抠像、重抠、复查都要它）、每段必留的端点图（`work/nodes/<视频 hexid>/endpoints/`：透明底参照 ×2 + `align.json`，复查与进游戏都要它，原片清掉之后也留着）、手写的着装档案 `outfits/`、动作表 `motions*.tsv`、安装报告 `install_report.json`。不得当临时文件清理；原片和端点图都不在产物目录里，产物目录里也没有任何记录文件（只有 `prompt.md`、`video.mp4` 与批准后的 `frames/`）；原片唯一的清理入口是 skill `standing-video-finish` 的 `finish.py clean`（只清已装进游戏且成品帧没变过的段的 `raw/`，不清 `endpoints/`），时机由用户定。
+
 ## ID 约定（id 锚定）
 
 节点 ID 用雪花算法 Base62 编码（如 `Nv93TkkkgC`），全局唯一、**无前缀**；节点 name/title 是纯显示名，**不锚定任何目录/文件名/运行时键**（改名零漂移）。两种形态按用途严格区分：

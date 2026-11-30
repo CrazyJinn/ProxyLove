@@ -21,8 +21,13 @@ SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKILL_NAME = os.path.basename(SKILL_DIR)
 # 工作区目录名写死，不从 SKILL_NAME 推：立绘视频分两个 skill（char-stand-video 生成、standing-video-finish
 # 抠像并进游戏），下游 skill 复用这里的模块，两边必须落在同一个工作区——着装档案 outfits/、安装报告、
-# 验证日志都在里面，按 skill 名各开一个会让下游找不到上游写的东西。
+# 还没装进游戏的那部分原片、验证日志都在里面，按 skill 名各开一个会让下游找不到上游写的东西。
 WORK_DIR_NAME = "char-stand-video"
+# 工作区放在项目根的 .cache/ 下，不放 .tmp/（2026-11-30 用户裁定）：.tmp 是「用后即删」的临时目录，
+# 而这里有几样要跨会话长期留着的东西——还没装进游戏的原片（批准之后抠像要用）、每段必留的端点图（复查与安装要用）、
+# 手写着装档案、动作表、安装报告。
+# 以前在 .tmp/ 下，2026-11-30 晚用户要清空 .tmp 时整体搬到了这里。.cache/ 已在 .gitignore 里。
+WORK_ROOT_NAME = ".cache"
 # 立绘的读图 / 外接框 / YuNet 眼位归项目根的 .claude/scripts/standing_anchor.py 一份——锚点的度量与合格判据
 # 也在那里（出锚点图的 char-stand-designer 与本 skill 共用）。这里按原名字再导出，下游脚本不用改。
 sys.path.insert(0, os.path.normpath(os.path.join(SKILL_DIR, "..", "..", "scripts")))
@@ -38,8 +43,17 @@ DEFAULTS = {
     "unet": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
     "clip": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
     "vae": "minimax_h3_video_vae_fp16.safetensors",
-    "canvas": "1024x1664",       # 生成画幅 = 立绘原画 1024x1536 + 头顶余量
-    "top_pad": 128,
+    # 画幅（2026-11-30 用户裁定 D9）。--size 是立绘原画画幅：量测与对齐都在这个坐标系里做；合成完按 sigma 缩到生成画幅，
+    # 再在上方垫 top_pad 的余量 → canvas。768×1344 贴 MiniMax H3 的训练域（短边 768、长边 ≤ 1344、32 的倍数）。
+    # 存量段是 1024×1664 的，各脚本的门槛按画布宽缩放（= 人物的缩放比），新旧可以并存。
+    "stand_size": "1024x1536",    # 立绘原画画幅
+    "sigma": 0.75,                # 原画画幅 → 生成画幅的缩放
+    "canvas": "768x1344",         # 生成画幅 = 原画 × sigma + 头顶余量
+    "top_pad": 192,               # 生成画布上方给抬头留的余量（折回原画坐标是 256）
+    "fps": 24.0,                 # 成品帧的帧率（模型按 24 帧/秒出片，清单条目也写它）
+    "key_lo": 0.2,               # 覆盖度低于它算全透明
+    "key_hi": 0.8,               # 覆盖度高于它算全不透明
+    "key_amin": 0.35,            # 反除背景色时的透明度下限
     "bg": "00FF00",              # 键色
     "soft": "48,160",            # 原画 alpha 软阈值
     "person_h": PERSON_H,        # 游戏里静态立绘的人物高（process_portrait.py）
@@ -85,7 +99,8 @@ def project_root(cli=None):
 
 
 def work_dir(root):
-    return os.path.join(root, ".tmp", WORK_DIR_NAME)
+    """立绘视频的工作区：<项目根>/.cache/char-stand-video/（不入 git，但不是临时目录，见 WORK_ROOT_NAME）。"""
+    return os.path.join(root, WORK_ROOT_NAME, WORK_DIR_NAME)
 
 
 def rel(root, path):
@@ -186,6 +201,107 @@ def load_json(path, default=None):
         return default
     with open(path, encoding="utf-8") as f:
         return json.load(f)
+
+
+def load_json_safe(path, default=None):
+    """load_json 的防截断版：文件在但不是合法 JSON（写到一半被打断、被手改坏）按「没有」处理。
+    判定流程的脚本（batch_run / graph / review / finish / install）一律用这个——一份坏文件只该让这一段报「产物不齐」，
+    不该让整轮带着 traceback 崩掉。"""
+    try:
+        return load_json(path, default)
+    except ValueError:
+        return default
+
+
+# ── 原片、端点、当前版 ──────────────────────────────────────────
+# 正式目录（视频节点目录）里只有 prompt.md / video.mp4 与抠像之后的 frames/（和三张预览）——没有端点图，也没有任何记录文件。
+# 「当前版是哪一版」不靠 JSON 记：原片目录下恒只有一个子目录，它就是当前版（下面 current_run）。
+# 原片、端点图都是中间产物，不在正式目录里（2026-11-30 用户裁定 D8；同日深夜追加：端点图也一并挪进工作区）。
+# 每个视频节点在工作区有一个节点目录 work/nodes/<视频 hexid>/，下面两样：
+#   raw/        原片目录：这一版的原片帧、原视频、原片旁的端点五件、原片拼图、自检报告。必须活到批准、抠像、装进游戏并验收之后，
+#               唯一的清理入口是 finish.py clean；
+#   endpoints/  必留的三件套（透明底参照 ×2 + 对齐记录）。原片清理之后还留着——复查量还原度、安装取参照图、看对齐口径都靠它，
+#               所以 clean 不清它；重出时在落盘那一步换成新版。
+# 原片、端点图「在哪」只由下面几个函数决定，别的脚本不要自己拼路径。
+ENDPOINT_KEEP = ("first_rgba.png", "last_rgba.png", "align.json")        # 必留的三件套：还原度的尺子 + 对齐口径
+ENDPOINT_KEY = ("first.png", "last.png")                                 # 喂给模型的键色底（中间产物，跟着原片走）
+ENDPOINT_FILES = ENDPOINT_KEY + ENDPOINT_KEEP                            # 原片旁凑齐的五件
+
+
+def node_work_dir(od, node_key=None, root=None):
+    """一个视频节点在工作区里的目录（原片的上一级）。node_key 为空 = 试做模式（--no-graph），没有工作区目录，原片跟着试做产物走。"""
+    if not node_key:
+        return od
+    root = root or project_root()
+    return os.path.join(work_dir(root), "work", "nodes", node_key)
+
+
+def raw_base(od, node_key=None, root=None):
+    """原片目录（它的每个子目录是一版原片，恒只有一个）。
+    node_key = 视频节点的 hexid（试做模式没有视频节点时用立绘键）；node_key 为空 = 试做模式（--no-graph），原片跟着试做产物走。"""
+    return os.path.join(node_work_dir(od, node_key, root), "raw")
+
+
+def raw_dir(od, node_key=None, run=None, root=None):
+    return os.path.join(raw_base(od, node_key, root), run) if run else raw_base(od, node_key, root)
+
+
+def raw_endpoints_dir(od, node_key=None, run=None, root=None):
+    """原片旁边那套端点图（五件：键色底 + 透明底参照 + 对齐记录）。原片在的时候用它——自足，抠像只读它。"""
+    return os.path.join(raw_dir(od, node_key, run, root), "endpoints")
+
+
+def endpoints_dir(od, node_key=None, run=None, root=None):
+    """必留的三件套：first_rgba.png / last_rgba.png / align.json，在工作区节点目录的 endpoints/ 下
+    （work/nodes/<视频 hexid>/endpoints/）。原片清理之后还留着——复查量还原度、安装取参照图、看对齐口径都靠它，
+    finish.py clean 不清它。它是原片旁那套五件的副本：原片在的时候两边各有一份、内容相同。
+    node_key 为空 = 试做模式（--no-graph），跟着试做产物走（od/endpoints）。run 只是为了和 raw_endpoints_dir 的参数对齐，用不到。"""
+    return os.path.join(node_work_dir(od, node_key, root), "endpoints")
+
+
+def current_run(od, node_key=None, root=None):
+    """当前版的运行名 = 原片目录下唯一的那个子目录。
+    0 个、不止 1 个、或那个子目录里没有帧，都返回 None——「唯一子目录 = 当前版」这条不变量被破坏时不猜，让调用方按「产物不齐」处理。"""
+    base = raw_base(od, node_key, root)
+    if not os.path.isdir(base):
+        return None
+    subs = [d for d in os.listdir(base) if os.path.isdir(os.path.join(base, d))]
+    if len(subs) != 1 or not frame_files(os.path.join(base, subs[0])):
+        return None
+    return subs[0]
+
+
+def products_complete(od, node_key=None, run=None, with_check=False, root=None):
+    """当前版的产物齐不齐：正式目录的 prompt.md / video.mp4，工作区节点目录下的必留三件套（endpoints_dir），
+    加原片目录下恰好一个带帧的子目录、里面有端点五件。不看 frames/——那是批准之后才有的。
+    with_check=True 再要求原片自检报告 raw_check.json 在（写图 status=10 的闸门用：自检没做完的版本不交上去）。
+    试做模式（node_key 为空）时三件套和原片都在试做产物目录 od 下。"""
+    if not all(os.path.exists(os.path.join(od, f)) for f in ("prompt.md", "video.mp4")):
+        return False
+    if not all(os.path.exists(os.path.join(endpoints_dir(od, node_key, None, root), f)) for f in ENDPOINT_KEEP):
+        return False
+    run = run or current_run(od, node_key, root)
+    if not run:
+        return False
+    rd = raw_dir(od, node_key, run, root)
+    if not frame_files(rd):
+        return False
+    if not all(os.path.exists(os.path.join(rd, "endpoints", f)) for f in ENDPOINT_FILES):
+        return False
+    return (not with_check) or os.path.exists(os.path.join(rd, "raw_check.json"))
+
+
+def first_frame_transparent(path):
+    """成品帧的内容自证：是带透明通道的 PNG，而且背景是透明的（原片是不透明的键色底 RGB）。只读第一帧的头与透明通道。"""
+    from PIL import Image
+    try:
+        with Image.open(path) as im:
+            if im.mode != "RGBA":
+                return False
+            a = np.asarray(im)[..., 3]
+    except Exception:
+        return False
+    return bool((a < 128).any())
 
 
 def save_json(path, obj, indent=1):

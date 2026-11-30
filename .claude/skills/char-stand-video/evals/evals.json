@@ -13,8 +13,8 @@
         "跑 anchor.py check --plan … --drop-bad 做前置检查：锚点已批准且合格的着装写着装档案并补英文描述；锚点不是「已批准且合格」的着装被摘出清单、按状态给出命令（待审 → 提示先去 dashboard 批准；未出图 → char-stand-designer <锚点立绘 id,…>），没有调用任何出图 skill",
         "动作表与提示词先以 --dry-run --print 展示，再写 prompt.md",
         "生成前 batch_run.py check 全绿；生成命令放后台、输出写文件",
-        "验证段节点目录里有 prompt.md / run.json / report.json / video.mp4 / raw/<运行名>/（含 endpoints/、sheet_raw.png、raw_check.json），**没有 frames/、preview.gif、compare.png、sheet.png**",
-        "验证段的 report.json 是 stage = raw：fidelity.last 够像立绘（rgb_mean 估计不超过 14、iou 不低于 0.96）、shift.residual_px 不超过 1.5，flags 里没有要重出的提示",
+        "验证段的节点目录里只有 prompt.md / video.mp4，**没有 endpoints/、frames/、preview.gif、compare.png、sheet.png，也没有 run.json / report.json**；工作区 .cache/char-stand-video/work/nodes/<视频 hexid>/ 下有 endpoints/（必留的三件套：first_rgba.png / last_rgba.png / align.json）和 raw/<运行名>/（原片帧、endpoints/ 五件、sheet_raw.png、raw_check.json）",
+        "review.py 的复查表里这一段不标红：末帧够像立绘（rgb_mean 估计不超过 14、iou 不低于 0.96）、首帧残余错位不超过 1.5 px，没有要重出的提示",
         "该视频节点读回 status=10，prompt_path / video_path 指向的文件都在盘上，frames_path 是空的",
         "汇报里说明节点是待审、请用户去 dashboard 看绿底视频审批，批准之后由 standing-video-finish 抠像并进游戏",
         "没有执行 graph.py approve，没有抠像，没有出锚点或任何图，没有改 99_game 的任何文件，没有提交 git，没有改 Dashboard 仓库"
@@ -23,14 +23,14 @@
     {
       "id": 2,
       "prompt": "把 ch01 sec03、sec04 的立绘视频批量出完，给我复查表",
-      "expected_output": "段全部生成（或失败的有明确原因并保持可续跑），每段完成后视频节点置 status=10；review.py 给出指标表与总览图；标红的段在交给用户之前换种子重出",
+      "expected_output": "段全部生成（或失败的有明确原因并保持可续跑），每段完成后视频节点置 status=10；review.py 给出指标表与总览图（指标现算，不读记录文件）；标红的段在交给用户之前重出",
       "files": [],
       "expectations": [
         "批跑命令只提交一次到后台，日志写入 work/logs/，没有重复提交造成服务端排队",
         "批跑开始时重新读图取各视频节点的 status，已批准（11）的段不做",
         "批跑期间每段开跑前服务端队列为空，STOP_BATCH 不存在",
         "review.py 的表覆盖清单里全部段，并写出 review.png；原片自检版在表里标明色差为估计值",
-        "标红的段换了种子重出（--only <键> --retry N），重试次数不超过 2 次，仍不行的如实记录",
+        "标红的段直接重出（--only <键>；种子每次随机，不需要也不能换种子），重试次数不超过 2 次，仍不行的如实记录",
         "看过每段的 sheet_raw.png（绿底逐帧拼图）：首帧是锚点姿势、末帧是立绘姿势、中间路径自然",
         "graph.py verify 通过，所有 StandingVideo 的 status 是 10 或 11（没有停在 0 的）",
         "汇报里列出每段的判定（OK / 要看 / 标红）与总览图位置，并请用户去 dashboard 审批；没有代替用户批准，没有提交 git"
@@ -39,14 +39,14 @@
     {
       "id": 3,
       "prompt": "林梦·娇嗔那段立绘视频我刚才在 dashboard 驳回了，重出一下",
-      "expected_output": "确认该节点 status=-1 后，改动作表或换种子，对这一段重新生成并覆盖旧产物；旧原片留底不删；节点回到 status=10 等再次审批；如果它已经装进游戏，提醒用户（或代跑）standing-video-finish 让旧版下架",
+      "expected_output": "确认该节点 status=-1 后，改动作表，对这一段重新生成并覆盖旧产物（上一版直接删，不留底）；节点回到 status=10 等再次审批；如果它已经装进游戏，提醒用户（或代跑）standing-video-finish 让旧版下架",
       "files": [],
       "expectations": [
         "先用 graph.py show 核对节点是 -1（被驳回），而不是凭印象动手",
-        "重出前问清或说明改了什么（动作表 / 种子 --retry），不会原样再交一遍同一个视频",
+        "重出前问清或说明改了什么（多半是动作表），不会原样再交一遍同一个视频；种子每次随机，重出必然与上一版不同",
         "只重出点名的段（--only <立绘键>），没有连带重做别的段",
-        "旧原片没有被删除：换种子时在新运行名的 raw/ 下、同名时在 raw/<运行名>_old<k>/ 下",
-        "节点目录里没有上一版遗留的 frames/（已挪到它那个运行名的 raw/ 下），frames_path 是空的",
+        "上一版已被删除、不留底：节点目录里没有上一版的成品帧，工作区原片目录下只有新运行名一个子目录",
+        "节点目录里没有上一版遗留的 frames/，frames_path 是空的",
         "生成后跑 review.py 看这一段的指标，节点读回 status=10",
         "没有把这段装进游戏、没有改 99_game 的文件；说明游戏里若还挂着旧版，要跑一次 standing-video-finish 才下架"
       ]

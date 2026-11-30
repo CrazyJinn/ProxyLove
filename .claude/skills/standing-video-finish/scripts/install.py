@@ -4,10 +4,12 @@
 # 关键：动画帧必须归一化到游戏里立绘的坐标，否则大小位置和正常游戏对不上。静态立绘在这里只当定位基准：
 #   游戏里的静态立绘（99_game/assets/portraits/<键>.png）不是原画：发布前由 99_game/tools/process_portrait.py 处理过——
 #   人物前景（alpha > 127）缩放到正好 1200 像素高，垂直贴顶贴底裁掉上下空白，水平以双眼为中心左右对称取窗口。
-#   运行时再把这张图拉到槽位高度显示。这里从立绘原画算出同一个缩放比和裁剪位置（水平锚直接用游戏里那张静态立绘的
-#   左缘反推），对动画的每一帧做同样的变换：
+#   运行时再把这张图拉到槽位高度显示。这里从「末帧那张立绘贴在生成画布底部」的透明合成图快照（endpoints/last_rgba.png，
+#   对齐首尾帧时存的，在工作区的节点目录下）算出同一个缩放比和裁剪位置（水平锚直接用游戏里那张静态立绘的左缘反推），
+#   对动画的每一帧做同样的变换：
 #     - 基准是末帧那张立绘，所以动画落在游戏里的位置就是这张静态立绘原来的位置（同一个角色有动画、没动画的变体切换时不会跳）；
-#     - 画布 = 静态立绘的窗口 + 四周余量：上方是生成时给头顶垫的余量，左右在锚点或动作伸出静态窗口时加宽；
+#     - 画布 = 静态立绘的窗口 + 四周余量，窗口按内容开（2026-11-30 用户裁定）：左右在锚点或动作伸出静态窗口时加宽，
+#       上沿取静态窗口顶与「整段人物最高点 − 6 px」里较高的那个——生成时垫在头顶的空白余量不整段带进游戏；
 #     - 画布相对静态立绘「四边各多出多少」（左、上、右、下）写进清单条目的 "pad"，运行时按槽位换算；
 #     - 雪碧图的每一格都是成品帧本身，末帧那一格也是模型出的那一帧，不换成静态立绘
 #       （2026-11-29 用户裁定：真立绘、静态立绘都不需要换上去）。
@@ -19,6 +21,8 @@
 #   待审（10）的不装——先审批、后进游戏（用户 2026-11-29 裁定「只放行 11 的」）。
 # 摘哪些：游戏清单里挂着的立绘视频条目，视频节点已经不是 11 的（被驳回或级联作废的 -1、待审 10、立绘节点没了）会被摘掉、
 #   雪碧图删掉——不管它在不在这次的清单里（清单是一批一段的，摘除不能只盯着当前这一份）。所以驳回之后重跑一次，那段就从游戏里下去。
+#   归一化用的参照图 endpoints/last_rgba.png 不在视频节点的目录里，在工作区的节点目录下（2026-11-30 用户裁定：端点图一并挪进
+#   .cache/char-stand-video/）；工作区被清掉之后已装的段重装不了（「找不到端点合成图」），只能重新生成。
 #   立绘节点确实不在图里才按「立绘没了」摘；只是上游链断了的不动，交给用户。
 # 一段出问题不拖累别的段：每一段单独兜异常，跳过 / 失败的段在末尾汇总，退出码 1。雪碧图先写临时目录、全部成功才顶替旧文件。
 import argparse
@@ -96,17 +100,19 @@ def crop_pad(img, r0, r1, c0, c1):
     return out
 
 
-def normalize_clip(frames_dir, static_path, ref, top_pad):
+def normalize_clip(frames_dir, static_path, ref):
     """把一段动画的所有帧变换到游戏里静态立绘的坐标。返回 (cells, info)。
-    frames_dir 里是画布尺寸的成品帧（上方 top_pad 行是生成时留的头顶余量，透明）。
-    尺度与静态窗口的位置由 ref（末帧那张立绘原画贴在画布底部）算出。缩放后的整张帧就是动画画布（脚底以下的空白裁掉）：
-    行从第 0 行到脚底；列从静态窗口两侧按各帧实际伸出的范围加宽（加宽侧多留 MARGIN）。"""
+    frames_dir 里是画布尺寸的成品帧（上方是生成时留的头顶余量，透明）。
+    尺度与静态窗口的位置由 ref 算出：末帧那张立绘贴在生成画布底部的透明合成图快照（endpoints/last_rgba.png，
+    工作区节点目录下必留的三件套之一）。
+    缩放后的帧就是动画画布，窗口按内容开：左右从静态窗口两侧按各帧实际伸出的范围加宽；上沿取静态窗口顶与人物最高点 − MARGIN
+    里较高的那个（头顶的空白余量不整段带进游戏）；下沿到脚底（脚底以下的空白裁掉）。加宽的那侧多留 MARGIN。"""
     files = common.frame_files(frames_dir)
     if not files:
         raise SystemExit("在 %s 下没找到 f_*.png" % frames_dir)
     static = common.imread_rgba(static_path)
     if ref.shape[:2] != common.imread_rgba(files[0]).shape[:2]:
-        raise SystemExit("成品帧与立绘合成图尺寸不一致")
+        raise SystemExit("成品帧与端点合成图（endpoints/last_rgba.png）尺寸不一致——成品帧和端点图不是同一版、同一画布")
     p = norm_params(ref, static)
     x0, x1 = p["x0"], p["x0"] + p["w_s"] - 1
     top, bot = p["top"], p["top"] + p["h_s"] - 1
@@ -119,7 +125,10 @@ def normalize_clip(frames_dir, static_path, ref, top_pad):
         lf_min, rt_max = min(lf_min, int(xs.min())), max(rt_max, int(xs.max()))
         top_min, bot_max = min(top_min, int(ys.min())), max(bot_max, int(ys.max()))
     c0, c1 = min(x0, lf_min - MARGIN), max(x1, rt_max + MARGIN)
-    r0, r1 = min(0, top_min - MARGIN), max(bot + 1, bot_max + 1 + MARGIN)
+    # 画布上沿按内容定（2026-11-30 用户裁定）：取「静态立绘窗口的顶」与「整段人物最高点再往上 MARGIN」里较高的那个。
+    # 生成时垫在头顶上方的空白（192 px，折回游戏坐标约 200 px）不整段带进游戏——它只是给抬头留的余量，没人抬头就是透明的，
+    # 带进去白白撑高贴图。以前上沿恒在整帧的第 0 行，头顶余量翻倍之后每段贴图反而会变高。横向早就这么做了（左右按内容加宽）。
+    r0, r1 = min(top, top_min - MARGIN), max(bot + 1, bot_max + 1 + MARGIN)
     pad = [x0 - c0, top - r0, c1 - x1, (r1 - 1) - bot]
     # 每一格都是成品帧本身，末帧那一格也是模型出的那一帧（不换成静态立绘）：游戏里播完就停在末帧上，全程没有切换
     cells = [common.from_pm(crop_pad(sc, r0, r1, c0, c1 + 1)) for sc in pm]
@@ -145,7 +154,8 @@ def normalize_clip(frames_dir, static_path, ref, top_pad):
     info = {"s": round(p["s"], 4), "static_wh": [p["w_s"], p["h_s"]], "canvas_wh": [c1 - c0 + 1, r1 - r0], "pad": pad,
             "frames": len(files),
             "content_bbox": [lf_min - c0, top_min - r0, rt_max - c0, bot_max - r0],      # 整段不透明范围在画布里的位置
-            "head_margin_px": int(top_min - r0),          # 整段人物最高点离画布上沿多少（负数 = 超出画布、会被裁）
+            "head_margin_px": int(top_min - r0),          # 整段人物最高点离画布上沿多少（按内容裁之后恒 ≥ MARGIN）
+            "head_gap_px": int(top_min),                  # 整段人物最高点离「生成画布的上沿」多少（游戏坐标）：越小越可能被生成画布裁到
             "feet_below_canvas_px": int(max(0, bot_max - bot)),
             "check_last_vs_static": check}
     return cells, info
@@ -287,19 +297,23 @@ def main():
             if not os.path.exists(static_path):
                 not_ready.append((c, "游戏里找不到静态立绘 %s（所在章还没发布？）" % c["static"]))
                 continue
-            run_json = common.load_json(os.path.join(od, "run.json"))
-            if not run_json:
-                not_ready.append((c, "产物目录里没有 run.json"))
-                continue
             frames_dir = os.path.join(od, "frames")
             if not common.frame_files(frames_dir):
                 not_ready.append((c, "已批准但还没抠像（frames/ 是空的）——先 finish.py run 抠像"))
                 continue
-            pad_top = int(run_json.get("top_pad") or common.DEFAULTS["top_pad"])
-            stand = common.imread_rgba(common.abs_path(root, c["image"]))
-            ref = np.zeros((stand.shape[0] + pad_top, stand.shape[1], 4), np.uint8)
-            ref[pad_top:] = stand
-            cells, info = normalize_clip(frames_dir, static_path, ref, pad_top)
+            # 参照图 = 末帧那张立绘贴在生成画布底部的透明合成图快照（对齐首尾帧时存的 endpoints/last_rgba.png），
+            # 尺度与静态窗口的位置都从它量。它在工作区的节点目录下（必留的三件套里，common.endpoints_dir），
+            # 不在视频节点的目录里；原片清理之后照样留着，所以照样能重装。
+            # 以前是拿立绘原画 + 头顶余量在这里重拼：画布一换尺寸就对不上成品帧的形状，
+            # 而且立绘原画在生成之后被重做过的话，会悄悄按新原画去摆旧视频。快照才是「这段视频当初对齐时用的那张图」。
+            ep = common.endpoints_dir(od, c.get("video_hexid") or key, None, root)
+            ref_path = os.path.join(ep, "last_rgba.png")
+            if not os.path.exists(ref_path):
+                not_ready.append((c, "找不到端点合成图 endpoints/last_rgba.png（工作区节点目录下必留的三件套之一：%s）——缺了只能重新生成" % ep))
+                continue
+            ref = common.imread_rgba(ref_path)
+            align = common.load_json_safe(os.path.join(ep, "align.json"), {}) or {}
+            cells, info = normalize_clip(frames_dir, static_path, ref)
             l, t, r, b = info["pad"]
             chk = info["check_last_vs_static"]
             if not chk["ok"]:
@@ -308,10 +322,10 @@ def main():
                 continue
             if args.dry_run:
                 print("[演练] %s：%d 帧；缩放比 %.4f；静态立绘 %dx%d → 画布 %dx%d（左 %d / 上 %d / 右 %d / 下 %d）；"
-                      "头顶离画布上沿最小 %d px；对齐口径 %s；清单里这个键现在是 %s" % (
+                      "画布上沿在整段人物最高点上方 %d px（人物最高点离生成画布上沿 %d px）；对齐口径 %s；清单里这个键现在是 %s" % (
                           tag, info["frames"], info["s"], info["static_wh"][0], info["static_wh"][1],
-                          info["canvas_wh"][0], info["canvas_wh"][1], l, t, r, b, info["head_margin_px"],
-                          run_json.get("align_mode"), "有条目（将被替换）" if key in actions else "没有条目"))
+                          info["canvas_wh"][0], info["canvas_wh"][1], l, t, r, b, info["head_margin_px"], info["head_gap_px"],
+                          align.get("mode"), "有条目（将被替换）" if key in actions else "没有条目"))
                 continue
             # 雪碧图先写进临时目录，全部写成功再顶替旧文件：中途出错不会留下「清单指着、文件已删」的半成品
             tmp_dir = os.path.join(sheet_dir, "_tmp_%s" % key)
@@ -329,13 +343,14 @@ def main():
                     shutil.rmtree(tmp_dir)
             clean = [{k: v for k, v in p.items() if not k.startswith("_")} for p in parts]
             entry = clean[0] if len(clean) == 1 else {"sheets": clean}
-            entry.update({"fps": float(run_json.get("fps") or 24.0), "hold_last": True, "from_anchor": True, "fade": args.fade})
+            entry.update({"fps": float(common.DEFAULTS["fps"]), "hold_last": True, "from_anchor": True, "fade": args.fade})
             if any(v != 0 for v in (l, t, r, b)):
                 entry["pad"] = [l, t, r, b]
             actions[key] = entry
             report[key] = {"who": c["who"], "variant": c["variant"], "video": c["video"], "out_dir": c["out_dir"],
                            "frames": info["frames"], "pad": [l, t, r, b], "canvas_wh": info["canvas_wh"],
                            "static_wh": info["static_wh"], "content_bbox": info["content_bbox"],
+                           "head_gap_px": info["head_gap_px"],       # 整段人物最高点离生成画布上沿多少（游戏坐标）
                            "frames_sig": frames_sig(frames_dir),
                            "installed": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
             n_done += 1
@@ -343,9 +358,9 @@ def main():
             total_mb += sum(p["_size"] for p in parts) / 2 ** 20
             total_px += sum(p["_px"][0] * p["_px"][1] for p in parts)
             print("%s：%d 帧 → %d 张雪碧图 | 缩放比 %.4f | 静态立绘 %dx%d → 画布 %dx%d | pad 左 %d / 上 %d / 右 %d / 下 %d | "
-                  "头顶离画布上沿最小 %d px | 口径 %s" % (
+                  "人物最高点离生成画布上沿 %d px | 口径 %s" % (
                       tag, info["frames"], len(parts), info["s"], info["static_wh"][0], info["static_wh"][1],
-                      info["canvas_wh"][0], info["canvas_wh"][1], l, t, r, b, info["head_margin_px"], run_json.get("align_mode")))
+                      info["canvas_wh"][0], info["canvas_wh"][1], l, t, r, b, info["head_gap_px"], align.get("mode")))
         except SystemExit as exc:               # normalize_clip 里的硬性检查（尺寸不一致、没有不透明像素）
             not_ready.append((c, str(exc)))
         except Exception as exc:                # noqa: BLE001  一段出错不拖累别的段

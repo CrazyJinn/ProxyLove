@@ -15,7 +15,7 @@ extends SceneTree
 ##      旧条目（九宫格 / 只给首帧的视频）——第 1 帧就是静态立绘（或按 shift_left 换算后重合），沿用原来的断言。
 ##
 ## 用法（从项目根跑；角色名从安装报告里取，没有报告时在键后面用 : 接角色名）：
-##   PROXYLOVE_ANIM_META=<.tmp/char-stand-video/install_report.json 的绝对路径> \
+##   PROXYLOVE_ANIM_META=<.cache/char-stand-video/install_report.json 的绝对路径> \
 ##   "D:/godot/Godot_v4.7.1-stable_win64_console.exe" --headless -s <本文件绝对路径> --path 99_game -- <键> [<键:角色名> …]
 ## 退出码：0 全过 / 1 有失败项 / 2 参数错 / 4 超时。
 

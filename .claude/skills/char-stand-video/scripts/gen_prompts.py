@@ -95,7 +95,7 @@ def main():
     ap = argparse.ArgumentParser(description="按 FL2VA 模板拼立绘视频提示词")
     ap.add_argument("--plan", required=True)
     ap.add_argument("--motions", required=True, help="动作表 TSV：立绘键 / 末帧姿势 / 中间过程")
-    ap.add_argument("--outfits", default=None, help="着装档案目录，默认 .tmp/char-stand-video/outfits")
+    ap.add_argument("--outfits", default=None, help="着装档案目录，默认 .cache/char-stand-video/outfits")
     ap.add_argument("--frames", type=int, default=39)
     ap.add_argument("--only", default=None, help="只处理这些立绘键（逗号分隔）")
     ap.add_argument("--dry-run", action="store_true", help="只检查和打印，不写文件")
