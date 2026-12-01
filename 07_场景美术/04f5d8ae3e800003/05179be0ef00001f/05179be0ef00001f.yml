@@ -4,7 +4,7 @@
 # 粒度:只建不移动的固定大件;可移动小物不建几何,其表现写入图 Scene.deco
 # 文字归图:deco/atmosphere/time_of_day 等 Scene 文字字段在图节点(本文件 scene 条目只留 camera/lights/objects_delta)
 location:
-  id: QP23NrFZqd
+  id: 04f5d8ae3e800003
   name: 星耀电竞基地
   description: 星耀电竞战队训练基地,含训练馆与空场馆
 room:
@@ -123,7 +123,7 @@ objects:
   material: 金属
 scenes:
 - id: training_day
-  scene_id: QW7J1XaAFc
+  scene_id: 04fb578ea6c00000
   scene_name: 星耀电竞基地-训练馆
   spot: 训练馆
   camera:

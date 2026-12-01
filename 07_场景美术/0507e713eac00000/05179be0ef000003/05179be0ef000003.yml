@@ -4,7 +4,7 @@
 # 粒度:只建不移动的固定大件;可移动小物不建几何,其表现写入图 Scene.deco
 # 文字归图:deco/atmosphere/time_of_day 等 Scene 文字字段在图节点(本文件 scene 条目只留 camera/lights/objects_delta)
 location:
-  id: QmJFWWyN16
+  id: 0507e713eac00000
   name: 服装店
   description: 理发店隔壁的小型平价服装店
 room:
@@ -155,7 +155,7 @@ objects:
   material: 镜面玻璃
 scenes:
 - id: shop_day
-  scene_id: QmJFWWyN17
+  scene_id: 0507e713eac00001
   scene_name: 服装店
   spot: 服装店
   camera:

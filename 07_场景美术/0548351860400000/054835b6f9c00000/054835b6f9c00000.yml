@@ -1,5 +1,5 @@
 location:
-  id: S7CzKqXNmC
+  id: 0548351860400000
   name: 美食街
   description: 本地烟火小吃街
 room:
@@ -173,7 +173,7 @@ objects:
   material: 金属
 scenes:
 - id: stall_walk
-  scene_id: S7DBKNvoO1
+  scene_id: 054835b6f9c00001
   scene_name: 美食街-档口街面
   spot: 档口街面区
   camera:
@@ -207,7 +207,7 @@ scenes:
     replace: []
   text_passthrough: []
 - id: longtable_share
-  scene_id: S7DBKNvoO2
+  scene_id: 054835b6f9c00002
   scene_name: 美食街-公共长桌区
   spot: 档口街面区
   camera:

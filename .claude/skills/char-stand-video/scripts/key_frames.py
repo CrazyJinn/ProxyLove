@@ -226,6 +226,7 @@ def main():
            "right_x_min_max": m["right_x_min_max"],
            "diff_prev_total": m["diff_prev_total"],
            "tail_mean": m["tail_mean"],
+           "mid_sample": m.get("mid_sample"),     # 中段抽样（只报不判，阈值试点期看分布再定）
            "fidelity": fid, "shift": shift, "flags": flags, "frames_detail": info}
     if args.raw_only:
         rep["approx"] = {"method": "多余绿近似抠像（numpy，不存帧、不去溢色）", "lo": args.lo, "hi": args.hi, "amin": args.amin,

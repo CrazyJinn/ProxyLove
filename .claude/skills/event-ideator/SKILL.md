@@ -244,10 +244,10 @@ OUTPUT_DIR="02_剧情数据"
 - time: 2024-06-23 18:00:00
 - type: 交流
 - occurs_at: [占位：书店]（上条）
-- involved: 陈默(NvCkQmFPFq)、苏晓禾(NvCkQmFPFs)
+- involved: 陈默(047e85bdc4000002)、苏晓禾(047e85bdc4000004)
 - condition: 三选一选了苏晓禾
 - description 要点: 苏晓禾拉着陈默直奔书店，护理专区翻遍入门教材，挑最厚的基础护理学加图解人体
-- 挂线: RpPzkWr7Mw（苏晓禾线）
+- 挂线: 053a685442800002（苏晓禾线）
 - reason: <依据>
 
 ## [I3 Info] / [I4 故事线] / [I5 对账] …同款结构

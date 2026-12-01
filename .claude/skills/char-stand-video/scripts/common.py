@@ -143,7 +143,7 @@ def from_hexid(hexid):
 
 
 def new_ids(n, root):
-    """生成 n 个新的雪花 Base62 id（经 snowflake_base62.py，保持与全项目同一生成器）。"""
+    """生成 n 个新节点 id（hexid 形态，经 snowflake_base62.py，保持与全项目同一生成器）。"""
     out = run([sys.executable, "-I", os.path.join(root, ".claude", "scripts", "snowflake_base62.py"),
                "-n", str(n), "-q"], cwd=root)
     ids = [x.strip() for x in out.split() if x.strip()]

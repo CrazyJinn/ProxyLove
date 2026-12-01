@@ -4,7 +4,7 @@
 # 粒度:只建不移动的固定大件;可移动小物不建几何,其表现写入图 Scene.deco
 # 文字归图:deco/atmosphere/time_of_day 等 Scene 文字字段在图节点(本文件 scene 条目只留 camera/lights/objects_delta)
 location:
-  id: NvCkQmFPGO
+  id: 047e85bdc4000024
   name: 酒店
   description: 陆择和顾盈过夜的酒店
 room:
@@ -119,7 +119,7 @@ objects:
   material: 原木
 scenes:
 - id: room_morning
-  scene_id: OiZR8tKjLc
+  scene_id: 04a4d0ca64800000
   scene_name: 酒店-客房
   spot: 客房
   camera:

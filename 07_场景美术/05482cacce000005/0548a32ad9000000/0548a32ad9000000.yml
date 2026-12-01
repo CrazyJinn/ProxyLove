@@ -3,7 +3,7 @@
 # 坐标:米;原点=空间地面中心;X右 Y上 Z朝入口(+Z);rot单位度
 # 粒度:只建不移动的固定大件;可移动小物不建几何,其表现写入图 Scene.deco
 # 文字归图:deco/atmosphere/time_of_day 等 Scene 文字字段在图节点(本文件 scene 条目只留 camera/lights/objects_delta)
-location: {id: S7AMLCsuLV, name: 游乐园, description: 陈默陪朵朵过生日的市区游乐园}
+location: {id: 05482cacce000005, name: 游乐园, description: 陈默陪朵朵过生日的市区游乐园}
 room:
   shell: open
   floor: [24, 24]
@@ -88,7 +88,7 @@ objects:
   material: 金属
 scenes:
 - id: amusement_day
-  scene_id: S7lM3irKjJ
+  scene_id: 0548a32ad9000001
   scene_name: 游乐园
   spot: 游乐园
   camera:

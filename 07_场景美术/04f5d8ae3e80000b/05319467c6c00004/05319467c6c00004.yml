@@ -4,7 +4,7 @@
 # 粒度:只建不移动的固定大件;可移动小物不建几何,其表现写入图 Scene.deco
 # 文字归图:deco/atmosphere/time_of_day 等 Scene 文字字段在图节点(本文件 scene 条目只留 camera/lights/objects_delta)
 location:
-  id: QP23NrFZql
+  id: 04f5d8ae3e80000b
   name: 路边摊
   description: Day 18 把沈暮雪辣出眼泪的路边摊；沈暮雪支线 D27 夜宵同一家
 room:
@@ -160,7 +160,7 @@ objects:
   material: 混凝土
 scenes:
 - id: bbq_stall
-  scene_id: Re2PEUaYTt
+  scene_id: 05319467c6c00005
   scene_name: 路边摊-烧烤摊
   spot: 路边摊-夜市摊区
   camera:
@@ -194,7 +194,7 @@ scenes:
     replace: []
   text_passthrough: []
 - id: lamp_side
-  scene_id: RkaSUg0DbD
+  scene_id: 0536a8f275c00017
   scene_name: 路边摊-摊外路灯下
   spot: 路边摊-夜市摊区
   camera:

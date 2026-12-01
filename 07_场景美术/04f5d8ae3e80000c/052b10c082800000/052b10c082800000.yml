@@ -1,6 +1,6 @@
 # Room DSL v3 —— 康复中心·训练大厅(default 整点)
 location:
-  id: QP23NrFZqm
+  id: 04f5d8ae3e80000c
   name: 康复中心
   description: 苏晓禾工作的地方，运动康复
 room:
@@ -152,7 +152,7 @@ objects:
   material: 原木
 scenes:
 - id: rehab_day
-  scene_id: RVaUJp92GH
+  scene_id: 052b065a95c00001
   scene_name: 康复中心-训练大厅
   spot: 训练大厅
   camera:

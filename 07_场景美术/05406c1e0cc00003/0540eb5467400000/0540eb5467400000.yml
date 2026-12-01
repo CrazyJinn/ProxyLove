@@ -4,7 +4,7 @@
 # 粒度:只建不移动的固定大件;可移动小物不建几何,其表现写入图 Scene.deco
 # 文字归图:deco/atmosphere/time_of_day 等 Scene 文字字段在图节点(本文件 scene 条目只留 camera/lights/objects_delta)
 location:
-  id: RxAkEHM6eR
+  id: 05406c1e0cc00003
   name: 网吧
   description: 自建战队日常训练的网吧，次级联赛报名提交地
 room:
@@ -104,7 +104,7 @@ objects:
   desc: 白板上贴着赛程表与手写战术要点
 scenes:
 - id: wangba_train_day
-  scene_id: RxoSkCPyin
+  scene_id: 0540eb5467400001
   scene_name: 网吧-训练区
   spot: 训练区
   camera:

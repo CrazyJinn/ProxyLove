@@ -4,7 +4,7 @@
 # 粒度:只建不移动的固定大件;可移动小物不建几何,其表现写入图 Scene.deco
 # 文字归图:deco/atmosphere/time_of_day 等 Scene 文字字段在图节点(本文件 scene 条目只留 camera/lights/objects_delta)
 location:
-  id: QP23NrFZqk
+  id: 04f5d8ae3e80000a
   name: 林梦家
   description: 独栋别墅，两层空间宽敞空荡，无人居住般像酒店样板间
 room:
@@ -100,7 +100,7 @@ objects:
   material: 木饰面
 scenes:
 - id: bedroom_morning
-  scene_id: RrCNuG0g2U
+  scene_id: 053bc9e51bc00002
   scene_name: 林梦家-卧室
   spot: 林梦家-卧室
   camera:

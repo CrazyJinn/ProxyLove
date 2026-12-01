@@ -4,7 +4,7 @@
 # 粒度:只建不移动的固定大件;可移动小物不建几何,其表现写入图 Scene.deco
 # 文字归图:deco/atmosphere/time_of_day 等 Scene 文字字段在图节点(本文件 scene 条目只留 camera/lights/objects_delta)
 location:
-  id: NvCkQmFPGP
+  id: 047e85bdc4000025
   name: 马路
   description: 陆择遭遇车祸的路口
 room:
@@ -197,7 +197,7 @@ objects:
   material: 金属
 scenes:
 - id: cross_rain
-  scene_id: Oib4U5kSnI
+  scene_id: 04a4d6069f800000
   scene_name: 马路-路口
   spot: 路口
   camera:

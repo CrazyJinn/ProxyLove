@@ -38,7 +38,7 @@ standing-video-finish           抠像 → 成品帧 → 装进正式游戏
 | 1 | 查状态：哪些立绘要做、视频节点在不在 | `graph.py show` | — |
 | 2 | 前置检查：每套着装的锚点在不在、合不合格；量已批准立绘、写着装档案 | `anchor.py check` | 着装档案的英文描述要人补；锚点不合格的着装这次跳过 |
 | 3 | 建视频节点：没有的兜底建 | `graph.py create` | 首次对一批立绘做时要告诉用户新增几个节点 |
-| 4 | 提示词 → 生成 → 复查 | `gen_prompts.py` / `batch_run.py` / `review.py` | 动作表要人确认；后台跑，39 帧约 6–7 分钟一段；标红的直接重出（种子每次随机） |
+| 4 | 提示词 → 生成 → 复查 | `gen_prompts.py` / `batch_run.py` / `review.py` | 动作规格读立绘组装的 motion.md；后台跑，帧数按节点 frames（约 6–7 分钟/39 帧）；标红的直接重出（种子每次随机） |
 | 5 | 交给人审批 | — | 用户去 dashboard 看绿底视频批 / 驳 |
 
 **流程到 status=10 为止**。写图只有两处：第 3 步兜底建节点（`status=0`），第 4 步每段完成后保存结果（`status=10`）。生成失败不写 status。
@@ -58,9 +58,9 @@ PY=D:/python/python.exe; S="${CLAUDE_SKILL_DIR}/scripts"
 $PY -I "$S/graph.py" show --ids <ids> --plan .cache/char-stand-video/plan.json
 ```
 
-工作区固定在 `.cache/char-stand-video/`（与 `standing-video-finish` 共用）：`plan.json`（清单）、`motions.tsv`（动作表）、`outfits/`（着装档案）、`work/logs/`（每段的运行日志）、`work/endpoints/`（首尾帧合成图的散件）、`work/out/`（原片自检的中间产物）、**`work/nodes/<视频 hexid>/`（节点目录：`raw/<运行名>/` 是原片，`endpoints/` 是必留的端点三件套）**。正式的产物在视频节点的目录里（见「产物」），**原片和端点图是中间产物，只在工作区**。
+工作区固定在 `.cache/char-stand-video/`（与 `standing-video-finish` 共用）：`plan.json`（清单）、`outfits/`（着装档案，每套只剩 outfit 一句）、`work/logs/`（每段的运行日志）、`work/endpoints/`（首尾帧合成图的散件）、`work/out/`（原片自检的中间产物）、**`work/nodes/<视频 hexid>/`（节点目录：`raw/<运行名>/` 是原片，`endpoints/` 是必留的端点三件套）**。正式的产物在视频节点的目录里（见「产物」），**原片和端点图是中间产物，只在工作区**。
 
-这个工作区**不在 `.tmp/` 下**（2026-11-30 用户裁定）：里面有要跨会话长期留着的东西（还没装进游戏的原片、必留的端点图、手写的着装档案、动作表、安装报告），`.tmp/` 是用后即删的临时区，放那里会被当成垃圾清掉。`.cache/` 已在 `.gitignore` 里；别的 skill 的临时文件照旧放 `.tmp/`。
+这个工作区**不在 `.tmp/` 下**（2026-11-30 用户裁定）：里面有要跨会话长期留着的东西（还没装进游戏的原片、必留的端点图、手写的着装档案、安装报告），`.tmp/` 是用后即删的临时区，放那里会被当成垃圾清掉。`.cache/` 已在 `.gitignore` 里；别的 skill 的临时文件照旧放 `.tmp/`。
 
 收尾时只删 `work/comfy_out/` 和 ComfyUI `input/char-stand-video/` 下的副本，其余留着。**`work/nodes/` 下的东西不能删**：原片是批准之后的抠像、重抠、复查要用的，端点三件套是复查和安装要用的；原片由下游 `standing-video-finish` 在装进游戏并验收之后用 `finish.py clean` 清理（只清 `raw/`，`endpoints/` 留着）。
 
@@ -126,23 +126,15 @@ $PY -I "$S/graph.py" create --plan .cache/char-stand-video/plan.json
 
 ### 4. 完成任务
 
-#### 4.1 动作表与提示词
+#### 4.1 提示词（动作规格来自立绘组装）
 
-提示词里只有两处是创作内容，由你（LLM）写成一张表 `motions.tsv`（制表符分隔，`#` 开头是注释）：
-
-```
-<立绘键 hexid>	<末帧姿势（英文）>	<中间过程（英文）>
-```
-
-- **末帧姿势**：把立绘节点的 `head_angle / eye / brow / mouth / hand / foot` 六个字段译成具体的英文姿势描述。
-- **中间过程**：从锚点姿势到末帧姿势的路上，2–3 个有先后顺序的可观察的小变化。依据是 `vibe`、变体名和这一句台词的意思。只写大意，细节交给模型。
-- 不写时间（「让模型自己把动作做完」是项目规则），不写走、跳、踢腿（脚不离原地），原画里手臂已经举过头顶的不要再往上伸。
+2026-12-01 双提示词方案起，提示词里的创作内容（末帧姿势 / 中间过程 / 档位）**在立绘组装时就产出了**——伴生文件 `立绘/<id>.motion.md`，本 skill 只校验与拼装（`gen_prompts.py` 读 motion.md + 着装档案 outfit 句 + 图节点三字段渲染）。若某段缺 motion.md（老清单 / 节点是旧流程建的），停下来让 `char-stand-designer` 补组装，不在本 skill 里现写。
 
 先用 `--dry-run --print` 把全部提示词打出来看一遍，⚠ 给用户确认后再写文件：
 
 ```bash
-$PY -I "$S/gen_prompts.py" --plan .cache/char-stand-video/plan.json --motions .cache/char-stand-video/motions.tsv --dry-run --print
-$PY -I "$S/gen_prompts.py" --plan .cache/char-stand-video/plan.json --motions .cache/char-stand-video/motions.tsv
+$PY -I "$S/gen_prompts.py" --plan .cache/char-stand-video/plan.json --dry-run --print
+$PY -I "$S/gen_prompts.py" --plan .cache/char-stand-video/plan.json
 ```
 
 后者把每段的提示词写进 `<产物目录>/prompt.md`（所以要先做完第 3 步的建节点）。模板结构、各段怎么写、经验与反例见 [references/提示词写法.md](references/提示词写法.md)。
@@ -152,7 +144,7 @@ $PY -I "$S/gen_prompts.py" --plan .cache/char-stand-video/plan.json --motions .c
 #### 4.2 生成
 
 ```bash
-$PY -I "$S/batch_run.py" run --plan .cache/char-stand-video/plan.json --motions .cache/char-stand-video/motions.tsv [--only <立绘键,…>] [--no-graph --anchor <临时锚点>]
+$PY -I "$S/batch_run.py" run --plan .cache/char-stand-video/plan.json [--only <立绘键,…>] [--no-graph --anchor <临时锚点>]
 ```
 
 **放后台跑**，输出写文件，别接管道（一段 39 帧的耗时见 [references/环境与接口.md](references/环境与接口.md) 的耗时表；一批几十段要几小时）。每一段脚本自动做：
@@ -193,7 +185,7 @@ $PY -I "$S/review.py" --plan .cache/char-stand-video/plan.json
 
 指标只是初筛，**要看图**：每段 `work/nodes/<视频 hexid>/raw/<运行名>/sheet_raw.png`（绿底逐帧拼图）与 `.cache/char-stand-video/review.png`。看的是：首帧是锚点姿势、末帧是立绘姿势；中间是一条自然的运动路径，没有涂抹、重影、多手；不说话、脸不崩；大小位置不变、脚不离地；背景纯色无阴影。
 
-不满意的段：改动作表后重出（`batch_run.py run … --only <键>`，种子每次随机，不用换种子），新产物落盘并重新写图，上一版被删掉。**标红的段在交给用户之前就重出**——人是要带着这张表去 dashboard 批的。指标含义与门槛见 [references/后处理与指标.md](references/后处理与指标.md)。
+不满意的段：重出（`batch_run.py run … --only <键>`，种子每次随机，不用换种子），新产物落盘并重新写图，上一版被删掉。**标红的段在交给用户之前就重出**——人是要带着复查表去 dashboard 批的。要不要改档位/朝向去 dashboard 改立绘节点字段（会级联重出其视频）。指标含义与门槛见 [references/后处理与指标.md](references/后处理与指标.md)。
 
 ### 5. 保存结果（MERGE 兜底 + 写产物 + 推进 status）
 

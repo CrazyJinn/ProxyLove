@@ -52,7 +52,7 @@ ORDER BY type, status
 
 ### 3. 决策与调度
 
-**通过 Skill 工具加载并驱动生产 skill**：决策后用 `Skill` 工具调用下表对应 skill，传入 `char_id`（如 `char-design-sheet NvCkQmFPFt`）——skill 单轮直推到该链最大门控，无推进目标参数。Skill 工具是扁平的——加载后即由 char-design 在该 skill 的流程内继续执行其三段式【查询目标节点 → 组装提示词/生成图片 → MERGE 兜底建节点+边并写 status】，最终 status 由该 skill 的「保存结果」步统一写入。**char-design 在"分发决策"阶段**（尚未加载某生产 skill 时）**只用 Bash 执行第 2 步的只读状态查询，不亲自写 cypher 写入、不跑 snowflake、不手写提示词内容、不凭空调图片生成**；一旦 `Skill` 加载了某个生产 skill，则按其 SKILL.md 流程执行（其保存步的 cypher 写入、新建节点时的 snowflake、对子 skill 的调用，都是该 skill 流程的一部分）。
+**通过 Skill 工具加载并驱动生产 skill**：决策后用 `Skill` 工具调用下表对应 skill，传入 `char_id`（如 `char-design-sheet 047e85bdc4000005`）——skill 单轮直推到该链最大门控，无推进目标参数。Skill 工具是扁平的——加载后即由 char-design 在该 skill 的流程内继续执行其三段式【查询目标节点 → 组装提示词/生成图片 → MERGE 兜底建节点+边并写 status】，最终 status 由该 skill 的「保存结果」步统一写入。**char-design 在"分发决策"阶段**（尚未加载某生产 skill 时）**只用 Bash 执行第 2 步的只读状态查询，不亲自写 cypher 写入、不跑 snowflake、不手写提示词内容、不凭空调图片生成**；一旦 `Skill` 加载了某个生产 skill，则按其 SKILL.md 流程执行（其保存步的 cypher 写入、新建节点时的 snowflake、对子 skill 的调用，都是该 skill 流程的一部分）。
 
 **不绕过生产 skill 的流程框架**（这是 status 漏写的唯一根源，必须遵守）：每个待推进的生产节点，**先用 `Skill` 工具加载上表对应的生产 skill**（char-concept-designer / char-costume-designer / char-design-sheet / char-illus-designer），再按其 SKILL.md 流程执行完整三段式（查状态 → 组装/生成 → 保存结果写 status）。
 

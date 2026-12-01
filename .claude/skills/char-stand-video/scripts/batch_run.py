@@ -5,7 +5,7 @@
 #
 # 用法（从项目根跑；长批次放后台，输出写文件，别接管道）：
 #   python -I batch_run.py check                                    执行前自检（服务、模型、ffmpeg、队列、磁盘）
-#   python -I batch_run.py run --plan <plan.json> --motions <motions.tsv> [--only <立绘键,…>] [--frames 39] [--long 73]
+#   python -I batch_run.py run --plan <plan.json> [--only <立绘键,…>]   # 帧数按各立绘节点的 frames（档位派生）
 #                                   [--no-long] [--no-graph] [--anchor <临时锚点>] [--force] [--retry N] [--seed N]
 #                                   [--sigma 0.75] [--top-pad 192]
 #                                   [--only <立绘键> --seed N]    只做一段并指定种子（想复现某一段时用）
@@ -46,6 +46,11 @@ sys.path.insert(0, HERE)
 import common  # noqa: E402
 import gen_prompts  # noqa: E402
 import graph  # noqa: E402
+
+common._use_project_scripts()          # 项目根 .claude/scripts（motion_spec 在那里）
+import motion_spec  # noqa: E402       伴生动作规格（解析/档位帧数/校验的唯一口径）
+
+UPGRADE_TIERS = {"S": 73, "M": 73}     # 「结尾还在动」时的自动升档：S/M→73（2026-12-01 起 S=M=39 帧），L 档不升（73/90 已是上限）
 
 PY = [sys.executable, "-I"]
 # 端点图：喂给模型的首尾帧（键色底）、透明底参照、对齐记录。落盘之后都在工作区的节点目录里（.cache/char-stand-video/work/nodes/<视频 hexid>/），
@@ -336,10 +341,14 @@ def run_one(c, frames, retry, ctx):
         return {"status": "stop"}
 
     prof = common.load_json_safe(os.path.join(ctx["outfits"], c["illus_hexid"] + ".json"))
-    motion = ctx["motions"].get(key.lower())
-    if not prof or not motion:
-        log("失败 %s：缺着装档案或动作表里的这一行" % tag)
-        return {"status": "fail", "why": "缺着装档案 / 动作表"}
+    try:
+        spec = motion_spec.load(common.abs_path(root, c["motion_path"])) if c.get("motion_path") else None
+    except motion_spec.MotionSpecError as e:
+        spec = None
+        log("失败 %s：motion.md 解析失败 %s" % (tag, e))
+    if not prof or spec is None:
+        log("失败 %s：缺着装档案或动作规格 motion.md（立绘组装的两份产出之一）" % tag)
+        return {"status": "fail", "why": "缺着装档案 / 动作规格"}
     if not args.anchor and not prof.get("anchor_ok"):
         # 着装档案里记着这套着装的锚点缺或不是「已批准且合格」（anchor.py check 写的快照）。锚点图归
         # char-stand-designer 出、本 skill 不出图；在这里拦下，不把十几分钟的生成花在没有合格首帧的段上
@@ -383,9 +392,9 @@ def run_one(c, frames, retry, ctx):
     if call_logged(cmd, ep_log, root) != 0:
         log("失败 %s：对齐合成出错，见 %s" % (tag, ep_log))
         return {"status": "fail", "why": "对齐合成出错", "log": ep_log}
-    # 2. 提示词（这一段、这个帧数）
+    # 2. 提示词（这一段、这个帧数；动作规格来自立绘组装的 motion.md）
     os.makedirs(endpoints, exist_ok=True)
-    text = gen_prompts.build(prof, motion, frames, key_color)
+    text = gen_prompts.build(c, prof, spec, frames, key_color)
     with open(os.path.join(endpoints, "prompt.txt"), "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
     # 3. 生成 + 原片自检
@@ -450,11 +459,11 @@ def cmd_run(args, root):
     plan = common.load_json(args.plan)
     if not plan:
         raise SystemExit("读不到清单 %s" % args.plan)
-    motions = gen_prompts.read_motions(common.abs_path(root, args.motions))
     outfits = args.outfits or os.path.join(common.work_dir(root), "outfits")
     only = set(x.strip().lower() for x in args.only.split(",")) if args.only else None
-    # 重新读图：plan.json 可能是几小时前写的，期间视频节点的 status 也许已经变了（人在 dashboard 批过 / 驳过）
-    fresh, anomalies = graph.fetch_clips([c["stand"] for c in plan["clips"]], {}, root) if not args.no_graph else ([], [])
+    # 重新读图（两种模式都读——gender/frames/motion_path 等字段以图里此刻为准；只读查询无副作用）：
+    # plan.json 可能是几小时前写的，期间视频节点的 status 也许已经变了（人在 dashboard 批过 / 驳过）
+    fresh, anomalies = graph.fetch_clips([c["stand"] for c in plan["clips"]], {}, root)
     by_stand = {c["stand"]: c for c in fresh}
     if anomalies:
         for a in anomalies:
@@ -466,10 +475,10 @@ def cmd_run(args, root):
         if c["status"] != 11:
             log("跳过 %s %s：立绘 %s" % (c["who"], c["variant"], common.STATUS_TEXT.get(c["status"], c["status"])))
             continue
+        f = by_stand.get(c["stand"])
+        if f:
+            c.update(f)                          # gender / frames / motion_path / 视频 id 等都以图里此刻的为准（试做模式也要刷新）
         if not args.no_graph:
-            f = by_stand.get(c["stand"])
-            if f:
-                c.update(f)                      # 视频 id / status / 产物目录都以图里此刻的为准
             if c.get("v_status") == 11:
                 log("跳过 %s %s：视频已批准（11），不重做；要重做先 graph.py redo --ids %s" % (c["who"], c["variant"], c["video"]))
                 continue
@@ -480,32 +489,38 @@ def cmd_run(args, root):
     if not clips:
         print("没有要做的段")
         return 0
-    ctx = {"root": root, "work": work, "args": args, "motions": motions, "outfits": outfits}
+    ctx = {"root": root, "work": work, "args": args, "outfits": outfits}
     status_path = os.path.join(work, "batch_status.json")
     status = common.load_json(status_path, {}) or {}
-    log("开始：%d 段，先出 %d 帧%s%s" % (
-        len(clips), args.frames, "，运行名带 _r%d" % args.retry if args.retry else "",
+    log("开始：%d 段，帧数按各立绘节点的 frames（档位 %s）%s%s" % (
+        len(clips), "S=22/M=39/L=73/L+hold=90",
+        "，运行名带 _r%d" % args.retry if args.retry else "",
         "，种子 %d（显式指定）" % args.seed if args.seed is not None else "，每次随机 seed"))
     results, todo_long = [], []
     for c in clips:
-        r = run_one(c, args.frames, args.retry, ctx)
+        frames = c.get("frames") or args.frames
+        if not c.get("frames"):
+            log("注意 %s %s：立绘节点没有 frames，兜底 %d（应在立绘出图时写入）" % (c["who"], c["variant"], frames))
+        r = run_one(c, frames, args.retry, ctx)
         status[c["key"] + ("_r%d" % args.retry if args.retry else "")] = r
         common.save_json(status_path, status)
-        results.append((c, r))
+        results.append((c, r, frames))
         if r["status"] == "stop":
             break
-    if not args.no_long:
-        for c, r in results:
-            if r["status"] == "done" and not r.get("reused") and any("结尾还在动" in f for f in r.get("flags", [])) and args.frames < args.long:
-                todo_long.append(c)
-    for c in todo_long:
-        log("%s %s 加长到 %d 帧重出一版" % (c["who"], c["variant"], args.long))
-        r = run_one(c, args.long, 0, ctx)
+    if not args.no_upgrade:
+        for c, r, frames in results:
+            up = UPGRADE_TIERS.get(c.get("motion_tier"))
+            if (r["status"] == "done" and not r.get("reused") and up and frames < up
+                    and any("结尾还在动" in f for f in r.get("flags", []))):
+                todo_long.append((c, up))
+    for c, up in todo_long:
+        log("%s %s 「结尾还在动」→ 升档重出一版 %d 帧" % (c["who"], c["variant"], up))
+        r = run_one(c, up, 0, ctx)
         status[c["key"] + "_long"] = r
         common.save_json(status_path, status)
-    n_done = sum(1 for _, r in results if r["status"] == "done")
-    n_fail = sum(1 for _, r in results if r["status"] == "fail")
-    log("结束：完成 %d，失败 %d，跳过 %d；明细 %s" % (n_done, n_fail, sum(1 for _, r in results if r["status"] == "skip"), status_path))
+    n_done = sum(1 for _, r, _ in results if r["status"] == "done")
+    n_fail = sum(1 for _, r, _ in results if r["status"] == "fail")
+    log("结束：完成 %d，失败 %d，跳过 %d；明细 %s" % (n_done, n_fail, sum(1 for _, r, _ in results if r["status"] == "skip"), status_path))
     if args.no_graph and n_done:
         log("这是试做（--no-graph）：产物在 %s，没有写图、不进待审队列" % os.path.join(work, "test"))
     elif n_done:
@@ -525,11 +540,9 @@ def main():
     p.set_defaults(fn=cmd_check)
     p = sub.add_parser("run", help="按清单批跑")
     p.add_argument("--plan", required=True)
-    p.add_argument("--motions", required=True, help="动作表 TSV（立绘键 / 末帧姿势 / 中间过程）")
     p.add_argument("--only", default=None, help="只做这些立绘键，逗号分隔")
-    p.add_argument("--frames", type=int, default=39)
-    p.add_argument("--long", type=int, default=73)
-    p.add_argument("--no-long", action="store_true", help="结尾还在动也不加长重出")
+    p.add_argument("--frames", type=int, default=39, help="兜底帧数（正常都用立绘节点上的 frames；节点缺值时告警并用这个）")
+    p.add_argument("--no-upgrade", action="store_true", help="结尾还在动也不自动升档重出（默认 S→39 / M→73，L 不升）")
     p.add_argument("--no-graph", action="store_true", help="不写图；产物放工作区的 work/test/（技术验证用）")
     p.add_argument("--anchor", default=None, help="临时锚点（覆盖清单里各着装的锚点；技术验证用）")
     p.add_argument("--mode", default="auto", choices=("auto", "bbox", "eye"))

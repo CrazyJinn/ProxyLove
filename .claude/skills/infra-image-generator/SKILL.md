@@ -57,7 +57,7 @@ cat "<prompt_path>" \
 | `--background` | N | 识别到透明背景需求时传 `transparent` |
 | `--output-format` | - | 脚本已强制 `png`（项目统一格式，无其他格式） |
 | `-o, --output` | N | 直接保存路径（跳过 wait），推荐始终使用 |
-| `--model` | N | 默认 `openai/gpt-image-2.6-sunburst` |
+| `--model` | N | 默认 `openai/gpt-image-2.5-sunburst` |
 | `--n` | N | 生成数量，默认 1 |
 | `--quality` | - | 脚本已强制 `medium`（成本控制），传了也被覆盖 |
 

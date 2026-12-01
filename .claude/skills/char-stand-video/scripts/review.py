@@ -213,6 +213,17 @@ def note(m):
     return "（原片已清理，帧间差为估算）" if m.get("stage") == "keyed_est" else ""
 
 
+def mid_str(m):
+    """中段抽样（调研记录 §2.3）的紧凑摘要。只报不判——不进 hints、不影响级别，阈值试点期看分布再定。"""
+    mid = m.get("mid_sample")
+    if not mid:
+        return ""
+    nears = [x["near"] for x in mid]
+    worst = max(max(x["d_first"], x["d_last"]) for x in mid)
+    return "中段%d帧 近首%d/近末%d 最大差%.2f（不判） " % (
+        len(mid), nears.count("first"), nears.count("last"), worst)
+
+
 def sheet_row(c, level, m, hints, root, cw, font):
     """总览图的一行：左边写判定与提示，右边抽 6 帧。还没抠像的段用原片帧（键色底），照样能看出动作路径。"""
     W, H = m.get("canvas") or [1024, 1664]
@@ -221,7 +232,7 @@ def sheet_row(c, level, m, hints, root, cw, font):
     d = ImageDraw.Draw(row)
     d.text((6, 4), "#%d %s %s  %s" % (m.get("_i", 0), c["who"], c["variant"], {"ok": "OK", "look": "要看", "red": "标红"}.get(level, level)),
            fill=(0, 0, 0), font=font)
-    d.text((6, 24), "%s  %s 帧" % (m.get("run"), m.get("frames")), fill=(90, 90, 90), font=font)
+    d.text((6, 24), "%s  %s 帧  %s" % (m.get("run"), m.get("frames"), mid_str(m)), fill=(90, 90, 90), font=font)
     d.text((6, 44), "；".join(hints)[:60], fill=(200, 30, 30) if level == "red" else (120, 90, 0), font=font)
     od, node, run, _, _ = clip_dirs(c, root)
     files = common.frame_files(os.path.join(od, "frames"))
@@ -262,7 +273,7 @@ def cmd_review(args, root):
         print(head % (
             i, {"ok": "OK", "look": "看", "red": "红", "error": "出错"}.get(level, level), c["who"], c["variant"], m["run"], m["frames"],
             m["last_rgb_mean"], m["last_iou"], m["residual"],
-            (m["bottom"][1] - m["bottom"][0]) if m["bottom"] else "-", m["tail"], m["mode"] or "", note(m) + "；".join(hints)))
+            (m["bottom"][1] - m["bottom"][0]) if m["bottom"] else "-", m["tail"], m["mode"] or "", note(m) + mid_str(m) + "；".join(hints)))
     n = {"ok": 0, "look": 0, "red": 0, "error": 0}
     for _, _, level, _, _ in rows:
         n[level] = n.get(level, 0) + 1

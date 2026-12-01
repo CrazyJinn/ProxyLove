@@ -534,12 +534,12 @@ def _safe_id(seq: list) -> str:
     图行 id ∪ 本批先建 create id）折叠相同，冲突则重取下一枚雪花。
 
     同毫秒批连续发号时，行距恰为 26（Base62 字母表大小写同字母索引差）的两行
-    id 仅末字符大小写不同（如 R2qT9zyTAM / R2qT9zyTAm）——图上合法共存，但
+    id 仅末字符大小写不同（如 0514babe8c800006 / R2qT9zyTAm）——图上合法共存，但
     voice key 以 id 作 wav 文件名段，Windows NTFS 大小写不敏感会静默合并成同
     一物理文件（后写覆盖先写）。源头避让，下游（落盘/试听/发布）零改动。"""
     taken = {it["id"].lower() for it in seq if it.get("id")}
     while True:
-        nid = _GEN.next_id_base62()
+        nid = _GEN.next_id_hexid()   # 2026-12-01 起 id 是 hexid，全小写，折叠避让在结构上不再触发（保留兜底）
         if nid.lower() not in taken:
             return nid
 

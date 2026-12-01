@@ -1,5 +1,5 @@
 location:
-  id: QP23NrFZqj
+  id: 04f5d8ae3e800009
   name: 漫展会场
   description: Day 16 林梦拉陆择去的漫展
 room:
@@ -174,7 +174,7 @@ objects:
   desc: 右侧蛇形围栏后段
 scenes:
 - id: entrance_meet
-  scene_id: RkaSUg0DbF
+  scene_id: 0536a8f275c00019
   scene_name: 漫展会场-入口
   spot: 漫展会场-入口区
   camera:

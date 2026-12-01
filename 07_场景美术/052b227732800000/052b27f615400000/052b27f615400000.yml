@@ -1,5 +1,5 @@
 location:
-  id: RVjGUcD54y
+  id: 052b227732800000
   name: 火锅店
   description: 陈念以「家庭聚餐」为名安排的相亲饭局地点
 room:
@@ -158,7 +158,7 @@ objects:
   material: 原木
 scenes:
 - id: booth_day
-  scene_id: RVkysIzpeD
+  scene_id: 052b27f615400001
   scene_name: 火锅店
   spot: 火锅店
   camera:

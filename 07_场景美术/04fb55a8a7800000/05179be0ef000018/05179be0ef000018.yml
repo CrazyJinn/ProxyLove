@@ -4,7 +4,7 @@
 # 粒度:只建不移动的固定大件;可移动小物不建几何,其表现写入图 Scene.deco
 # 文字归图:deco/atmosphere/time_of_day 等 Scene 文字字段在图节点(本文件 scene 条目只留 camera/lights/objects_delta)
 location:
-  id: QW6iH77r4S
+  id: 04fb55a8a7800000
   name: 理发店
   description: 社区里的潮流理发店(美式 barbershop),Tony 老师的主场
 room:
@@ -156,7 +156,7 @@ objects:
   material: 原木
 scenes:
 - id: cut_day
-  scene_id: QW7Q5BdYAq
+  scene_id: 04fb57ec00c00000
   scene_name: 理发店-剪发区
   spot: 剪发区
   camera:

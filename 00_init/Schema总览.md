@@ -50,7 +50,7 @@
 - **CostumeStyle** — 角色着装（衣物、配饰）
 - **DesignSheet** — 角色三视图设计稿（版本链：剪发等永久变更图生图新增版本，active_from 时间线分流）
 - **IllusDesign** — 着装适配立绘设计图（每 (DesignSheet, CostumeStyle) 组合一个）
-- **StandingIllustration** — 具体表情/动作的单张立绘
+- **StandingIllustration** — 具体表情/动作的单张立绘（落定态姿势；orientation / motion_tier / frames 三字段 + 伴生 立绘/<id>.motion.md 动作规格，2026-12-01 双提示词方案）
 - **StandingVideo** — 立绘的视频（首帧 = 该着装的锚点立绘，末帧 = 该立绘；每立绘至多 1 个，立绘批准后推进）
 
 **场景美术**

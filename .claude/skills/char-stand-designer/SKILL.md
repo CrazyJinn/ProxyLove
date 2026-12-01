@@ -22,11 +22,11 @@ allowed-tools: Read, Bash, Write, Edit
 
 ## 锚点立绘（static=1）
 
-`static=1` 的立绘是这套着装的**锚点**——角色正面平静站姿的全身像，立绘视频的首帧（`char-stand-video` 用它当第一帧；把它自己的 id 传给本 skill 出图、给 char-stand-video 就是首尾帧相同的一段 idle 视频）。占位由 `char-illus-designer` / `event-stager` 建，固定姿势（`vibe` + 六个姿势标签）已写在节点上。它走和普通变体**完全相同**的三段式 / 批量模式，只有四处不同：
+`static=1` 的立绘是这套着装的**锚点**——角色正面平静站姿的全身像，立绘视频的首帧（`char-stand-video` 用它当第一帧；把它自己的 id 传给本 skill 出图、给 char-stand-video 就是首尾帧相同的一段 idle 视频）。占位由 `char-illus-designer` / `event-stager` 建，固定调性（`vibe`）已写在节点上；姿势的载体是组装时的固定原文 + 伴生 motion.md（2026-12-01 双提示词方案，六字段已退役）。它走和普通变体**完全相同**的三段式 / 批量模式，只有四处不同：
 
-1. **姿势不推导**：`vibe` 和六个标签原样取节点上的值放进 char-prompt-assembler 的 data（缺了就先跑 `standing_anchor.py ensure --illus '<illus_id>'` 补齐再组）；`voice.speech_style` 写「平和」。
+1. **姿势不创作**：`vibe` 原样取节点上的值放进 char-prompt-assembler 的 data；md 姿势段与 motion.md 都用模板里的锚点固定原文（`static=1` 分支），代词按 `ch.gender` 填（缺了先跑 `standing_anchor.py ensure --illus '<illus_id>'` 补齐节点字段与 motion.md 再组）。
 2. **提示词不预生成**：占位节点上没有提示词文件（`prompt_path` 为空）——和普通变体一样，出图时由 char-prompt-assembler 按节点上的固定值组装；status=-1 重出时同样重新组装覆盖。
-3. **路径用 hexid**：`立绘/<hexid(stand_id)>.md|.png`（普通变体存量还有裸 id 文件名，锚点一律 hexid——NTFS 大小写脱敏，裸 Base62 会撞名）。
+3. **路径用 id**：`立绘/<stand_id>.md|.png|.motion.md`（2026-12-01 起节点 id 即 hexid，三份产物同名同目录）。
 4. **写图前多一道机器判据**：透明校验过了还不够——锚点还要过 `standing_anchor.py submit` 的量测判据（1024×1536、人物占画高 ≥92%、透明、找得到眼睛、与同着装已批准立绘的取景一致、不偏绿）。**单变体模式**：生成 + 透明校验通过后，跑 `python -I "${CLAUDE_SKILL_DIR}/../../scripts/standing_anchor.py" submit --illus '<illus_id>'` 代替手写保存步的 Cypher——判据过了它会写 `prompt_path` / `image_path` 并置 `status=10`，不过会打印问题并拒绝写图；按问题重出（最多 2 次），仍不过停下报告。**批量模式**：任务清单里给锚点任务加 `"static": 1`，`stand_batch.py` 会自动多过这道判据（不过按透明不合格同样重试）。
 
 ## 参数
@@ -48,13 +48,12 @@ MATCH (stand:StandingIllustration {id:'<stand_id>'})
 MATCH (illus:IllusDesign)-[:expands_to]->(stand)
 MATCH (ds:DesignSheet)-[:produces]->(illus)
 MATCH (ch:Character)-[:has_appearance]->(:AppearanceStyle)-[:produces]->(ds)
-MATCH (ch)-[:has_voice_style]->(voice:LanguageStyle)
 OPTIONAL MATCH (illus)<-[:outfit_for]-(cos:CostumeStyle)
-RETURN ch, voice, illus, cos, stand
+RETURN ch, illus, cos, stand
 ```
 
 - **前驱校验**：`illus.status = 11`（IllusDesign 已批准），否则停止并提示上游未就绪（由 `plot-design` 委派 `char-design` 推进 IllusDesign 后再来）。
-- **节点已存在**（由 `section-voice-publisher` 的选绘 apply 兜底建为 `status=0`，`vibe` 已含变体调性）：直接按 status 决定推进起点。`variant_label` 已在节点上；若 `eye`/`brow`/`mouth`/`head_angle`/`hand`/`foot` 标签缺失，按 `variant_label` 与 `vibe` 语义推导并在保存步补写。
+- **节点已存在**（由 `section-voice-publisher` 的选绘 apply 或 A′-6 重建建为 `status=0`，`vibe` 已含变体调性）：直接按 status 决定推进起点。`variant_label` 已在节点上；`ch.gender` 缺失（非 男/女）→ 停下报告（motion.md 英文代词没法定，先在 dashboard 补）。
 - 本 skill **只处理这一个 stand**，不枚举其他变体、不补全数量。
 
 > 查不到（stand_id 不存在 / 缺上游 `expands_to` 或角色 `has_voice_style`）→ 报告并停止。
@@ -72,15 +71,21 @@ RETURN ch, voice, illus, cos, stand
 
 ```json
 {
-  "stand": { "vibe":"<stand.vibe——变体调性，出图的首要依据>", "tags": {"variant_label":"...","eye":"...","brow":"...","mouth":"...","head_angle":"...","hand":"...","foot":"..."} },
-  "voice": { "speech_style":"..." },
-  "character": { "id":"<char_id>", "name":"<char_name>" },
+  "stand": { "vibe":"<stand.vibe——变体调性，出图的首要依据>", "variant_label":"<stand.variant_label>", "static": <stand.static 或 0> },
+  "character": { "id":"<char_id>", "name":"<char_name>", "gender":"<ch.gender 男|女>" },
   "node": { "id":"<stand_id>" },
-  "output_path": "06_角色美术/<char_id>/<ds_id>/<cos_id>/立绘/<stand_id>.md"
+  "output_path": "06_角色美术/<char_id>/<ds_id>/<cos_id>/立绘/<stand_id>.md",
+  "motion_path": "06_角色美术/<char_id>/<ds_id>/<cos_id>/立绘/<stand_id>.motion.md"
 }
 ```
 
-char-prompt-assembler 组装 prompt 文件到 `06_角色美术/<char_id>/<ds_id>/<cos_id>/立绘/<stand_id>.md`（hexid 目录段——目录=图链路径，文件名=本节点 id；多版本形象天然隔离）并返回路径 `PROMPT_PATH`。
+char-prompt-assembler 一次组装**两份产出**（目录=图链路径，文件名=本节点 id，hexid 目录段多版本形象天然隔离）并返回两个路径：立绘 md → `PROMPT_PATH`、伴生动作规格 → `MOTION_PATH`。组装后立即校验动作规格：
+
+```bash
+python -I "${CLAUDE_SKILL_DIR}/../../scripts/motion_spec.py" --check '<MOTION_PATH>'
+```
+
+（校验不过就修 motion.md 重校，过了才进生成图片步。）
 
 #### 生成图片
 
@@ -114,9 +119,10 @@ python "${CLAUDE_SKILL_DIR}/scripts/check_transparency.py" '<IMAGE_PATH>'
 ```cypher
 MERGE (stand:StandingIllustration {id: '<stand_id>'})
 SET stand.variant_label = '<variant_label>',
-    stand.eye = '<...>', stand.brow = '<...>', stand.mouth = '<...>',
-    stand.head_angle = '<...>', stand.hand = '<...>', stand.foot = '<...>';
-    // ← 本块为缺啥补啥的增量 SET（节点已由 voice-publisher 建好含 vibe）；字段名以 Schema 为准，表外不加
+    stand.orientation = '<front|three-quarter|side|back>',
+    stand.motion_tier = '<S|M|L>',
+    stand.frames = <22|39|73|90>;
+    // ← 增量 SET（节点已建好含 vibe）；三值取自 motion.md、frames 由 motion_spec 按 (motion_tier, moving_hold) 派生；字段名以 Schema 为准，表外不加
 MATCH (illus:IllusDesign {id: '<illus_id>'}), (stand:StandingIllustration {id: '<stand_id>'})
 MERGE (illus)-[r:expands_to]->(stand) SET r.sync = true;
 MATCH (stand:StandingIllustration {id: '<stand_id>'})
@@ -130,17 +136,16 @@ SET stand.prompt_path = '<PROMPT_PATH>',
 ## 批量模式流程（≥2 个 stand_id 时替代第 2~3 步的串行子 skill 链）
 
 1. **批量查状态**：第 1 步的查询把 `id:'<stand_id>'` 换成 `stand.id IN ['<id1>','<id2>',...]`，一次取回全部（含各自 illus/voice/cos/ds 上游）。前驱校验同单变体：`illus.status≠11` 的**剔除并在汇报中报警跳过**，不阻塞其余。
-2. **逐个组装 prompt（LLM 创作，串行但秒级）**：对每个可推变体，按单变体流程的组装规则推导六标签、写 prompt md（Write 到各自 `06_角色美术/<char_id>/<ds_id>/<cos_id>/立绘/<stand_id>.md`，模式C 模板与画风段不变、透明措辞行原样保留）。
+2. **逐个组装两份产出（LLM 创作，串行但秒级）**：对每个可推变体，按单变体流程组装立绘 md + motion.md（Write 到各自 `06_角色美术/<char_id>/<ds_id>/<cos_id>/立绘/` 下），每个都过一遍 motion_spec --check。
 3. **构造任务清单** Write 到 `.tmp/stand-batch-<stem>-sec<MM>.json`：
 
    ```json
    [{"stand_id": "...", "variant_label": "...",
      "prompt_path": "06_角色美术/<char_id>/<ds_id>/<cos_id>/立绘/<stand_id>.md",
+     "motion_path": "06_角色美术/<char_id>/<ds_id>/<cos_id>/立绘/<stand_id>.motion.md",
      "output_path": "06_角色美术/<char_id>/<ds_id>/<cos_id>/立绘/<stand_id>.png",
      "ref_image": "<illus_image>",
-     "illus_id": "...", "voice_id": "...",
-     "tags": {"eye": "...", "brow": "...", "mouth": "...",
-              "head_angle": "...", "hand": "...", "foot": "..."}}]
+     "illus_id": "..."}]
    ```
 
    锚点立绘的任务加 `"static": 1`（脚本对它们多过一道锚点量测判据，见「锚点立绘」一节）。
@@ -152,7 +157,7 @@ SET stand.prompt_path = '<PROMPT_PATH>',
      --tasks '.tmp/stand-batch-<stem>-sec<MM>.json' [--workers 3]
    ```
 
-   stand_batch.py 内部：ThreadPoolExecutor 并发，每个 worker = ofoxai 出图（prompt 走 stdin、`--background transparent`、900s 超时）→ `check_transparency` 判定 → 通过才经 cypher_exec 写 tags/边/产物/`status=10`；透明不合格自动覆盖重出（默认重试 2 次），失败项**不写图**保持原 status。
+   stand_batch.py 内部：ThreadPoolExecutor 并发，每个 worker = motion_spec 校验 → ofoxai 出图（prompt 走 stdin、`--background transparent`、900s 超时）→ `check_transparency` 判定 → 通过才经 cypher_exec 写三字段/边/产物/`status=10`；校验或透明不合格自动覆盖重出（默认重试 2 次），失败项**不写图**保持原 status。
 5. **读报告复查**：stdout 末行 JSON 的 `done/failed`——failed 项按 stage 处置（`preflight`=prompt/ref 路径错回 2 修正重跑；`generate`/`transparency`=OfoxAI 偶发，单独重跑该 stand 的单变体模式；`write_graph`=查 cypher 报错）。收尾 `rm -f '.tmp/stand-batch-<stem>-sec<MM>.json'`。
 
 ## 参考文档

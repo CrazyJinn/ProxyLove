@@ -6,7 +6,7 @@
 # 文字归图：deco/atmosphere/time_of_day/weather 等 Scene 文字字段在图节点（本文件 scene 条目只留 camera/lights/objects_delta）
 # 尺寸：box=[w,h,d]；plane 贴墙[w,h]（rot绕Y定朝向）；cylinder=[直径,高]
 location:
-  id: QP23NrFZqb
+  id: 04f5d8ae3e800001
   name: 八楼出租屋
   description: 陈默的住所，卧室+门厅两间共约二十平米；爬楼梯气喘（身体缺乏锻炼）
 room:
@@ -49,7 +49,7 @@ objects:
   desc: 窗右侧老旧木桌，长边沿窗墙贴到东墙转角，桌面高0.75
 scenes:
 - id: desk_before
-  scene_id: QW77oRdOwS
+  scene_id: 04fb56fa62800000
   scene_name: 八楼出租屋-电脑桌直播位-更新设备前
   spot: 卧室
   camera:
@@ -70,7 +70,7 @@ scenes:
     replace: []
   text_passthrough: []
 - id: desk_after
-  scene_id: R22lVGrBuC
+  scene_id: 05141b8c24c00000
   scene_name: 八楼出租屋-电脑桌直播位-更新设备后
   spot: 卧室
   camera:
@@ -91,7 +91,7 @@ scenes:
     replace: []
   text_passthrough: []
 - id: bed_view
-  scene_id: QW77oRdOwU
+  scene_id: 04fb56fa62800002
   scene_name: 八楼出租屋-床铺区
   spot: 卧室
   camera:

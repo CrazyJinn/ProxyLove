@@ -1,39 +1,59 @@
-# 按 FL2VA 模板给每段立绘视频拼提示词，写进各自视频节点的产物目录（prompt.md）。
+# 按 FL2VA 模板 v2 给每段立绘视频拼提示词，写进各自视频节点的产物目录（prompt.md）。
 #
-# 提示词里「末帧姿势」和「中间过程」是创作内容，由调用方（LLM）先写成一张表 motions.tsv：
-#   <立绘键 hexid>\t<末帧姿势（英文）>\t<中间过程（英文，2–3 个按先后的小变化，不写时间）>\t[帧数，可省]
-# 「人物与背景」「锚点姿势」「画风」「衣物」是每套着装一段，写在着装档案 outfits/<IllusDesign hexid>.json 的 profile 里。
-# 这个脚本只做拼接和检查，不创作。
+# 2026-12-01 双提示词方案：动作规格不再来自 motions.tsv（已退役），而是立绘组装时产出的伴生文件
+# 立绘/<id>.motion.md（orientation / motion_tier / end_pose / transition / moving_hold?），
+# 帧数由 motion_spec 按 (motion_tier, 有无 moving_hold) 派生、硬用图节点 frames 值。
+# 着装档案只留每套着装不同的 outfit 一句（人物与衣物）+ 机器判定的 key.color；
+# 锚点姿势句 / 人物句首尾 / 画风句都是全局固定文本：锚点姿势句取 standing_anchor.ANCHOR_POSE_EN（按 gender 填代词），
+# 画风句取 00_init/美术风格.md 的英文画风行。
+# 本脚本只做拼装和检查，不创作。校验不过（禁词 / 朝向矛盾 / 缺性别 / 缺档案）不落盘。
 #
 # 用法（从项目根跑）：
-#   python -I gen_prompts.py --plan <plan.json> --motions <motions.tsv> [--outfits <目录>] [--frames 39] [--only <键,…>] [--dry-run]
-# 不给 --dry-run 时写 <产物目录>/prompt.md（要求视频节点已建，清单里有 out_dir）。
+#   python -I gen_prompts.py --plan <plan.json> [--outfits <目录>] [--only <键,…>] [--dry-run] [--print]
 import argparse
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import common  # noqa: E402
 
+common._use_project_scripts()          # 把项目根 .claude/scripts 放进 sys.path（motion_spec / standing_anchor 在那里）
+import motion_spec  # noqa: E402       伴生动作规格的解析/校验/禁词（唯一口径）
+from standing_anchor import ANCHOR_POSE_EN  # noqa: E402  锚点姿势英文句（视频模板同源）
+
 DEFAULT_STYLE = "a clean lineart flat-color cel-shaded anime illustration with hard-edged two-tone shading"
 
 ALIGN = ("How the reference pictures align with the target video — Picture 1 (from Shot 1) aligns with the 0.00-second mark "
          "of the target video; Picture 2 (from Shot 1) aligns with the {sec}-second mark of the target video.")
 BODY = ("integrated_multimodal_description: [Shot 1] 2D-animated, {style}, drawn in exactly the style of <Picture 1>. "
-        "{description} {She} starts in exactly the pose of <Picture 1>: {anchor_pose}. "
+        "A full-body character sprite of {outfit} standing in the frame from head to toe against a perfectly flat, "
+        "uniform, solid chroma-key {bgname} background. "
+        "{She} starts in exactly the pose of <Picture 1>: {anchor_pose}. "
         "The camera holds a static shot for the entire video: no zoom, no pan, no movement of any kind. The character keeps "
         "exactly the same size and the same position in the frame, and {her} feet stay on the same spot. "
-        "{path} Step by step {she} comes to rest in exactly the pose of <Picture 2>: {end_pose}. "
+        "{transition} Step by step {she} comes to rest in exactly the pose of <Picture 2>: {end_pose}{hold} "
         "{Her} head, {her} expression and the way {her} body turns all move freely and naturally. {She} does not speak. "
+        "The same single character throughout, {her} face and outfit unchanged from Picture 1 to Picture 2. "
         "The background stays the same flat solid {bgname} from the first frame to the last, with no shadow, no floor, no "
         "gradient and no vignette.")
-SOUND = "overall_soundscape: Quiet room tone with the soft rustle of {fabric} as {she} moves. {She} says nothing."
+SOUND = "overall_soundscape: Quiet room tone with the soft rustle of {her} clothing as {she} moves. {She} says nothing."
 MUSIC = "non_diegetic_music: N/A"
 
-# 提示词里不该出现的词：写时间要求违背「让模型自己把动作做完」，锁头脸违背「不限制头部与朝向」
-BANNED = ("second", "seconds", "quickly", "slowly", "within", "after a moment", "head still", "head does not move",
-          "keep her head", "keep his head", "without moving her head", "without moving his head")
+# T1 试点 B 臂（引用式锚定，调研记录 §1.10）：端点只引用不复述——锚点姿势全文与 end_pose 全文不进提示词，
+# 运动路径（transition）仍是主体。与 A 臂（模板 v2 全文）按段对照用（--anchor-ref）。
+BODY_REF = ("integrated_multimodal_description: [Shot 1] 2D-animated, {style}, drawn in exactly the style of <Picture 1>. "
+            "A full-body character sprite of {outfit} standing in the frame from head to toe against a perfectly flat, "
+            "uniform, solid chroma-key {bgname} background. "
+            "{She} starts in exactly the pose of <Picture 1>, standing calmly facing the camera. "
+            "The camera holds a static shot for the entire video: no zoom, no pan, no movement of any kind. The character keeps "
+            "exactly the same size and the same position in the frame, and {her} feet stay on the same spot. "
+            "{transition} Step by step {she} lands on the exact pose, spacing, and composition established by <Picture 2>.{hold} "
+            "{Her} head, {her} expression and the way {her} body turns all move freely and naturally. {She} does not speak. "
+            "The same single character throughout, {her} face and outfit unchanged from Picture 1 to Picture 2. "
+            "The background stays the same flat solid {bgname} from the first frame to the last, with no shadow, no floor, no "
+            "gradient and no vignette.")
 
 
 def seconds_str(frames, fps=24.0):
@@ -41,63 +61,101 @@ def seconds_str(frames, fps=24.0):
     return "%.2f" % (int(s * 100 + 0.5) / 100.0)      # 39/24 = 1.625 → 1.63（别让浮点舍成 1.62）
 
 
-def pronouns(subject):
-    she = subject.strip().lower() or "she"
-    if she == "he":
+def pronouns_from(gender):
+    """Character.gender → 代词表。男 he/his、女 she/her；缺失/其它 → None（调用方报错，不回退——
+    缺省回退 she 曾把男性角色的提示词整段写错代词）。"""
+    g = (gender or "").strip()
+    if g == "男":
         return {"she": "he", "She": "He", "her": "his", "Her": "His"}
-    return {"she": "she", "She": "She", "her": "her", "Her": "Her"}
+    if g == "女":
+        return {"she": "she", "She": "She", "her": "her", "Her": "Her"}
+    return None
+
+
+def anchor_pose_for(gender):
+    """锚点姿势英文句（standing_anchor.ANCHOR_POSE_EN），按 gender 填 {her}。gender 非法返回 None。"""
+    pr = pronouns_from(gender)
+    if pr is None:
+        return None
+    return ANCHOR_POSE_EN.replace("{her}", pr["her"])
+
+
+def style_en(root):
+    """从 00_init/美术风格.md 提取英文画风句（「英文画风句」条目反引号里的内容）；取不到回落默认。"""
+    p = os.path.join(common.project_root(root), "00_init", "美术风格.md")
+    try:
+        m = re.search(r"英文画风句[^\n]*`([^`]+)`", open(p, encoding="utf-8").read())
+        if m:
+            return m.group(1).strip()
+    except OSError:
+        pass
+    return DEFAULT_STYLE
+
+
+def bgname_of(key_color):
+    bg = common.parse_hex(key_color)
+    return ("green" if (bg[1] > 180 and bg[0] < 90 and bg[2] < 90)
+            else "blue" if (bg[2] > 180 and bg[0] < 90 and bg[1] < 90)
+            else "chroma-key %s" % key_color)
 
 
 def sent(s):
-    """去掉首尾空白，句末没有标点就补一个句号——几段文字要首尾相接拼成一段，漏了标点两句会粘在一起。"""
+    """去首尾空白，句末没有标点就补句号——几段文字首尾相接拼成一段，漏了标点两句会粘在一起。"""
     s = " ".join(str(s or "").split())
     return s if s.endswith((".", "!", "?")) else s + "."
 
 
-def build(prof, motion, frames, key_color):
-    p = dict(prof.get("profile") or {})
-    pr = pronouns(p.get("subject", "she"))
-    bg = common.parse_hex(key_color)
-    bgname = ("green" if (bg[1] > 180 and bg[0] < 90 and bg[2] < 90)
-              else "blue" if (bg[2] > 180 and bg[0] < 90 and bg[1] < 90)
-              else "chroma-key %s" % key_color)
+def build(clip, prof, spec, frames, key_color, anchor_ref=False):
+    """拼一份完整提示词。clip = 清单条目（gender）；prof = 着装档案（profile.outfit + key）；
+    spec = motion_spec 解析并校验过的动作规格；frames = 最终帧数（L+hold=90）。
+    anchor_ref=True 走 T1 B 臂（引用式锚定，端点不复述）；默认 A 臂全文。"""
+    pr = pronouns_from(clip.get("gender"))
+    outfit = (prof.get("profile") or {}).get("outfit") or ""
+    outfit = " ".join(outfit.split()).rstrip(".")           # 句中插入，不带句号
+    anchor_pose = anchor_pose_for(clip.get("gender"))
+    hold = ""
+    if (spec.get("motion_tier") == "L" and (spec.get("moving_hold") or "").strip()):
+        hold = " For about one second %s holds this pose, %s." % (pr["she"], sent(spec["moving_hold"]))
     fill = dict(pr)
-    fill.update({"sec": seconds_str(frames), "style": p.get("style") or DEFAULT_STYLE,
-                 "description": sent(p["description"]), "anchor_pose": sent(p["anchor_pose"]),
-                 "path": sent(motion["path"]), "end_pose": sent(motion["end_pose"]),
-                 "fabric": " ".join(str(p["fabric"] or "").split()), "bgname": bgname})
-    text = ALIGN.format(**fill) + "\n\n" + BODY.format(**fill) + "\n\n" + SOUND.format(**fill) + "\n\n" + MUSIC + "\n"
-    return text
+    fill.update({
+        "sec": seconds_str(frames),
+        "style": prof.get("style_en") or style_en(None),
+        "outfit": outfit,
+        "anchor_pose": anchor_pose,
+        "bgname": bgname_of(key_color),
+        "transition": sent(spec["transition"]),
+        "end_pose": sent(spec["end_pose"]),
+        "hold": hold,
+    })
+    body = BODY_REF if anchor_ref else BODY
+    return ALIGN.format(**fill) + "\n\n" + body.format(**fill) + "\n\n" + SOUND.format(**fill) + "\n\n" + MUSIC + "\n"
 
 
-def read_motions(path):
-    rows, order = {}, []
-    if not os.path.exists(path):
-        raise SystemExit("找不到动作表 %s" % path)
-    with open(path, encoding="utf-8") as f:
-        for ln, line in enumerate(f, 1):
-            line = line.rstrip("\n").rstrip("\r")
-            if not line.strip() or line.lstrip().startswith("#"):
+def final_text_problems(text):
+    """对拼好的完整文本做最终复检：motion_spec 禁词。时间词的两处豁免——对齐声明的「…-second mark」
+    是官方句式；保持尾巴句的「one second」是模板自己的固定句。其余出现即违规。"""
+    low = text.lower().replace("  ", " ")
+    hits = []
+    for w in motion_spec.BANNED:
+        if w not in low:
+            continue
+        if w in ("second", "seconds"):
+            probe = low.replace("-second mark", " ").replace("one second", " ")
+            if w not in probe:
                 continue
-            parts = [x.strip() for x in line.split("\t")]
-            if len(parts) < 3:
-                raise SystemExit("动作表第 %d 行不足 3 列（立绘键 / 末帧姿势 / 中间过程）" % ln)
-            key = parts[0].lower()
-            if key in rows:
-                raise SystemExit("动作表第 %d 行的立绘键 %s 重复" % (ln, key))
-            rows[key] = {"end_pose": parts[1], "path": parts[2], "frames": int(parts[3]) if len(parts) > 3 and parts[3] else None}
-            order.append(key)
-    return rows
+        hits.append(w)
+    return hits
 
 
 def main():
     common.utf8_stdio()
-    ap = argparse.ArgumentParser(description="按 FL2VA 模板拼立绘视频提示词")
+    ap = argparse.ArgumentParser(description="按 FL2VA 模板 v2 拼立绘视频提示词（动作规格来自 motion.md）")
     ap.add_argument("--plan", required=True)
-    ap.add_argument("--motions", required=True, help="动作表 TSV：立绘键 / 末帧姿势 / 中间过程")
     ap.add_argument("--outfits", default=None, help="着装档案目录，默认 .cache/char-stand-video/outfits")
-    ap.add_argument("--frames", type=int, default=39)
     ap.add_argument("--only", default=None, help="只处理这些立绘键（逗号分隔）")
+    ap.add_argument("--frames", type=int, default=None, help="节点 frames 缺失时的兜底帧数（正常不该用到）")
+    ap.add_argument("--anchor-ref", action="store_true",
+                    help="T1 试点 B 臂：端点引用式锚定（不复述锚点姿势与 end_pose 全文）；默认 A 臂全文")
     ap.add_argument("--dry-run", action="store_true", help="只检查和打印，不写文件")
     ap.add_argument("--print", action="store_true", help="把每份提示词全文打出来")
     ap.add_argument("--root", default=None)
@@ -106,7 +164,6 @@ def main():
     plan = common.load_json(args.plan)
     if not plan:
         raise SystemExit("读不到清单 %s" % args.plan)
-    motions = read_motions(common.abs_path(root, args.motions))
     outfits_dir = args.outfits or os.path.join(common.work_dir(root), "outfits")
     only = set(x.strip().lower() for x in args.only.split(",")) if args.only else None
     problems, written = [], 0
@@ -117,28 +174,46 @@ def main():
         if c["status"] != 11:
             continue
         tag = "%s %s（%s）" % (c["who"], c["variant"], key)
-        m = motions.get(key)
-        if not m:
-            problems.append("%s：动作表里没有这一行" % tag)
+        # 1) 动作规格：清单里的 motion_path（老清单没有就从着装目录推导）
+        mp = c.get("motion_path") or (
+            "%s/立绘/%s.motion.md" % (c["costume_dir"], c["stand"]) if c.get("costume_dir") else None)
+        if not mp or not os.path.exists(common.abs_path(root, mp)):
+            problems.append("%s：缺动作规格 %s（立绘组装的两份产出之一，先补组装）" % (tag, mp))
             continue
+        try:
+            spec = motion_spec.load(common.abs_path(root, mp))
+            errs, _w = motion_spec.validate(spec)
+        except motion_spec.MotionSpecError as e:
+            problems.append("%s：motion.md 解析失败 %s" % (tag, e))
+            continue
+        if errs:
+            problems.append("%s：motion.md 校验不过 %s" % (tag, "；".join(errs)))
+            continue
+        # 2) 帧数：硬用图节点值；缺失才回落并告警
+        frames = c.get("frames")
+        if not frames:
+            frames = args.frames or motion_spec.frames_of(spec)
+            problems.append("%s：图节点没有 frames，兜底 %d（应在立绘出图时写入）" % (tag, frames))
+        # 3) 着装档案（outfit 一句 + key.color）
         prof = common.load_json(os.path.join(outfits_dir, c["illus_hexid"] + ".json"))
         if not prof:
             problems.append("%s：缺着装档案 %s.json（先跑 anchor.py check --plan）" % (tag, c["illus_hexid"]))
             continue
-        p = prof.get("profile") or {}
-        miss = [k for k in ("description", "anchor_pose", "fabric") if not (p.get(k) or "").strip()]
-        if miss:
-            problems.append("%s：着装档案 %s.json 的 profile 还缺 %s" % (tag, c["illus_hexid"], ", ".join(miss)))
+        outfit = " ".join(((prof.get("profile") or {}).get("outfit") or "").split())
+        if not outfit:
+            problems.append("%s：着装档案 %s.json 缺 profile.outfit（人物与衣物一句）" % (tag, c["illus_hexid"]))
             continue
-        frames = m["frames"] or args.frames
-        text = build(prof, m, frames, prof.get("key", {}).get("color", common.DEFAULTS["bg"]))
-        low = text.lower()
-        hit = [w for w in BANNED if w in low.replace("  ", " ")]
-        # 对齐声明里的「…-second mark」是官方句式，不算时间要求
-        hit = [w for w in hit if not (w in ("second", "seconds") and low.count(w) == low.count("-second mark"))]
+        if pronouns_from(c.get("gender")) is None:
+            problems.append("%s：Character.gender 缺失（不是 男/女），代词没法定——先补 gender" % tag)
+            continue
+        key_color = prof.get("key", {}).get("color", common.DEFAULTS["bg"])
+        text = build(c, {"profile": {"outfit": outfit}, "key": prof.get("key") or {}, "style_en": style_en(root)},
+                     spec, frames, key_color, anchor_ref=args.anchor_ref)
+        hit = final_text_problems(text)
         if hit:
-            problems.append("%s：提示词里有不该出现的词 %s" % (tag, hit))
-        print("%-28s %d 帧 %s 秒，%d 字符%s" % (tag, frames, seconds_str(frames), len(text), "" if not hit else "  ← 有问题"))
+            problems.append("%s：提示词含不该出现的词 %s" % (tag, hit))
+            continue
+        print("%-28s %d 帧 %s 秒，%d 字符" % (tag, frames, seconds_str(frames), len(text)))
         if args.print:
             print("-" * 100)
             print(text)
@@ -152,9 +227,6 @@ def main():
             with open(dst, "w", encoding="utf-8", newline="\n") as f:
                 f.write(text)
             written += 1
-    unused = [k for k in motions if not any(c["key"].lower() == k for c in plan["clips"])]
-    if unused:
-        print("提醒：动作表里这些立绘键不在清单里: %s" % ", ".join(unused))
     for p in problems:
         print("!! " + p)
     if not args.dry_run:

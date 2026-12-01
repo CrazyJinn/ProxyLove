@@ -67,7 +67,7 @@ def q(v: str) -> str:
 
 I2_HEADER = re.compile(r"^##\s*\[I2\s*事件\]\s*(.+?)\s*$")
 FIELD_LINE = re.compile(r"^-\s*([^:：]+?)\s*[:：]\s*(.*)$")
-ID_REF = re.compile(r"^(.*?)\s*\(\s*([A-Za-z0-9]{8,12})\s*\)\s*$")
+ID_REF = re.compile(r"^(.*?)\s*\(\s*([A-Za-z0-9]{8,16})\s*\)\s*$")   # 8~12 位：裸雪花 id；13~16 位：hexid（图 id 换形态后文档引用随之变长）
 PLACEHOLDER_REF = re.compile(r"\[占位[:：]\s*(.+?)\s*\]")
 TIME_FMT = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$")
 

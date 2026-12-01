@@ -4,7 +4,7 @@
 # 粒度:只建不移动的固定大件;可移动小物不建几何,其表现写入图 Scene.deco
 # 文字归图:deco/atmosphere/time_of_day 等 Scene 文字字段在图节点(本文件 scene 条目只留 camera/lights/objects_delta)
 location:
-  id: PHuTf3ogEr
+  id: 04c03a73cbc00001
   name: 街角咖啡店
   description: 陆择酒店出门赶飞机路上顺路买咖啡的街角小店
 room:
@@ -119,7 +119,7 @@ objects:
   material: 玻璃
 scenes:
 - id: counter_dawn
-  scene_id: PHuTf3ogEu
+  scene_id: 04c03a73cbc00004
   scene_name: 街角咖啡店-点餐台
   spot: 点餐台
   camera:

@@ -4,7 +4,7 @@
 # 粒度:只建不移动的固定大件;可移动小物不建几何,其表现写入图 Scene.deco
 # 文字归图:deco/atmosphere/time_of_day 等 Scene 文字字段在图节点(本文件 scene 条目只留 camera/lights/objects_delta)
 location:
-  id: QP23NrFZqg
+  id: 04f5d8ae3e800006
   name: 超市
   description: Day 13 苏晓禾强行拉陆择去、认真挑鸡蛋青菜牛奶的超市
 room:
@@ -156,7 +156,7 @@ objects:
   desc: 门口收银台，台面扫码枪与小票打印机，后面一格烟柜与口香糖挂架
 scenes:
 - id: market_indoor_morning
-  scene_id: Re2PEUaYTp
+  scene_id: 05319467c6c00001
   scene_name: 超市-店内
   spot: 店内
   camera:

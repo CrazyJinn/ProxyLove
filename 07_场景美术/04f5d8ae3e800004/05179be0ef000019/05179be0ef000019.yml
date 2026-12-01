@@ -4,7 +4,7 @@
 # 粒度:只建不移动的固定大件;可移动小物不建几何,其表现写入图 Scene.deco
 # 文字归图:deco/atmosphere/time_of_day 等 Scene 文字字段在图节点(本文件 scene 条目只留 camera/lights/objects_delta)
 location:
-  id: QP23NrFZqe
+  id: 04f5d8ae3e800004
   name: 连锁咖啡店
   description: 沈暮雪约见陆择、邀请加入二队的另一家连锁咖啡店(区别于序章街角咖啡店)
 room:
@@ -136,7 +136,7 @@ objects:
   material: 陶盆绿植
 scenes:
 - id: seat_day
-  scene_id: QW7MyzUtiS
+  scene_id: 04fb57c301c00000
   scene_name: 连锁咖啡店-座位区
   spot: 座位区
   camera:

@@ -4,7 +4,7 @@
 # 粒度:只建不移动的固定大件;可移动小物不建几何,其表现写入图 Scene.deco
 # 文字归图:deco/atmosphere/time_of_day 等 Scene 文字字段在图节点(本文件 scene 条目只留 camera/lights/objects_delta)
 location:
-  id: Rdvzb1Sjvk
+  id: 05317fdd19000000
   name: 小酒馆
   description: 室内小酒馆，安静能聊天的吧台卡座（林梦线外食喝酒场所）
 room:
@@ -136,7 +136,7 @@ objects:
   material: 原木
 scenes:
 - id: bar_booth_night
-  scene_id: Re2PEUaYTr
+  scene_id: 05319467c6c00003
   scene_name: 小酒馆-吧台卡座
   spot: 吧台区
   camera:

@@ -156,7 +156,7 @@ MATCH (a:StoryArc {id:'<arc_id>'}) MATCH (e:Event {id:'<event_id>'}) MERGE (a)-[
 ```
 // R1_anchor_at——保留名占位 Location（名带宿主 Character id 后缀，稳定唯一；每锚点独立 id）+ at 边（节点先于边，各语句自包含；工作地与居住地同地点时不建工作锚）
 // ⚠ at 边 MERGE 必须带 {type:…} 入 pattern：不带 type 时同人物同地点的第二条边（如工作）会 MERGE 命中第一条（居住）而静默不建（2026-11-19 全角色细化轮实测事故）
-MERGE (l:Location {id:'<snowflake>'}) ON CREATE SET l.name='居住地点占位·QP23NrFZrz', l.priority='P3';
+MERGE (l:Location {id:'<snowflake>'}) ON CREATE SET l.name='居住地点占位·04f5d8ae3e800057', l.priority='P3';
 MATCH (c:Character {id:'<char_id_本建议占位或既有>'}) MATCH (l:Location {id:'<snowflake_同上>'})
 MERGE (c)-[r:at {type:'居住'}]->(l) ON CREATE SET r.start_time='<yyyy-MM-dd HH:mm:ss 或 开篇前>', r.end_time='<同左 或 至今>', r.sync=false;
 // R2_char_info——基础固有 Info 节点 + has_info 宿主边（每条一项；项名沿用，节点标签 Info）

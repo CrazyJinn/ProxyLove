@@ -26,7 +26,6 @@ allowed-tools: Read, Bash, Write, Edit
 
 - 标签 `hair_color=黑;挑染银` → "黑色长发，发丝间挑染银色"
 - 标签 `garment="棉白衬衫"` → "白色棉质衬衫"
-- 标签 `hand=叉腰` + `foot=前后开立` → "一手叉腰，双脚前后开立"
 
 ## 编写原则
 
@@ -103,25 +102,30 @@ allowed-tools: Read, Bash, Write, Edit
 
 组装：从 `costume.tags` 展开着装（vibe 调性定调 / 材质+颜色+类型 / 鞋 / 配饰）为自然语言，画风放末尾。开头声明与画风段**不写背景内容**，画风段背景行固定声明**不透明纯色背景**（白色，产物非透明，禁止任何透明措辞）；图面要求**无描述性文字**，三视图可附 3 宫格特写；**画风段分辨率取美术风格.md 的「设计图 / 立绘设计图」条目（动态提取，不硬编码数值，ASCII `x` 分隔）。**
 
-## 模式C：StandingIllustration（图生图）
+## 模式C：StandingIllustration（图生图，一次出两份）
 
-为立绘表情变体组装提示词。描述全身立绘的表情与动作。详细规则见 [references/template-立绘提示词.md](references/template-立绘提示词.md)。
+为立绘表情变体组装**两份产出**：立绘 md（中文）+ 伴生动作规格 motion.md（朝向/档位/英文动作文本）。2026-12-01 双提示词方案：立绘是「动作完成后的那一帧」也是台词期间长时保持的姿态——**姿势必须落定**。详细规则见 [references/template-立绘提示词.md](references/template-立绘提示词.md)。
 
 **data 参数结构**：
 ```json
 {
-  "stand": {
-    "vibe":"...(自由文本:该变体的调性，出图的首要依据)",
-    "tags": {"variant_label":"...","eye":"...","brow":"...","mouth":"...","head_angle":"...","hand":"...","foot":"..."}
-  },
-  "voice": {"speech_style":"..."},
-  "character": {"id":"<char_id>","name":"..."},
+  "stand": {"vibe":"...(自由文本:该变体的调性，出图的首要依据)", "variant_label":"...", "static": 0},
+  "character": {"id":"<char_id>","name":"...","gender":"男|女"},
   "node": {"id":"<standing_node_id>"},
-  "output_path": "06_角色美术/<char_id>/<ds_id>/<cos_id>/立绘/<stand_id>.md"
+  "output_path": "06_角色美术/<char_id>/<ds_id>/<cos_id>/立绘/<stand_id>.md",
+  "motion_path": "06_角色美术/<char_id>/<ds_id>/<cos_id>/立绘/<stand_id>.motion.md"
 }
 ```
 
-组装：**首要依据 `stand.vibe`（变体调性）定调表情强度、身体朝向、动作张力**；固定前缀 `[角色名]立绘，全身像，`（不写背景——透明措辞固化在画风段背景行，不放前缀），随后**据 vibe 氛围自主决定身体面对镜头的朝向**（正视镜头/3/4侧身/全侧身/背影——默认/微笑倾向正视镜头，战斗/愤怒等动态倾向 3/4侧身，回眸/悲伤等倾向全侧身或背影）写在「全身像」之后；再从 `stand.tags` 展开表情（eye/brow/mouth/head_angle）与动作（hand/foot）为自然语言，结合 `voice.speech_style`（情绪部分）补充情绪；**动态/强情绪变体的动作幅度应更大、更有张力**（见 [references/template-立绘提示词.md](references/template-立绘提示词.md) 编写要点）。**默认站姿**：人物保持站立体态——跨步/走路/重心偏移/前倾/挥臂等站姿范围内的大幅动作均可，坐/卧/跪/躺/跳起腾空等非站立体态仅当 stand.vibe（或调用方数据）明确要求时使用。**手持物品与交互禁令**：参考图（IllusDesign 立绘设计图）上已有的手持物品不丢失、不改变、不替换、不新增；提示词不描述手持物本身（参考图已携带）；**不得额外添加手持物品、道具或饰品，手部不得与外部物件或他人交互**（如为他人整理袖子/衣领、撑桌、扶门、递物、搭肩、指人等），手部动作仅限自体姿态（垂放/叉腰/抱臂/插兜/托腮等）——vibe 中涉及交互的情节仅领会情绪、不转化为画面动作，`stand.tags.hand` 与禁则冲突时忽略并回退自然垂放。画风放末尾，**画风段背景行固化英文透明措辞（原样写入、一字不改）**：`**背景**：主体完整居中，fully transparent background with alpha channel, no background elements, no cast shadow on background`——立绘产物**必须透明**；透明触发需措辞与 API 参数双在场（仅措辞时连续返 RGB），调用方生成时须同时传 `--background transparent`（png 已由 infra-image-generator 全局强制）。**身体朝向与动作幅度由 LLM 据 `stand.vibe` 氛围自主生成**（data 里无硬编码朝向字段，vibe 是氛围依据）。**画风段分辨率取美术风格.md 的「立绘」条目（动态提取，不硬编码数值）。**
+组装（两份产出，同一语义源，一次完成；`gender` 决定 motion.md 英文里的 she/he）：
+
+1. **立绘 md**：章节结构固定 `## 主体`（含朝向）→ `### 表情`（眼睛/眉毛/嘴巴/头部）→ `### 动作与姿态`（手部/下肢/情绪参考）→ `## 画风`（分辨率取美术风格.md「立绘」条目动态提取）→ 固定透明背景行（原样写入一字不改）：`**背景**：主体完整居中，fully transparent background with alpha channel, no background elements, no cast shadow on background`。**姿势段按落定态写**（编写要点见模板：手势已到位、不写「正要/快要」、不朝镜头、嘴部静态口型、幅度上限=可保持）。朝向在主体段写明，并从枚举取值（front / three-quarter / side / back）写进 motion.md 的 `orientation`，两处必须一致。
+2. **motion.md**：`orientation` / `motion_tier`（S 小情绪单部位 / M 中等 2~3 部位 / L 强情绪或举手大跨步）/ `end_pose`（末帧姿势英文，姿势段的直接派生、朝向显式）/ `transition`（锚点姿势→末帧：表情先变→头/上身→手到位→收在末帧，2~4 个先后小变化一句写完，不写时间词）/ `moving_hold`（可选，仅 L 档：到达末帧后的眨眼/呼吸微动）。**帧数不写**（消费方按档位派生）。写完自查：`python -I .claude/scripts/motion_spec.py` 无 CLI——调用 `char-stand-designer` 的 preflight 会校验，此处按模板要点自查即可。
+3. **锚点分支**（`static=1`）：两份产出都用固定原文，不创作——md 姿势段按「正面平静站姿」、motion.md 按 `orientation: front` / `motion_tier: M` / end_pose = 锚点姿势句（`standing_anchor.ANCHOR_POSE_EN` 按性别填代词）/ transition = 「stays settled in the same calm standing pose, only blinking and breathing evenly」/ 无 moving_hold。
+4. **手持物品与交互禁令**（沿旧）：参考图已有的手持物品不丢失不改变不新增；不描述手持物本身；手部仅限自体姿态；vibe 里的交互情节只领会情绪不转化为动作。
+5. 透明触发需措辞与 API 参数双在场——调用方生成时须同时传 `--background transparent`（png 已由 infra-image-generator 全局强制）。
+
+返回 **两个路径**（`output_path` 与 `motion_path`）给调用方，由调用方随 `status=10` 一并写图（三字段 + 路径）。
 
 ## 参考文档
 

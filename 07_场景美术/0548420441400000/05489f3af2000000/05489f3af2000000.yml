@@ -1,5 +1,5 @@
 location:
-  id: S7H1SfxpLc
+  id: 0548420441400000
   name: 瑜伽馆
   description: ''
 room:
@@ -137,7 +137,7 @@ objects:
   material: 布艺
 scenes:
 - id: yoga_day
-  scene_id: S7k7py37ir
+  scene_id: 05489f3ad3800001
   scene_name: 瑜伽馆
   spot: 练习室
   camera:

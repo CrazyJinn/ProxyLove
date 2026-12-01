@@ -4,7 +4,7 @@
 # 粒度:只建不移动的固定大件;可移动小物不建几何,其表现写入图 Scene.deco
 # 文字归图:deco/atmosphere/time_of_day 等 Scene 文字字段在图节点(本文件 scene 条目只留 camera/lights/objects_delta)
 location:
-  id: OwNAPmzh1U
+  id: 04af8599a3c00000
   name: 灵魂夹缝
   description: 灵魂在两段存在之间滞留的过渡空间,以一片静谧湖畔的形态呈现
 room:
@@ -101,7 +101,7 @@ objects:
   material: 卵石
 scenes:
 - id: lake_dusk
-  scene_id: OwNTDArnfs
+  scene_id: 04af869238800000
   scene_name: 灵魂夹缝
   spot: 灵魂夹缝
   camera:

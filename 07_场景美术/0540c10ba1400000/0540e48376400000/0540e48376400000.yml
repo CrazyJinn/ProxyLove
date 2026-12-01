@@ -4,7 +4,7 @@
 # 粒度:只建不移动的固定大件;可移动小物不建几何,其表现写入图 Scene.deco
 # 文字归图:deco/atmosphere/time_of_day 等 Scene 文字字段在图节点(本文件 scene 条目只留 camera/lights/objects_delta)
 location:
-  id: RxbGE30zTM
+  id: 0540c10ba1400000
   name: 美术馆
   description: 沈暮雪常来的美术馆，她的小资地盘；备赛期唯一休息日与陈默同行
 room:
@@ -137,7 +137,7 @@ objects:
   desc: 门厅右侧通高方柱，与左柱对称
 scenes:
 - id: museum_foyer_afternoon
-  scene_id: RxmKnebFy6
+  scene_id: 0540e48376400002
   scene_name: 美术馆-门厅
   spot: 门厅
   camera:

@@ -4,7 +4,7 @@
 # 粒度:只建不移动的固定大件;可移动小物不建几何,其表现写入图 Scene.deco
 # 文字归图:deco/atmosphere/time_of_day 等 Scene 文字字段在图节点(本文件 scene 条目只留 camera/lights/objects_delta)
 location:
-  id: S8yxEfJB3Y
+  id: 0549954dfc400000
   name: 电影院
   description: 城区商业综合体里的多厅影城，散场可步行至江边
 room:
@@ -143,7 +143,7 @@ objects:
   material: 布艺
 scenes:
 - id: hall_screen
-  scene_id: S9RLZ9jCsr
+  scene_id: 0549f03e11000001
   scene_name: 电影院-电影厅
   spot: 电影厅
   camera:

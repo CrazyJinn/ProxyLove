@@ -150,7 +150,7 @@ Read [SubEvent.md](../../../00_init/Schema/剧情/SubEvent.md)「description 撰
 - reason: <依据>
 
 ## [S2 SubEvent] 王昊嘲讽护理陈默苏晓禾回嘴 · 隔壁桌凑近
-- 父Event: S8zaNYXiEs（图模式） / 定稿I2「王昊嘲讽护理陈默苏晓禾回嘴」（共识模式）
+- 父Event: 05499753a6800002（图模式） / 定稿I2「王昊嘲讽护理陈默苏晓禾回嘴」（共识模式）
 - title: 路边摊嘲讽 · 隔壁桌凑近
 - time: 2024-06-23 18:42:00（父事件起 2 分钟，插值）
 - description 要点: 王昊端着啤酒杯晃过来，扫见书袋，嗤笑出声

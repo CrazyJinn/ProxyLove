@@ -190,7 +190,7 @@ objects:
   desc: 远处灯头
 scenes:
 - id: bridge_night
-  scene_id: QW6yYoIiSu
+  scene_id: 04fb568006c00000
   scene_name: 长江大桥-护栏段
   spot: 护栏段
   camera:

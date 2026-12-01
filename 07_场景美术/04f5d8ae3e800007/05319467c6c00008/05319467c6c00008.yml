@@ -1,8 +1,8 @@
-# 登山步道-全线 room.yml v3 (spot_id=Re2PEUaYTw, loc=QP23NrFZqh)
+# 登山步道-全线 room.yml v3 (spot_id=05319467c6c00008, loc=04f5d8ae3e800007)
 # 粒度:只建不移动的固定大件;可移动小物不建几何,其表现写入图 Scene.deco
 # 文字归图:deco/atmosphere/time_of_day 等 Scene 文字字段在图节点(本文件 scene 条目只留 camera/lights/objects_delta)
 location:
-  id: QP23NrFZqh
+  id: 04f5d8ae3e800007
   name: 登山步道
   description: Day 15 爬山地点
 room:
@@ -174,7 +174,7 @@ objects:
   desc: 步道右侧后方密林带，树影深浓
 scenes:
 - id: forest_stairs
-  scene_id: RsQjKULMe0
+  scene_id: 053cbe6bd9800000
   scene_name: 登山步道-林间石阶
   spot: 登山步道-全线
   camera:
@@ -208,7 +208,7 @@ scenes:
     replace: []
   text_passthrough: []
 - id: viewpoint_deck
-  scene_id: Re2PEUaYTx
+  scene_id: 05319467c6c00009
   scene_name: 登山步道-半山观景台
   spot: 登山步道-全线
   camera:

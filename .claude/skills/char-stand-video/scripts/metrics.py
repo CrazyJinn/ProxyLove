@@ -199,6 +199,44 @@ def contact_sheet(images, path, cols, cell, fps):
     im.save(path)
 
 
+def hist_rgb(img_rgb, mask=None):
+    """归一化的 3×32 bin 颜色直方图（拼成向量）。mask 为 bool 数组时只统计其中的像素。"""
+    out = []
+    for c in range(3):
+        v = img_rgb[..., c].reshape(-1)
+        if mask is not None:
+            v = v[mask.reshape(-1)]
+        h, _ = np.histogram(v, bins=32, range=(0.0, 256.0))
+        s = h.sum()
+        out.append(h / s if s else h.astype(float))
+    return np.concatenate(out)
+
+
+def mid_sample(raws_l, keyed_l, ref_first, ref_last, n=5):
+    """中段抽样审查（调研记录 §2.3 拍板采纳）：原片中段等距抽 n 帧，在人物区域（keyed alpha 掩码）
+    与首/末端点合成图比颜色直方图的平均绝对差（0 相同 → 1 完全不同），取较近一端。
+    中段身份/服装漂移是端点指标的盲区（两端像、中间变）。阈值未标定——试点期只报不判，
+    看过分布再定「看」线。返回 [{"i", "d_first", "d_last", "near"}, …] 或 None（缺端点/帧太少）。"""
+    rf = ref_first if isinstance(ref_first, np.ndarray) else (common.imread_rgba(ref_first) if ref_first else None)
+    rl = ref_last if isinstance(ref_last, np.ndarray) else (common.imread_rgba(ref_last) if ref_last else None)
+    if rf is None or rl is None or len(raws_l) < 3:
+        return None
+    hf = hist_rgb(rf[..., :3], rf[..., 3] > 12)
+    hl = hist_rgb(rl[..., :3], rl[..., 3] > 12)
+    out = []
+    idxs = [round((i + 1) * len(raws_l) / (n + 1)) for i in range(n)]
+    for i in idxs:
+        mask = keyed_l[i][..., 3] > 12
+        if not mask.any() or keyed_l[i].shape[:2] != rf.shape[:2]:
+            continue
+        h = hist_rgb(raws_l[i], mask)
+        d_first = round(float(np.abs(h - hf).mean()), 3)
+        d_last = round(float(np.abs(h - hl).mean()), 3)
+        out.append({"i": i, "d_first": d_first, "d_last": d_last,
+                    "near": "first" if d_first <= d_last else "last"})
+    return out or None
+
+
 def measure(raws, keyed, first=None, last=None, ref_first=None, ref_last=None, keep_frames=False):
     """一段的指标。raws / keyed 等长，每给一对：
       raws   原片 RGB（uint8 (H, W, 3)）——帧间差与 psnr 在它上面算。原片已清理时可以是「成品帧垫了键色」的图，那样帧间差是估算；
@@ -209,7 +247,8 @@ def measure(raws, keyed, first=None, last=None, ref_first=None, ref_last=None, k
     指标 dict 的同名项与 key_frames.py 的自检报告一致：
       frames / size / top_y_min_max / bottom_y_min_max / left_x_min_max / right_x_min_max /
       diff_prev_total / tail_mean / fidelity / shift / flags / frames_detail"""
-    _, frames, info = frame_metrics(raws, keyed, first, last)
+    raws_l, keyed_l, info = frame_metrics(raws, keyed, first, last)
+    frames = keyed_l
     n = len(frames)
     h, w = frames[0].shape[:2]
     fid, shift, flags = endpoint_checks(ref_first, ref_last, frames[0], frames[-1], canvas_w=w)   # 门槛按这一段的画布宽缩放
@@ -218,5 +257,6 @@ def measure(raws, keyed, first=None, last=None, ref_first=None, ref_last=None, k
     out.update(ranges(info))
     out.update({"diff_prev_total": round(sum(diffs), 2),
                 "tail_mean": round(float(np.mean(diffs[-3:])), 2) if len(diffs) >= 3 else 0.0,
-                "fidelity": fid, "shift": shift, "flags": flags, "frames_detail": info})
+                "fidelity": fid, "shift": shift, "flags": flags, "frames_detail": info,
+                "mid_sample": mid_sample(raws_l, keyed_l, ref_first, ref_last)})   # 中段抽样（只报不判，试点期看分布）
     return (out, frames) if keep_frames else out

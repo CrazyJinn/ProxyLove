@@ -1,5 +1,5 @@
 location:
-  id: S8ZbkRUPmy
+  id: 0549441f52800000
   name: 苏晓禾家
   description: 苏晓禾独居的公寓，干净整洁
 room:
@@ -133,7 +133,7 @@ objects:
   material: 原木
 scenes:
 - id: living_day
-  scene_id: S9R1UdkC3N
+  scene_id: 0549ef349b400001
   scene_name: 苏晓禾家-客厅
   spot: 苏晓禾家-客厅
   camera:

@@ -298,7 +298,7 @@ def build_actions(section_id: str, tasks: dict, warnings: list) -> tuple:
             cache_key = (illus_id, label)
             if cache_key not in label_cache:
                 existing = _find_existing_stand(illus_id, label)
-                label_cache[cache_key] = existing or _GEN.next_id_base62()
+                label_cache[cache_key] = existing or _GEN.next_id_hexid()
             planned.append({"node_id": node_id, "stand_id": label_cache[cache_key],
                             "new_variant": {"id": label_cache[cache_key], "variant_label": label,
                                             "vibe": (stand.get("vibe") or stand.get("description") or "").strip()},

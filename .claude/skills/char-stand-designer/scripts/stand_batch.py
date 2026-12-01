@@ -19,13 +19,12 @@ image_path/status=10；任一环节失败则该节点保持原 status（0/-1）�
 tasks.json 格式（数组，每项一个变体）：
     [{
       "stand_id": "...", "variant_label": "...",
-      "prompt_path": "06_角色美术/.../立绘/<variant>.md",   # 必须已存在（LLM 已组装）
+      "prompt_path": "06_角色美术/.../立绘/<variant>.md",     # 必须已存在（LLM 已组装）
+      "motion_path": "06_角色美术/.../立绘/<variant>.motion.md",  # 伴生动作规格——出图前校验，写图取三字段
       "output_path": "06_角色美术/.../立绘/<variant>.png",
       "ref_image":   "06_角色美术/.../立绘设计图.png",
-      "illus_id": "...", "voice_id": "...",                  # voice_id 已无用（ref_style 边已删，字段保留兼容旧 tasks）
-      "static": 1,                                           # 可选：锚点立绘（static=1）——透明校验之外多过一道锚点量测判据
-      "tags": {"eye": "...", "brow": "...", "mouth": "...",
-               "head_angle": "...", "hand": "...", "foot": "..."}
+      "illus_id": "...",                                     # 旧字段 voice_id 已无用（ref_style 边已删）
+      "static": 1                                            # 可选：锚点立绘（static=1）——透明校验之外多过一道锚点量测判据
     }]
 
 锚点判据（static=1 的任务，与 standing_anchor.py submit 同一套）：1024×1536、人物占画高 ≥92%、透明、
@@ -52,6 +51,7 @@ CYPHER = ROOT / ".claude" / "scripts" / "cypher_exec.py"
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(ROOT / ".claude" / "scripts"))
 from check_transparency import main as check_transparency  # noqa: E402
+import motion_spec  # noqa: E402  伴生动作规格的解析/派生/校验（唯一口径）
 
 GEN_TIMEOUT = 900   # 单次出图 subprocess 超时（秒）——释然级偶发慢单 10min+ 需容纳
 
@@ -61,16 +61,17 @@ def esc(s: str) -> str:
     return s.replace("\\", "\\\\").replace("'", "\'")
 
 
-def build_write_cypher(t: dict) -> str:
-    """按 SKILL「保存结果」段生成写图语句（六标签 + expands_to 边 + 产物 + status=10；ref_style 已删）。"""
-    sid, tags = t["stand_id"], t["tags"]
+def build_write_cypher(t: dict, spec: dict) -> str:
+    """按 SKILL「保存结果」段生成写图语句（三字段 + expands_to 边 + 产物 + status=10）。
+    三值取自校验过的 motion spec；frames 由 motion_spec 按 (motion_tier, moving_hold) 派生。"""
+    sid = t["stand_id"]
+    frames = motion_spec.frames_of(spec)
     stmts = [f"""MATCH (stand:StandingIllustration {{id: '{sid}'}})
-SET stand.eye = '{esc(tags["eye"])}', stand.brow = '{esc(tags["brow"])}',
-    stand.mouth = '{esc(tags["mouth"])}', stand.head_angle = '{esc(tags["head_angle"])}',
-    stand.hand = '{esc(tags["hand"])}', stand.foot = '{esc(tags["foot"])}';""",
+SET stand.orientation = '{esc(spec["orientation"])}',
+    stand.motion_tier = '{esc(spec["motion_tier"])}',
+    stand.frames = {frames};""",
              f"""MATCH (illus:IllusDesign {{id: '{t["illus_id"]}'}}), (stand:StandingIllustration {{id: '{sid}'}})
 MERGE (illus)-[r:expands_to]->(stand) SET r.sync = true;"""]
-    # ref_style 建边已删；voice_id 字段保留兼容旧 tasks 但不再写边
     stmts.append(f"""MATCH (stand:StandingIllustration {{id: '{sid}'}})
 SET stand.prompt_path = '{esc(t["prompt_path"])}',
     stand.image_path  = '{esc(t["output_path"])}',
@@ -129,8 +130,8 @@ def worker(t: dict, retry: int, variants_cache: dict) -> dict:
             return {**result, "ok": False, "stage": stage,
                     "error": f"{'锚点判据' if is_anchor else '透明校验'}连续 {1 + retry} 次未通过，未写图"}
         proc = subprocess.run([sys.executable, str(CYPHER), "--stdin", "--multi"],
-                              input=build_write_cypher(t), capture_output=True, text=True,
-                              cwd=str(ROOT), timeout=60)
+                              input=build_write_cypher(t, motion_spec.load(ROOT / t["motion_path"])),
+                              capture_output=True, text=True, cwd=str(ROOT), timeout=60)
         if proc.returncode != 0:
             return {**result, "ok": False, "stage": "write_graph",
                     "error": f"cypher rc={proc.returncode}: {proc.stderr.strip()[:300]}"}
@@ -158,16 +159,26 @@ def main(argv) -> int:
         print(json.dumps({"error": "tasks 须为非空数组"}, ensure_ascii=False))
         return 2
 
-    # 前置校验：prompt/ref 必须已在盘上（组装是 LLM 的活，本脚本不越界）
+    # 前置校验：prompt/ref 必须已在盘上，motion.md 必须过校验（组装是 LLM 的活，本脚本不越界；规格不合格不出图）
     runnable, pre_failures = [], []
     for t in tasks:
-        missing = [k for k in ("prompt_path", "ref_image") if not (ROOT / t[k]).is_file()]
+        missing = [k for k in ("prompt_path", "motion_path", "ref_image") if not (ROOT / t[k]).is_file()]
         if missing:
             pre_failures.append({"stand_id": t.get("stand_id"), "variant_label": t.get("variant_label"),
                                  "ok": False, "stage": "preflight",
                                  "error": f"文件缺失: {', '.join(missing)}"})
-        else:
-            runnable.append(t)
+            continue
+        try:
+            spec = motion_spec.load(ROOT / t["motion_path"])
+            problems, _w = motion_spec.validate(spec)
+        except motion_spec.MotionSpecError as e:
+            problems = [str(e)]
+        if problems:
+            pre_failures.append({"stand_id": t.get("stand_id"), "variant_label": t.get("variant_label"),
+                                 "ok": False, "stage": "preflight",
+                                 "error": f"motion.md 校验不过: {'；'.join(problems)}"})
+            continue
+        runnable.append(t)
     for f in pre_failures:
         print(f"[fail] {f['variant_label']}({f['stand_id']}) {f['error']}", flush=True)
 

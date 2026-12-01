@@ -1,5 +1,5 @@
 location:
-  id: QP23NrFZqm
+  id: 04f5d8ae3e80000c
   name: 康复中心
   description: 苏晓禾工作的地方，运动康复
 room:
@@ -170,7 +170,7 @@ objects:
   desc: 浓绿树冠，上午阳光从叶隙落下
 scenes:
 - id: garden_play
-  scene_id: S3p7v2bvfN
+  scene_id: 054594ee89c00001
   scene_name: 康复中心-花园
   spot: 花园
   camera:

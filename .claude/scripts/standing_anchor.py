@@ -3,7 +3,7 @@
 
 锚点（每套「设计图版本 × 着装」即每个 IllusDesign 一张）是图里的一个正常立绘节点：
 (:StandingIllustration {variant_label:'平静', static:1})，挂在 IllusDesign ─expands_to{sync:true}→ 下，
-固定姿势（vibe + 六个姿势标签）建占位时一次写好（常量在下面）。它和普通立绘的差别只有三点：
+固定调性（vibe）+ 三字段（orientation/motion_tier/frames）+ 伴生 motion.md 建占位时一次写好（常量在下面）。它和普通立绘的差别只有三点：
 占位由 char-illus-designer（出设计图时）/ event-stager（建着装占位时）经 ensure 建；出图归 char-stand-designer
 （同普通变体的流程），但保存结果要过量测判据（submit）；dashboard 批准要求上游设计图先批准。
 它是立绘视频的首帧（把它的 id 传给 char-stand-video 就是首尾帧相同的一段 idle 视频）。
@@ -17,7 +17,7 @@
       全部设计图已出、还没有合格锚点的着装，按「可以出图 / 已有立绘视频 / 等审批 / 不合格 / 无设计图」分组
   python -I .claude/scripts/standing_anchor.py ensure [--illus <id[,id…]> | --all] [--dry-run] [--json]
       给还没有锚点节点的着装建占位（平静、static=1、固定姿势、status=0），已建但缺固定姿势的补齐。
-      event-stager 建的最小占位（没有姿势标签）也靠它补齐。幂等，重跑无害。
+      event-stager 建的最小占位（只有 variant_label/static/status）也靠它补齐。幂等，重跑无害。
   python -I .claude/scripts/standing_anchor.py submit --illus <IllusDesign id[,id…]>
       把盘上量着合格的锚点登记进节点（写 prompt_path / image_path、status=10）。
       任一条件不全（锚点节点不在 / 设计图没出 / 提示词缺 / 图缺或不合格）这套就不写图。
@@ -73,17 +73,16 @@ MIN_VARIANTS_RELATIVE = 3           # 已批准立绘至少这么多张才比中
 # ── 锚点节点约定（Schema：00_init/Schema/角色美术/StandingIllustration.md 的「锚点」一节）──
 ANCHOR_VARIANT = "平静"     # 锚点的 variant_label 固定值（同名普通变体会撞：ensure 遇到先报错，先改名）
 ANCHOR_STATIC = 1           # static=1 = 这套着装的锚点；缺省 / 0 = 普通表情变体
-# 固定姿势，建占位时一次写进节点；char-stand-designer 组提示词时原样取用，不自己推导
+# 固定调性，建占位时写进节点；char-stand-designer 组提示词时原样取用，不自己推导
 ANCHOR_VIBE = "平静放松的中性站姿，正面朝向镜头、安静地看着镜头，是这套着装所有表情的起点"
-ANCHOR_TAGS = {
-    "eye": "双眼平静地直视镜头",
-    "brow": "眉毛自然舒展",
-    "mouth": "嘴唇自然闭合，嘴角平和",
-    "head_angle": "正面朝向镜头，头部端正不偏不倚",
-    "hand": "双臂自然垂于身侧，手指放松",
-    "foot": "双脚自然开立与肩同宽，重心居中",
-}
-ANCHOR_FIELDS = ("vibe",) + tuple(ANCHOR_TAGS)   # 节点上应有的固定字段（按写序）
+# 锚点姿势英文句（2026-12-01 双提示词方案：六字段退役后锚点姿势的唯一载体；视频模板同用这一句）。
+# {her} 为代词占位——按角色 gender 填 her/his。与旧着装档案 profile.anchor_pose 逐字同源（仅代词之差）。
+ANCHOR_POSE_EN = ("standing facing the camera with {her} head level, looking calmly straight into the camera "
+                  "with a neutral closed-mouth expression, arms hanging relaxed at {her} sides, "
+                  "feet apart at shoulder width")
+# 锚点的动作档位固定值（motion_spec 口径）：正面 / M 档 39 帧、无保持尾巴；伴生 motion.md 由 ensure 补写
+ANCHOR_MOTION = {"orientation": "front", "motion_tier": "M"}
+ANCHOR_FIELDS = ("vibe", "orientation", "motion_tier", "frames")   # 节点上应有的固定字段（按写序）
 
 STATE_TEXT = {"OK": "OK", "待审": "待审", "待出图": "待出图", "待重出": "待重出",
               "不合格": "不合格", "无占位": "无占位", "异常": "异常", "无设计图": "无设计图"}
@@ -332,14 +331,14 @@ def list_outfits(ids, root, pending_only=False):
         "MATCH (i:IllusDesign) %s "
         "OPTIONAL MATCH (i)<-[:outfit_for]-(cos:CostumeStyle)<-[:has_costume]-(ch:Character) "
         "RETURN i.id AS illus, i.status AS status, i.image_path AS image_path, "
-        "cos.name AS costume, ch.id AS char_id, ch.name AS who LIMIT 500" % where, root)
+        "cos.name AS costume, ch.id AS char_id, ch.name AS who, ch.gender AS gender LIMIT 500" % where, root)
     out = {}
     for r in rows:
         image = r.get("image_path") or None
         cdir = os.path.dirname(image).replace("\\", "/") if image else None
         out[r["illus"]] = {
             "illus": r["illus"], "status": r.get("status"), "who": r.get("who") or "", "char": r.get("char_id"),
-            "costume": r.get("costume") or "", "image_path": image,
+            "gender": r.get("gender") or "", "costume": r.get("costume") or "", "image_path": image,
             "design_exists": bool(image) and os.path.exists(abs_path(root, image)),
             "costume_dir": cdir,
             "anchor_id": None, "anchor_status": None, "anchor_label": None,
@@ -363,8 +362,8 @@ def list_outfits(ids, root, pending_only=False):
             "MATCH (i:IllusDesign)-[:expands_to]->(st:StandingIllustration) WHERE coalesce(st.static, 0) = 1 "
             "RETURN i.id AS illus, st.id AS id, st.variant_label AS label, st.status AS status, "
             "st.prompt_path AS prompt_path, st.image_path AS image_path, "
-            "st.vibe AS vibe, st.eye AS eye, st.brow AS brow, st.mouth AS mouth, "
-            "st.head_angle AS head_angle, st.hand AS hand, st.foot AS foot LIMIT 500", root):
+            "st.vibe AS vibe, st.orientation AS orientation, st.motion_tier AS motion_tier, "
+            "st.frames AS frames LIMIT 500", root):
         d = out.get(r["illus"])
         if not d:
             continue
@@ -585,9 +584,8 @@ def _probe_all(illus_ids, root):
     for r in cypher(
             "MATCH (il:IllusDesign)-[r:expands_to]->(st:StandingIllustration) "
             "WHERE %scoalesce(st.static, 0) = 1 "
-            "RETURN il.id AS illus, st.id AS id, r.sync AS sync, st.vibe AS vibe, st.eye AS eye, "
-            "st.brow AS brow, st.mouth AS mouth, st.head_angle AS head_angle, st.hand AS hand, "
-            "st.foot AS foot LIMIT 500" % where, root):
+            "RETURN il.id AS illus, st.id AS id, r.sync AS sync, st.vibe AS vibe, "
+            "st.orientation AS orientation, st.motion_tier AS motion_tier, st.frames AS frames LIMIT 500" % where, root):
         anchors.setdefault(r["illus"], []).append(r)
     clash = {}
     for r in cypher(
@@ -603,19 +601,39 @@ def _probe_anchors(illus_id, root):
     return _probe_all([illus_id], root)[illus_id]
 
 
+def _anchor_pose_filled(gender):
+    """锚点姿势英文句：按角色 gender 填代词（男 his，女/缺省 her——缺省报错由调用方把关）。"""
+    her = "his" if (gender or "").strip() == "男" else "her"
+    return ANCHOR_POSE_EN.replace("{her}", her)
+
+
+def _motion_md_path(info, anchor_id):
+    """锚点伴生 motion.md 的项目根相对路径：<着装目录>/立绘/<hexid>.motion.md。"""
+    cdir = info.get("costume_dir")
+    if not cdir or not anchor_id:
+        return None
+    return "%s/立绘/%s.motion.md" % (cdir, to_hexid(anchor_id))
+
+
 def _fixed_field_sets(fields):
-    """缺哪些固定字段 → 对应的 SET 子句串。fields = {vibe: …, eye: …, …}（查回来的）。"""
+    """缺哪些固定字段 → 对应的 SET 子句串。fields = {vibe, orientation, motion_tier, frames}（查回来的）。
+    六字段（eye/brow/…）2026-12-01 已退役：锚点姿势的载体是 ANCHOR_POSE_EN + 伴生 motion.md，不再落节点。"""
     sets = []
     if not fields.get("vibe"):
         sets.append("a.vibe = %s" % q(ANCHOR_VIBE))
-    for k, v in ANCHOR_TAGS.items():
-        if not fields.get(k):
-            sets.append("a.%s = %s" % (k, q(v)))
+    if not fields.get("orientation"):
+        sets.append("a.orientation = %s" % q(ANCHOR_MOTION["orientation"]))
+    if not fields.get("motion_tier"):
+        sets.append("a.motion_tier = %s" % q(ANCHOR_MOTION["motion_tier"]))
+    if fields.get("frames") is None:
+        sets.append("a.frames = %d" % 39)
     return sets
 
 
 def _ensure_one(info, probe, root, dry):
-    """一套：返回 (动作, 说明, 新锚点 id)。动作 ∈ create / fill / skip / error。"""
+    """一套：返回 (动作, 说明, 新锚点 id)。动作 ∈ create / fill / skip / error。
+    除节点字段外还负责伴生 motion.md：缺失就补写固定内容（锚点 idle 段规格）。"""
+    import motion_spec
     anchors, clash = probe
     if len(anchors) > 1:
         return "error", "已有 %d 个 static=1 的锚点，要人工合并：%s" % (
@@ -623,12 +641,15 @@ def _ensure_one(info, probe, root, dry):
     if clash:
         return "error", "这套着装已有叫「%s」的普通立绘（%s），先把它改名再建锚点" % (
             ANCHOR_VARIANT, ",".join(clash)), None
+    md_rel = _motion_md_path(info, anchors[0]["id"] if anchors else None)
     if anchors:
         a = anchors[0]
+        md_rel = _motion_md_path(info, a["id"])
         sets = _fixed_field_sets(a)
         if a.get("sync") is not True:
             sets.append("r.sync = true")
-        if not sets:
+        md_missing = bool(md_rel) and not os.path.exists(abs_path(root, md_rel))
+        if not sets and not md_missing:
             return "skip", "锚点已就绪", a["id"]
         # 补字段与边属性（有 id 就 MATCH，不 MERGE）
         stmts = []
@@ -639,10 +660,16 @@ def _ensure_one(info, probe, root, dry):
             stmts.append("MATCH (il:IllusDesign {id:%s})-[r:expands_to]->(a:StandingIllustration {id:%s}) "
                          "SET r.sync = true;" % (q(info["illus"]), q(a["id"])))
         if not dry:
-            cypher_write(stmts, root)
-        return "fill", "补齐 " + "、".join(s.split("=")[0].strip().split(".")[-1] for s in sets), a["id"]
+            if stmts:
+                cypher_write(stmts, root)
+            if md_missing:
+                _write_anchor_motion_md(info, a["id"], root)
+        msg = "补齐 " + "、".join(s.split("=")[0].strip().split(".")[-1] for s in sets)
+        if md_missing:
+            msg += " + motion.md"
+        return "fill", msg, a["id"]
     # 没有：新建占位
-    new_id = _GEN.next_id_base62()
+    new_id = _GEN.next_id_hexid()
     sets = ["a.variant_label = %s" % q(ANCHOR_VARIANT), "a.static = 1", "a.status = 0"]
     sets += _fixed_field_sets({})
     stmts = [
@@ -650,9 +677,34 @@ def _ensure_one(info, probe, root, dry):
         "MATCH (il:IllusDesign {id:%s}), (a:StandingIllustration {id:%s}) "
         "MERGE (il)-[r:expands_to]->(a) SET r.sync = true;" % (q(info["illus"]), q(new_id)),
     ]
+    md_rel = _motion_md_path(info, new_id)
     if not dry:
         cypher_write(stmts, root)
-    return "create", "新建", new_id
+        if md_rel:
+            _write_anchor_motion_md(info, new_id, root)
+    return "create", "新建（含 motion.md）", new_id
+
+
+def _write_anchor_motion_md(info, anchor_id, root):
+    """补写锚点伴生 motion.md（固定 idle 规格；性别决定代词）。性别缺失时报错不猜。"""
+    import motion_spec
+    gender = (info.get("gender") or "").strip()
+    if gender not in ("男", "女"):
+        raise SystemExit("锚点 %s 的角色 gender 缺失或不是 男/女，代词没法定——先在 dashboard 补 Character.gender" % anchor_id)
+    md_rel = _motion_md_path(info, anchor_id)
+    if not md_rel:
+        raise SystemExit("锚点 %s 缺着装目录（costume_dir），motion.md 没地方放" % anchor_id)
+    pose = _anchor_pose_filled(gender)
+    text = motion_spec.anchor_motion_md(pose, she=("he" if gender == "男" else "she"),
+                                        her=("his" if gender == "男" else "her"))
+    problems, _w = motion_spec.validate(motion_spec.parse(text))
+    if problems:
+        raise SystemExit("锚点 motion.md 自检不过: %s" % problems)
+    dst = abs_path(root, md_rel)
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    with open(dst, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    print("   motion.md 补写 %s" % md_rel)
 
 
 def cmd_ensure(args, root):
@@ -692,7 +744,9 @@ def cmd_ensure(args, root):
         bad = []
         for i, probe in _probe_all(touched, root).items():
             anchors, _c = probe
-            if len(anchors) != 1 or _fixed_field_sets(anchors[0]) or anchors[0].get("sync") is not True:
+            md = _motion_md_path(infos[i], anchors[0]["id"]) if len(anchors) == 1 else None
+            if (len(anchors) != 1 or _fixed_field_sets(anchors[0]) or anchors[0].get("sync") is not True
+                    or not md or not os.path.exists(abs_path(root, md))):
                 bad.append(i)
         print("读回核对 %d 套：%s" % (len(touched), "全部就绪" if not bad else "不对 %s" % ",".join(bad)))
         if bad:

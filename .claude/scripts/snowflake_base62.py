@@ -9,12 +9,13 @@ snowflake_base62.py — 雪花算法 Base62 ID 生成器
   10 bit  - 机器 ID（0 ~ 1023）
   12 bit  - 序列号（0 ~ 4095），同一毫秒内递增
 
-输出：Base62 字符串（0-9 A-Z a-z），比纯数字更短、URL-safe。
+输出：hexid（16 位小写 hex）——2026-12-01 起的节点 id 形态；`--raw` 输出历史 Base64 形态（0-9 A-Z a-z）。
 
 CLI 用法：
-    python .claude/scripts/snowflake_base62.py -n 1 -q   # 安静模式，每行一个 id
+    python .claude/scripts/snowflake_base62.py -n 1 -q   # 安静模式，每行一个 id（hexid）
 """
 
+import re
 import time
 import threading
 
@@ -50,18 +51,47 @@ def base62_decode(s: str) -> int:
 
 # ── hexid：文件系统/运行时键安全形态 ──────────────────────────
 # NTFS/大小写不敏感文件系统与 Base62（大小写敏感）不兼容：同批雪花 id 共享前缀、
-# 仅末位大小写不同（如 QZXoBBWJMG / QZXoBBWJMg），裸 id 作文件名必撞。凡进
-# 文件名/目录名/manifest 键的 id 一律用 hexid（16 位小写 hex，可逆、全平台安全）；
-# 图内部 join 仍用裸 Base62 id。
+# 仅末位大小写不同（如 04fe002dea400000 / 04fe002dea40001a），裸 id 作文件名必撞。凡进
+# 文件名/目录名/manifest 键的 id 一律用 hexid（16 位小写 hex，可逆、全平台安全）。
+# 2026-12-01 hexid 迁移后图内 n.id 也是 hexid——节点 id 只此一种形态，
+# to_hexid / from_hexid 对 hexid 输入均幂等（历史 Base62 仍可逆兼容）。
+
+_HEXID_RE = re.compile(r"[0-9a-f]{16}")
+
+
+def is_hexid(s) -> bool:
+    """是否已是 hexid 形态（16 位小写 hex）。裸 Base62 雪花 id 只有 9~11 位，两种形态不会混淆。"""
+    return isinstance(s, str) and bool(_HEXID_RE.fullmatch(s.strip()))
 
 def to_hexid(base62_id: str) -> str:
-    """Base62 id → 16 位小写 hex（文件名/目录名/运行时键安全形态）。"""
-    return f"{base62_decode(base62_id):016x}"
+    """节点 id → 16 位小写 hex（文件名/目录名/运行时键安全形态）。
+
+    幂等：输入已经是 hexid 就原样返回。必须判形态——hex 字符全在 Base62 字符表里，
+    把 16 位 hexid 当 Base62 解码不报错，只会静默算出另一个值。"""
+    s = "" if base62_id is None else str(base62_id).strip()
+    if not s:
+        raise ValueError("空 id")
+    if _HEXID_RE.fullmatch(s):
+        return s
+    if re.fullmatch(r"[0-9A-F]{16}", s):
+        raise ValueError(f"hexid 须小写: {base62_id!r}")   # 16 位大写 hex 同样会被当 Base62 静默解码
+    num = base62_decode(s)
+    if num >> 64:
+        raise ValueError(f"超出 64 bit: {base62_id!r}")
+    return f"{num:016x}"
 
 
 def from_hexid(hexid: str) -> str:
-    """hexid → Base62 id（与 to_hexid 互逆）。"""
-    return base62_encode(int(hexid, 16))
+    """hexid → Base62 id（与 to_hexid 互逆）。
+
+    2026-12-01 hexid 迁移后图内 n.id 就是 hexid：输入是 hexid 时原样返回（幂等），
+    历史 Base62 输入仍可逆解码。"""
+    s = "" if hexid is None else str(hexid).strip()
+    if _HEXID_RE.fullmatch(s):
+        return s
+    if not re.fullmatch(r"[0-9a-fA-F]{16}", s):
+        raise ValueError(f"非法 hexid: {hexid!r}")
+    return base62_encode(int(s, 16))
 
 
 # ── 雪花算法 ──────────────────────────────────────────────────
@@ -149,8 +179,19 @@ class SnowflakeGenerator:
             return self._generate_one()
 
     def next_id_base62(self) -> str:
-        """生成下一个雪花 ID 并以 Base62 编码返回。"""
+        """生成下一个雪花 ID 并以 Base62 编码返回（历史形态，仅测试/兼容用）。"""
         return base62_encode(self.next_id())
+
+    def next_id_hexid(self) -> str:
+        """生成下一个雪花 ID 并以 hexid（16 位小写 hex）返回——2026-12-01 起的节点 id 形态。"""
+        return f"{self.next_id():016x}"
+
+    def batch_hexid(self, count: int) -> list[str]:
+        """批量生成 hexid 形态的雪花 ID（同 batch()，一次性获取锁）。"""
+        if count < 1:
+            raise ValueError("count 必须 ≥ 1")
+        with self._lock:
+            return [f"{self._generate_one():016x}" for _ in range(count)]
 
     def batch(self, count: int) -> list[str]:
         """
@@ -192,7 +233,11 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "-x", "--hexid", nargs="+", metavar="ID",
-        help="Base62 id → 16 位小写 hexid（可批量；产物路径/键段专用，每行一个输出）"
+        help="id → 16 位小写 hexid（可批量；幂等，hexid 输入原样返回，每行一个输出）"
+    )
+    parser.add_argument(
+        "--raw", action="store_true",
+        help="生成时输出裸 Base62（默认输出 hexid——2026-12-01 起节点 id 就是 hexid）"
     )
     args = parser.parse_args()
 
@@ -201,7 +246,7 @@ if __name__ == "__main__":
             print(to_hexid(i))
     else:
         gen = SnowflakeGenerator(machine_id=args.machine_id)
-        ids = gen.batch(args.count)
+        ids = gen.batch(args.count) if args.raw else gen.batch_hexid(args.count)
 
         if args.quiet:
             for uid in ids:

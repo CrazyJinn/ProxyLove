@@ -59,7 +59,7 @@ def load_api_key() -> str:
 
 
 API_BASE = "https://api.ofox.io/v1"
-DEFAULT_MODEL = "openai/gpt-image-2.6-sunburst"
+DEFAULT_MODEL = "openai/gpt-image-2.5-sunburst"
 
 _API_KEY_CACHE: Optional[str] = None
 
@@ -230,7 +230,7 @@ def main():
             print("用法: python ofoxai_api.py submit <prompt|--prompt-stdin> [options]")
             print("")
             print("选项:")
-            print("  --model <name>       模型 (默认: openai/gpt-image-2.6-sunburst)")
+            print("  --model <name>       模型 (默认: openai/gpt-image-2.5-sunburst)")
             print("  --size <WxH>         输出尺寸 (1024x1024 / 1024x1536 / 1536x1024，ASCII x，默认 1536x1024)")
             print("  --n <int>            生成数量 (默认: 1)")
             print("  --quality <val>      已强制为 `medium`")

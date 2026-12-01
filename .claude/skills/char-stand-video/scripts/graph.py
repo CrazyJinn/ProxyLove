@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common  # noqa: E402
 import standing_anchor  # noqa: E402  common 已把项目根的 .claude/scripts 放进 sys.path
 
-STAND_FIELDS = ("eye", "brow", "mouth", "head_angle", "hand", "foot")
+STAND_FIELDS = ()   # 2026-12-01 双提示词方案：六字段退役，动作规格在伴生 motion.md，档位在 orientation/motion_tier/frames
 
 ANCHOR_STATE_TEXT = {11: "已批准", 10: "待审", 0: "待出图", -1: "待重出"}
 
@@ -95,8 +95,8 @@ def fetch_clips(stands, source, root):
         "OPTIONAL MATCH (il)<-[:outfit_for]-(cos:CostumeStyle) "
         "OPTIONAL MATCH (st)-[:produces]->(v:StandingVideo) "
         "RETURN st.id AS stand, st.variant_label AS variant, st.status AS status, st.image_path AS image_path, "
-        "st.vibe AS vibe, st.eye AS eye, st.brow AS brow, st.mouth AS mouth, st.head_angle AS head_angle, "
-        "st.hand AS hand, st.foot AS foot, il.id AS illus, il.image_path AS illus_image, "
+        "st.vibe AS vibe, coalesce(st.static, 0) AS is_anchor, st.orientation AS orientation, "
+        "st.motion_tier AS motion_tier, st.frames AS frames, il.id AS illus, il.image_path AS illus_image, "
         "il.display_scale AS display_scale, il.status AS illus_status, cos.id AS costume, ds.id AS ds, "
         "ch.id AS char, ch.name AS who, ch.gender AS gender, "
         "v.id AS video, v.status AS v_status, v.prompt_path AS v_prompt, v.video_path AS v_video, v.frames_path AS v_frames "
@@ -118,8 +118,10 @@ def fetch_clips(stands, source, root):
         c = {
             "stand": sid, "key": common.to_hexid(sid), "who": r["who"], "variant": r["variant"],
             "status": r["status"], "image": r["image_path"], "vibe": r["vibe"],
-            "pose": {k: r[k] for k in STAND_FIELDS},
-            "char": r["char"], "char_hexid": common.to_hexid(r["char"]),
+            "is_anchor": int(r["is_anchor"] or 0),
+            "orientation": r["orientation"], "motion_tier": r["motion_tier"], "frames": r["frames"],
+            "motion_path": ("%s/立绘/%s.motion.md" % (cdir, sid)) if cdir else None,
+            "char": r["char"], "char_hexid": common.to_hexid(r["char"]), "gender": r["gender"],
             "ds": r["ds"], "ds_hexid": common.to_hexid(r["ds"]),
             "costume": r["costume"], "costume_hexid": common.to_hexid(r["costume"]) if r["costume"] else None,
             "illus": r["illus"], "illus_hexid": common.to_hexid(r["illus"]), "illus_image": r["illus_image"],

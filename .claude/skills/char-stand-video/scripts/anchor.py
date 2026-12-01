@@ -28,12 +28,10 @@ import common  # noqa: E402
 import standing_anchor  # noqa: E402  在项目根的 .claude/scripts 里，common 已把那个目录放进 sys.path
 
 PROFILE_TEMPLATE = {
-    "subject": "she",        # 英文主语：she / he
-    "style": "",             # 画风（英文，通常各着装相同）
-    "description": "",       # 人物与背景（英文，全文）：A full-body character sprite of … against a perfectly flat … green background.
-                             # 蓝幕支线（key.color=0000FF 的着装，如绿裙子）这里写 … blue background.
-    "fabric": "",            # 环境声里的衣物（英文）：hoodie fabric / cotton T-shirt …
-    "anchor_pose": "",       # 锚点姿势（英文，全文）
+    # 2026-12-01 双提示词方案：档案瘦到一句。subject/fabric/anchor_pose 删（代词由 Character.gender 派生、
+    # 衣物声改模板常量、锚点姿势句 = standing_anchor.ANCHOR_POSE_EN）；画风句归 00_init/美术风格.md；
+    # 人物句首尾固定进模板，这里只留每套着装不同的「人物与衣物」。
+    "outfit": "",            # 人物与衣物（英文，句中短语，不带首尾固定句与句号）：long dark brown hair tied in a high ponytail, wearing …
 }
 
 
@@ -118,7 +116,7 @@ def cmd_check(args, root):
             print("       - " + p)
             bad += 1
         pr = prof.get("profile", {})
-        missing = [k for k in ("description", "anchor_pose", "fabric") if not pr.get(k)]
+        missing = [k for k in ("outfit",) if not pr.get(k)]
         if missing:
             print("       - 着装档案还缺英文描述，要人补：%s（%s）" % (", ".join(missing), os.path.join(out_dir, hx + ".json")))
         raised = [x["variant"] for x in v["items"] if v["median"] and x["norm_eye_to_feet"] is not None

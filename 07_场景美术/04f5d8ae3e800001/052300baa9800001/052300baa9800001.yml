@@ -5,7 +5,7 @@
 # 粒度：影响构图的大件用几何；氛围细节用 deco 文字
 # 尺寸：box=[w,h,d]；plane 贴墙[w,h]（rot绕Y定朝向）；cylinder=[直径,高]
 location:
-  id: QP23NrFZqb
+  id: 04f5d8ae3e800001
   name: 八楼出租屋
   description: 陈默的住所，卧室+门厅两间共约二十平米；爬楼梯气喘（身体缺乏锻炼）
 room:
@@ -138,7 +138,7 @@ objects:
   desc: 隔墙上通往卧室的磨旧木门
 scenes:
 - id: kitchen_view
-  scene_id: QW77oRdOwT
+  scene_id: 04fb56fa62800001
   scene_name: 八楼出租屋-厨房餐区
   spot: 门厅
   camera:
@@ -168,7 +168,7 @@ scenes:
     replace: []
   text_passthrough: []
 - id: door_view
-  scene_id: QW77oRdOwV
+  scene_id: 04fb56fa62800003
   scene_name: 八楼出租屋-进门处
   spot: 门厅
   camera:

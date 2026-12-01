@@ -1,5 +1,5 @@
 location:
-  id: QP23NrFZqm
+  id: 04f5d8ae3e80000c
   name: 康复中心
   description: 苏晓禾工作的地方，运动康复
 room:
@@ -153,7 +153,7 @@ objects:
   desc: 人行道灯柱，挂机构小道旗
 scenes:
 - id: entrance_arrival
-  scene_id: RkWSqCnC4X
+  scene_id: 05369c274b000001
   scene_name: 康复中心-门口
   spot: 门口
   camera:

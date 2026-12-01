@@ -1,6 +1,6 @@
 # Room DSL v3 —— 书店·二楼书区（zone）
 location:
-  id: S8zaNYXiEq
+  id: 05499753a6800000
   name: 书店
   description: 临街两层小书店，二楼有医学护理专区
 room:
@@ -115,7 +115,7 @@ objects:
   material: 原木
 scenes:
 - id: book_care_dusk
-  scene_id: S9D9aBn0u9
+  scene_id: 0549c2c86e800001
   scene_name: 书店-二楼书区
   spot: 二楼书区
   camera:
