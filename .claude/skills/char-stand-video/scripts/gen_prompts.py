@@ -4,8 +4,8 @@
 # 立绘/<id>.motion.md（orientation / motion_tier / end_pose / transition / moving_hold?），
 # 帧数由 motion_spec 按 (motion_tier, 有无 moving_hold) 派生、硬用图节点 frames 值。
 # 着装档案只留每套着装不同的 outfit 一句（人物与衣物）+ 机器判定的 key.color；
-# 锚点姿势句 / 人物句首尾 / 画风句都是全局固定文本：锚点姿势句取 standing_anchor.ANCHOR_POSE_EN（按 gender 填代词），
-# 画风句取 00_init/美术风格.md 的英文画风行。
+# 人物句首尾 / 画风句是全局固定文本（画风句取 00_init/美术风格.md 的英文画风行）；
+# 锚点姿势与末帧姿势全文都不进正式提示词（引用式锚定，2026-12-02 A/B 看片拍板）。
 # 本脚本只做拼装和检查，不创作。校验不过（禁词 / 朝向矛盾 / 缺性别 / 缺档案）不落盘。
 #
 # 用法（从项目根跑）：
@@ -19,9 +19,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import common  # noqa: E402
 
-common._use_project_scripts()          # 把项目根 .claude/scripts 放进 sys.path（motion_spec / standing_anchor 在那里）
+common._use_project_scripts()          # 把项目根 .claude/scripts 放进 sys.path（motion_spec 在那里）
 import motion_spec  # noqa: E402       伴生动作规格的解析/校验/禁词（唯一口径）
-from standing_anchor import ANCHOR_POSE_EN  # noqa: E402  锚点姿势英文句（视频模板同源）
 
 DEFAULT_STYLE = "a clean lineart flat-color cel-shaded anime illustration with hard-edged two-tone shading"
 
@@ -41,8 +40,10 @@ BODY = ("integrated_multimodal_description: [Shot 1] 2D-animated, {style}, drawn
 SOUND = "overall_soundscape: Quiet room tone with the soft rustle of {her} clothing as {she} moves. {She} says nothing."
 MUSIC = "non_diegetic_music: N/A"
 
-# T1 试点 B 臂（引用式锚定，调研记录 §1.10）：端点只引用不复述——锚点姿势全文与 end_pose 全文不进提示词，
-# 运动路径（transition）仍是主体。与 A 臂（模板 v2 全文）按段对照用（--anchor-ref）。
+# 正式模板 = 引用式锚定（2026-12-02 用户看 A/B 对比拍板：B 臂胜）——端点只引用不复述：
+# 锚点姿势全文与 end_pose 全文不进提示词，运动路径（transition）是主体。
+# 旧 A 臂（模板 v2 全文复述端点）保留为对照开关（--arm-a）：锚点姿势句取该着装锚点自己 motion.md 的
+# end_pose（anchor_pose_text）——锚点站姿 2026-12-02 起按角色写，不再是一句通用常量。
 BODY_REF = ("integrated_multimodal_description: [Shot 1] 2D-animated, {style}, drawn in exactly the style of <Picture 1>. "
             "A full-body character sprite of {outfit} standing in the frame from head to toe against a perfectly flat, "
             "uniform, solid chroma-key {bgname} background. "
@@ -72,12 +73,19 @@ def pronouns_from(gender):
     return None
 
 
-def anchor_pose_for(gender):
-    """锚点姿势英文句（standing_anchor.ANCHOR_POSE_EN），按 gender 填 {her}。gender 非法返回 None。"""
-    pr = pronouns_from(gender)
-    if pr is None:
+def anchor_pose_text(c, root):
+    """A 臂要复述的锚点姿势英文句：该着装锚点自己 motion.md 的 end_pose（与锚点图同一次组装产出）。
+    读不到（清单里没有锚点路径 / motion.md 不在 / 没有 end_pose）返回 None——调用方报错，不回退到通用句。"""
+    p = c.get("anchor")
+    if not p:
         return None
-    return ANCHOR_POSE_EN.replace("{her}", pr["her"])
+    ap = common.abs_path(root, os.path.splitext(p)[0] + ".motion.md")
+    if not os.path.exists(ap):
+        return None
+    try:
+        return " ".join((motion_spec.load(ap).get("end_pose") or "").split()) or None
+    except motion_spec.MotionSpecError:
+        return None
 
 
 def style_en(root):
@@ -105,14 +113,24 @@ def sent(s):
     return s if s.endswith((".", "!", "?")) else s + "."
 
 
-def build(clip, prof, spec, frames, key_color, anchor_ref=False):
+def clause(s):
+    """独立成句的规格文本（transition / end_pose）：在 sent() 之上把首字母大写——motion.md 里习惯小写开头
+    （`her eyes light up…`），直接拼进提示词会跟在前一句的句号后面成了小写起句。moving_hold 是从句，不走这里。"""
+    s = sent(s)
+    return s[0].upper() + s[1:] if s else s
+
+
+def build(clip, prof, spec, frames, key_color, anchor_ref=True, anchor_pose=None):
     """拼一份完整提示词。clip = 清单条目（gender）；prof = 着装档案（profile.outfit + key）；
     spec = motion_spec 解析并校验过的动作规格；frames = 最终帧数（L+hold=90）。
-    anchor_ref=True 走 T1 B 臂（引用式锚定，端点不复述）；默认 A 臂全文。"""
+    anchor_ref=True（默认）走引用式锚定（端点只引用不复述，2026-12-02 拍板）；
+    anchor_ref=False 是对照用的 A 臂（全文复述端点），必须传 anchor_pose = 该着装锚点的 end_pose
+    （anchor_pose_text 的结果），缺了直接报错。"""
+    if not anchor_ref and not (anchor_pose or "").strip():
+        raise ValueError("A 臂（anchor_ref=False）要复述锚点姿势，必须传该着装锚点 motion.md 的 end_pose")
     pr = pronouns_from(clip.get("gender"))
     outfit = (prof.get("profile") or {}).get("outfit") or ""
-    outfit = " ".join(outfit.split()).rstrip(".")           # 句中插入，不带句号
-    anchor_pose = anchor_pose_for(clip.get("gender"))
+    outfit = " ".join(outfit.split()).rstrip(".,")          # 句中插入，不带句号/逗号尾巴
     hold = ""
     if (spec.get("motion_tier") == "L" and (spec.get("moving_hold") or "").strip()):
         hold = " For about one second %s holds this pose, %s." % (pr["she"], sent(spec["moving_hold"]))
@@ -123,8 +141,8 @@ def build(clip, prof, spec, frames, key_color, anchor_ref=False):
         "outfit": outfit,
         "anchor_pose": anchor_pose,
         "bgname": bgname_of(key_color),
-        "transition": sent(spec["transition"]),
-        "end_pose": sent(spec["end_pose"]),
+        "transition": clause(spec["transition"]),
+        "end_pose": clause(spec["end_pose"]),
         "hold": hold,
     })
     body = BODY_REF if anchor_ref else BODY
@@ -154,8 +172,8 @@ def main():
     ap.add_argument("--outfits", default=None, help="着装档案目录，默认 .cache/char-stand-video/outfits")
     ap.add_argument("--only", default=None, help="只处理这些立绘键（逗号分隔）")
     ap.add_argument("--frames", type=int, default=None, help="节点 frames 缺失时的兜底帧数（正常不该用到）")
-    ap.add_argument("--anchor-ref", action="store_true",
-                    help="T1 试点 B 臂：端点引用式锚定（不复述锚点姿势与 end_pose 全文）；默认 A 臂全文")
+    ap.add_argument("--arm-a", action="store_true",
+                    help="用旧 A 臂模板（端点全文复述）渲染；默认是引用式锚定（2026-12-02 拍板的正式模板）")
     ap.add_argument("--dry-run", action="store_true", help="只检查和打印，不写文件")
     ap.add_argument("--print", action="store_true", help="把每份提示词全文打出来")
     ap.add_argument("--root", default=None)
@@ -207,8 +225,15 @@ def main():
             problems.append("%s：Character.gender 缺失（不是 男/女），代词没法定——先补 gender" % tag)
             continue
         key_color = prof.get("key", {}).get("color", common.DEFAULTS["bg"])
+        anchor_pose = None
+        if args.arm_a:
+            anchor_pose = anchor_pose_text(c, root)
+            if not anchor_pose:
+                problems.append("%s：A 臂要复述锚点姿势，但读不到这套着装锚点 motion.md 的 end_pose（%s）"
+                                % (tag, c.get("anchor")))
+                continue
         text = build(c, {"profile": {"outfit": outfit}, "key": prof.get("key") or {}, "style_en": style_en(root)},
-                     spec, frames, key_color, anchor_ref=args.anchor_ref)
+                     spec, frames, key_color, anchor_ref=not args.arm_a, anchor_pose=anchor_pose)
         hit = final_text_problems(text)
         if hit:
             problems.append("%s：提示词含不该出现的词 %s" % (tag, hit))

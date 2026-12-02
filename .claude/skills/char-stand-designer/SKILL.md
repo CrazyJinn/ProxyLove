@@ -22,9 +22,9 @@ allowed-tools: Read, Bash, Write, Edit
 
 ## 锚点立绘（static=1）
 
-`static=1` 的立绘是这套着装的**锚点**——角色正面平静站姿的全身像，立绘视频的首帧（`char-stand-video` 用它当第一帧；把它自己的 id 传给本 skill 出图、给 char-stand-video 就是首尾帧相同的一段 idle 视频）。占位由 `char-illus-designer` / `event-stager` 建，固定调性（`vibe`）已写在节点上；姿势的载体是组装时的固定原文 + 伴生 motion.md（2026-12-01 双提示词方案，六字段已退役）。它走和普通变体**完全相同**的三段式 / 批量模式，只有四处不同：
+`static=1` 的立绘是这套着装的**锚点**——角色正面、按性格写的自然站姿全身像，立绘视频的首帧（`char-stand-video` 用它当第一帧；把它自己的 id 传给本 skill 出图、给 char-stand-video 就是首尾帧相同的一段 idle 视频）。占位由 `char-illus-designer` / `event-stager` 建，通用调性（`vibe`）已写在节点上；姿势由组装步按模板「锚点分支」写成立绘 md + 伴生 motion.md 的 `end_pose`（2026-12-02 起按角色写，不再是固定原文；六字段已退役）。它走和普通变体**完全相同**的三段式 / 批量模式，只有四处不同：
 
-1. **姿势不创作**：`vibe` 原样取节点上的值放进 char-prompt-assembler 的 data；md 姿势段与 motion.md 都用模板里的锚点固定原文（`static=1` 分支），代词按 `ch.gender` 填（缺了先跑 `standing_anchor.py ensure --illus '<illus_id>'` 补齐节点字段与 motion.md 再组）。
+1. **站姿按角色写、骨架固定**：`vibe` 原样取节点上的值放进 char-prompt-assembler 的 data（组装时不把它抄进主体句），并把 `ch.vibe` 作为 `character.vibe` 一并传进去；md 与 motion.md 的 `end_pose` 按模板「锚点分支」的三个槽位写（手位 / 重心与下肢 / 头部与神态），代词按 `ch.gender` 填（缺了先跑 `standing_anchor.py ensure --illus '<illus_id>'` 补齐节点字段再组）；节点已有 motion.md 的 `transition` / `motion_tier` 沿用。槽位里提到的口袋、帽绳、袖口必须是这套着装里确实有的。
 2. **提示词不预生成**：占位节点上没有提示词文件（`prompt_path` 为空）——和普通变体一样，出图时由 char-prompt-assembler 按节点上的固定值组装；status=-1 重出时同样重新组装覆盖。
 3. **路径用 id**：`立绘/<stand_id>.md|.png|.motion.md`（2026-12-01 起节点 id 即 hexid，三份产物同名同目录）。
 4. **写图前多一道机器判据**：透明校验过了还不够——锚点还要过 `standing_anchor.py submit` 的量测判据（1024×1536、人物占画高 ≥92%、透明、找得到眼睛、与同着装已批准立绘的取景一致、不偏绿）。**单变体模式**：生成 + 透明校验通过后，跑 `python -I "${CLAUDE_SKILL_DIR}/../../scripts/standing_anchor.py" submit --illus '<illus_id>'` 代替手写保存步的 Cypher——判据过了它会写 `prompt_path` / `image_path` 并置 `status=10`，不过会打印问题并拒绝写图；按问题重出（最多 2 次），仍不过停下报告。**批量模式**：任务清单里给锚点任务加 `"static": 1`，`stand_batch.py` 会自动多过这道判据（不过按透明不合格同样重试）。
@@ -72,7 +72,7 @@ RETURN ch, illus, cos, stand
 ```json
 {
   "stand": { "vibe":"<stand.vibe——变体调性，出图的首要依据>", "variant_label":"<stand.variant_label>", "static": <stand.static 或 0> },
-  "character": { "id":"<char_id>", "name":"<char_name>", "gender":"<ch.gender 男|女>" },
+  "character": { "id":"<char_id>", "name":"<char_name>", "gender":"<ch.gender 男|女>", "vibe":"<ch.vibe，可选：角色调性；锚点分支的站姿按它定调>" },
   "node": { "id":"<stand_id>" },
   "output_path": "06_角色美术/<char_id>/<ds_id>/<cos_id>/立绘/<stand_id>.md",
   "motion_path": "06_角色美术/<char_id>/<ds_id>/<cos_id>/立绘/<stand_id>.motion.md"
@@ -121,7 +121,7 @@ MERGE (stand:StandingIllustration {id: '<stand_id>'})
 SET stand.variant_label = '<variant_label>',
     stand.orientation = '<front|three-quarter|side|back>',
     stand.motion_tier = '<S|M|L>',
-    stand.frames = <22|39|73|90>;
+    stand.frames = <39|73|90>;
     // ← 增量 SET（节点已建好含 vibe）；三值取自 motion.md、frames 由 motion_spec 按 (motion_tier, moving_hold) 派生；字段名以 Schema 为准，表外不加
 MATCH (illus:IllusDesign {id: '<illus_id>'}), (stand:StandingIllustration {id: '<stand_id>'})
 MERGE (illus)-[r:expands_to]->(stand) SET r.sync = true;

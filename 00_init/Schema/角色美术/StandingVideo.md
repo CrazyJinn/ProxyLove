@@ -2,7 +2,7 @@
 
 > 字段全集以本表为准；skill 写入前 Read 本节，不凭记忆写字段。
 
-一张立绘的视频：**第 0 帧是该着装的锚点立绘**（正面、安静地看着镜头的中性站姿；每套着装一个 StandingIllustration 节点 `static=1`、`variant_label='平静'`，图由 `char-stand-designer` 出、dashboard 批准），**末帧是这张立绘本身**。游戏里立绘区播的就是这组帧——每句台词角色从锚点过渡到这句的表情，播完停在立绘上。每张立绘至多 1 个；立绘批准（`status=11`）之后才推进。终端节点。
+一张立绘的视频：**第 0 帧是该着装的锚点立绘**（正面、安静地看着镜头的自然站姿；每套着装一个 StandingIllustration 节点 `static=1`、`variant_label='平静'`，图由 `char-stand-designer` 出、dashboard 批准），**末帧是这张立绘本身**。游戏里立绘区播的就是这组帧——每句台词角色从锚点过渡到这句的表情，播完停在立绘上。每张立绘至多 1 个；立绘批准（`status=11`）之后才推进。终端节点。
 
 生成与后续处理分两段、以人审批为界：`char-stand-video` 用本机 ComfyUI + MiniMax H3 生成，到 `status=10` 为止（交出绿底原视频）；人工在 dashboard 看原视频审批；批准后 `standing-video-finish` 抠像、写入 `frames_path` 并装进 `99_game`。
 

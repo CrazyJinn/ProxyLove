@@ -75,11 +75,15 @@ ANCHOR_VARIANT = "平静"     # 锚点的 variant_label 固定值（同名普通
 ANCHOR_STATIC = 1           # static=1 = 这套着装的锚点；缺省 / 0 = 普通表情变体
 # 固定调性，建占位时写进节点；char-stand-designer 组提示词时原样取用，不自己推导
 ANCHOR_VIBE = "平静放松的中性站姿，正面朝向镜头、安静地看着镜头，是这套着装所有表情的起点"
-# 锚点姿势英文句（2026-12-01 双提示词方案：六字段退役后锚点姿势的唯一载体；视频模板同用这一句）。
-# {her} 为代词占位——按角色 gender 填 her/his。与旧着装档案 profile.anchor_pose 逐字同源（仅代词之差）。
-ANCHOR_POSE_EN = ("standing facing the camera with {her} head level, looking calmly straight into the camera "
-                  "with a neutral closed-mouth expression, arms hanging relaxed at {her} sides, "
-                  "feet apart at shoulder width")
+# 锚点的「默认」站姿英文句：只在 ensure 给新占位补写 motion.md 时当 end_pose 用（占位还没出图，站姿没定）。
+# 2026-12-02 起锚点站姿按角色性格写（char-prompt-assembler 模板「锚点分支」），出图组装时会把 end_pose 换成
+# 该角色的站姿。正式的视频提示词（引用式锚定）不复述锚点姿势；对照用的 A 臂读的是锚点自己 motion.md 的 end_pose。
+# 旧句「arms hanging relaxed at {her} sides, feet apart at shoulder width」画出来是军姿，已废。
+# {her} 为代词占位——按角色 gender 填 her/his。
+ANCHOR_POSE_EN = ("standing facing the camera in a relaxed natural stance with {her} weight resting on one leg "
+                  "and the other foot eased slightly out to the side, head level, looking calmly into the camera "
+                  "with lips closed and at ease, arms hanging loosely at {her} sides with a soft bend at the elbows "
+                  "and a little space between {her} arms and body, fingers gently curled")
 # 锚点的动作档位固定值（motion_spec 口径）：正面 / M 档 39 帧、无保持尾巴；伴生 motion.md 由 ensure 补写
 ANCHOR_MOTION = {"orientation": "front", "motion_tier": "M"}
 ANCHOR_FIELDS = ("vibe", "orientation", "motion_tier", "frames")   # 节点上应有的固定字段（按写序）
@@ -617,7 +621,7 @@ def _motion_md_path(info, anchor_id):
 
 def _fixed_field_sets(fields):
     """缺哪些固定字段 → 对应的 SET 子句串。fields = {vibe, orientation, motion_tier, frames}（查回来的）。
-    六字段（eye/brow/…）2026-12-01 已退役：锚点姿势的载体是 ANCHOR_POSE_EN + 伴生 motion.md，不再落节点。"""
+    六字段（eye/brow/…）2026-12-01 已退役：锚点姿势的载体是伴生 motion.md 的 end_pose（2026-12-02 起按角色写），不再落节点。"""
     sets = []
     if not fields.get("vibe"):
         sets.append("a.vibe = %s" % q(ANCHOR_VIBE))

@@ -29,7 +29,7 @@ import standing_anchor  # noqa: E402  在项目根的 .claude/scripts 里，comm
 
 PROFILE_TEMPLATE = {
     # 2026-12-01 双提示词方案：档案瘦到一句。subject/fabric/anchor_pose 删（代词由 Character.gender 派生、
-    # 衣物声改模板常量、锚点姿势句 = standing_anchor.ANCHOR_POSE_EN）；画风句归 00_init/美术风格.md；
+    # 衣物声改模板常量、锚点姿势 = 该着装锚点自己 motion.md 的 end_pose，正式提示词不复述）；画风句归 00_init/美术风格.md；
     # 人物句首尾固定进模板，这里只留每套着装不同的「人物与衣物」。
     "outfit": "",            # 人物与衣物（英文，句中短语，不带首尾固定句与句号）：long dark brown hair tied in a high ponytail, wearing …
 }
@@ -69,8 +69,8 @@ def check_outfit(clips, root, out_dir):
     problems = list(probs)
     if st["state"] == "OK":
         am = st["measure"]
-        if st.get("no_despill"):
-            prof["key"]["no_despill"] = True
+        # 每次按当前锚点的判据结果写（复位也在内）：旧锚点留下的 True 不能带给换过的新锚点
+        prof["key"]["no_despill"] = bool(st.get("no_despill"))
         # 幕色跟着装走（judge_anchor 自动选，2026-11-30 蓝幕支线）：绿着装 → key.color 蓝键，
         # 垫底（align_endpoints --bg）、提示词（gen_prompts）、抠像（key_frames）全从 key.color 拿键色。
         prof["key"]["color"] = ("0000FF" if st.get("screen") == "blue" else common.DEFAULTS["bg"])

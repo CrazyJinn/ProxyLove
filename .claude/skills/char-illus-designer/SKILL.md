@@ -19,7 +19,7 @@ allowed-tools: Read, Bash, Write, Edit
 
 角色穿着特定着装的三视图设计图，由 DesignSheet（外貌基础）和 CostumeStyle（着装方案）共同决定。每组 (DesignSheet, CostumeStyle) 对应一个 IllusDesign——多版本设计图角色同着装会并存多版本 IllusDesign（如剪发前后各一），产物按所属设计图版本（ds_id）分目录隔离。
 
-**锚点占位**是本 skill 对锚点唯一要做的事：每套着装一张「角色穿这套衣服、正面、安静看着镜头」的全身立绘（立绘视频的首帧），它是图里的一个**普通立绘节点**——`(:StandingIllustration {variant_label:'平静', static:1})`，挂在 `IllusDesign ─expands_to→` 下。本 skill 在「保存结果」步之后用 `standing_anchor.py ensure` 把它建出来（固定调性与档位字段写进节点、伴生 motion.md 补写固定内容），**不出锚点图**——出图和别的立绘一样归 `char-stand-designer`（md 与 motion.md 都用固定原文组装），人在 dashboard 批准。设计图被重做（status 0 / -1 再出图）时锚点要跟着重出：出设计图之前先 `reset` 把锚点置 -1。
+**锚点占位**是本 skill 对锚点唯一要做的事：每套着装一张「角色穿这套衣服、正面、安静看着镜头」的自然站姿全身立绘（立绘视频的首帧；站姿按角色性格写），它是图里的一个**普通立绘节点**——`(:StandingIllustration {variant_label:'平静', static:1})`，挂在 `IllusDesign ─expands_to→` 下。本 skill 在「保存结果」步之后用 `standing_anchor.py ensure` 把它建出来（通用调性与档位字段写进节点、伴生 motion.md 缺失时补写默认内容——出图组装时会按角色重写站姿），**不出锚点图**——出图和别的立绘一样归 `char-stand-designer`（站姿按 char-prompt-assembler 模板「锚点分支」组装），人在 dashboard 批准。设计图被重做（status 0 / -1 再出图）时锚点要跟着重出：出设计图之前先 `reset` 把锚点置 -1。
 
 ## 参数
 
@@ -153,7 +153,7 @@ SET illus.prompt_path = '<PROMPT_PATH>',
 
 ## 要点
 
-- **锚点占位只建节点不出图**：图由 `char-stand-designer` 出（md 与 motion.md 都用模板固定原文组装）、dashboard 批准。判据与状态在项目根 `.claude/scripts/standing_anchor.py`。
+- **锚点占位只建节点不出图**：图由 `char-stand-designer` 出（站姿按 char-prompt-assembler 模板「锚点分支」按角色组装）、dashboard 批准。判据与状态在项目根 `.claude/scripts/standing_anchor.py`。
 - 多版本设计图的角色，每套 (ds, cos) 各一个 IllusDesign、各一个锚点占位，目录按 ds 分开，不会串。
 - 设计图被重出（status 0 / -1 再出图）时锚点必须跟着重出，出设计图之前先 `reset`。
 - stager 建的着装占位（`appears_as` 被剧情引用的那个）要认领消化，不要再建重复节点——判定见第 1 步。

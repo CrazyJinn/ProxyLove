@@ -23,12 +23,12 @@
 
 ### 锚点（static=1）
 
-每套「设计图版本 × 着装」（IllusDesign）恰一个的**平静站姿立绘**：角色穿这套衣服、正面、安静看着镜头的全身像，是这套着装所有立绘视频的首帧（`char-stand-video` 用它对齐合成；把锚点自己的 id 传给它就是首尾帧相同的一段 idle 视频）。
+每套「设计图版本 × 着装」（IllusDesign）恰一个的**平静站姿立绘**：角色穿这套衣服、正面、安静看着镜头的自然站姿全身像——**站姿按角色性格写，骨架与硬约束固定**（写法见 char-prompt-assembler 模板「锚点分支」；2026-12-02 起，此前的固定原文画出来是军姿），是这套着装所有立绘视频的首帧（`char-stand-video` 用它对齐合成；把锚点自己的 id 传给它就是首尾帧相同的一段 idle 视频）。
 
 - **它消费同普通立绘**：选绘候选池、`uses` 边、manifest、chapter-publisher、运行时都不区分它——台词要选「平静」这个中性站姿是合法选择。
 - **边**：`(:IllusDesign)-[:expands_to {sync:true}]->(锚点)`（与普通变体同款边；上游设计图属性变更时锚点随级联作废）。
-- **占位建立**：event-stager 建着装占位时随 IllusDesign 占位一起建（最小启动集 `variant_label='平静'`/`static=1`/`status=0`，suggest_lint R6 守门）；`char-illus-designer` 出设计图时经 `standing_anchor.py ensure` 兜底补建/补齐（vibe + orientation/motion_tier/frames 固定值写节点，伴生 `motion.md` 固定内容补写；姿势英文句常量 `ANCHOR_POSE_EN` 在该脚本里——它同时是视频提示词模板的锚点姿势句来源）。
-- **出图**：`char-stand-designer`（与普通变体同流程；md 与 motion.md 都用模板固定原文组装），产物在正常立绘路径 `立绘/<锚点 id>.png`。保存前多过一道机器判据（`standing_anchor.py submit`：1024×1536、人物占画高 ≥92%、透明、找得到眼睛、与同着装已批准立绘取景一致、不偏绿）。
+- **占位建立**：event-stager 建着装占位时随 IllusDesign 占位一起建（最小启动集 `variant_label='平静'`/`static=1`/`status=0`，suggest_lint R6 守门）；`char-illus-designer` 出设计图时经 `standing_anchor.py ensure` 兜底补建/补齐（vibe + orientation/motion_tier/frames 写节点，伴生 `motion.md` 缺失时补写默认内容——`ANCHOR_POSE_EN` 只是占位期的默认站姿句，出图组装时按角色重写 `end_pose`）。
+- **出图**：`char-stand-designer`（与普通变体同流程；站姿按模板「锚点分支」的骨架与三个槽位组装成 md 与 motion.md 的 `end_pose`，`transition` / `motion_tier` 沿用节点已有 motion.md 的值），产物在正常立绘路径 `立绘/<锚点 id>.png`。保存前多过一道机器判据（`standing_anchor.py submit`：1024×1536、人物占画高 ≥92%、透明、找得到眼睛、与同着装已批准立绘取景一致、不偏绿）。
 - **审批**：dashboard 图片审，前提比普通变体严——上游 IllusDesign 已批准才可批锚点；驳回 → 0；重出走 `char-stand-designer`（resubmit 被禁）。
 - **状态与判据的唯一口径**：`Asset/.claude/scripts/standing_anchor.py`（`check --illus` / `ensure` / `submit` / `reset`）。`char-stand-video` 开跑前用它做前置检查，要求锚点 `status=11`。
 
