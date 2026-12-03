@@ -251,10 +251,12 @@ def key_one(c, ctx):
         return {"status": "fail", "why": "原片目录（%s）下不是恰好一个带帧的子目录，找不到要抠的原片"
                 % common.raw_base(src_dir, node, root)}, None
     ep = common.raw_endpoints_dir(src_dir, node, run, root)                  # 五件：键色底 + 透明底参照 + 对齐记录
-    if not all(os.path.exists(os.path.join(ep, f)) for f in common.ENDPOINT_FILES):
+    end_only = common.endpoint_set_for(src_dir, node, root) == ("last_rgba.png", "align.json")
+    need = ("last.png", "last_rgba.png", "align.json") if end_only else common.ENDPOINT_FILES
+    if not all(os.path.exists(os.path.join(ep, f)) for f in need):
         # 早期生成的段：端点图只在工作区的散件里（align_endpoints 的输出目录），补存到原片旁，三件套补进节点目录
         src = os.path.join(work, "endpoints", c["video_hexid"] or key, run)
-        if all(os.path.exists(os.path.join(src, f)) for f in common.ENDPOINT_FILES):
+        if all(os.path.exists(os.path.join(src, f)) for f in need):
             store_endpoints(src, raw_dir)
             store_keep_endpoints(src, src_dir, node, root)
         else:
@@ -266,8 +268,9 @@ def key_one(c, ctx):
     klog = os.path.join(work, "logs", run + ".key.log")
     cmd = PY + [os.path.join(UP, "key_frames.py"), "--raw", raw_dir, "--out", os.path.join(work, "out"), "--name", run,
                 "--no-mp4",                             # 原片目录里的 mp4 是母版，不重新编码
-                "--first", os.path.join(ep, "first.png"), "--last", os.path.join(ep, "last.png"),
-                "--ref-first", os.path.join(ep, "first_rgba.png"), "--ref-last", os.path.join(ep, "last_rgba.png")]
+                "--last", os.path.join(ep, "last.png"), "--ref-last", os.path.join(ep, "last_rgba.png")]
+    if not end_only:                                    # 仅尾帧段（2026-12-03 裁定）没有锚点首帧，不传 first，跳过首帧还原度
+        cmd += ["--first", os.path.join(ep, "first.png"), "--ref-first", os.path.join(ep, "first_rgba.png")]
     if no_despill:
         cmd.append("--no-despill")
     log("%s 抠像：%d 帧，去溢色%s" % (tag, len(raws), "关" if no_despill else "开"))
@@ -278,8 +281,9 @@ def key_one(c, ctx):
     adopt_keyed(od, post)
     report = load_json(os.path.join(post, "report.json"), {}) or {}      # 工作区里的自检报告，只用来打日志
     fid = report.get("fidelity") or {}
-    log("完成 %s：末帧与立绘的差距 %s；首帧残余错位 %s px" % (
-        tag, (fid.get("last") or {}).get("rgb_mean"), (report.get("shift") or {}).get("residual_px")))
+    log("完成 %s：末帧与立绘的差距 %s；%s" % (
+        tag, (fid.get("last") or {}).get("rgb_mean"),
+        "首帧还原度不适用（仅尾帧）" if end_only else "首帧残余错位 %s px" % (report.get("shift") or {}).get("residual_px")))
     for f in report.get("flags") or []:
         log("  注意 %s：%s" % (tag, f))
     return {"status": "done", "run": run, "frames": len(raws), "out_dir": od}, None

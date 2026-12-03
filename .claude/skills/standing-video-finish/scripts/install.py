@@ -13,7 +13,8 @@
 #     - 画布相对静态立绘「四边各多出多少」（左、上、右、下）写进清单条目的 "pad"，运行时按槽位换算；
 #     - 雪碧图的每一格都是成品帧本身，末帧那一格也是模型出的那一帧，不换成静态立绘
 #       （2026-11-29 用户裁定：真立绘、静态立绘都不需要换上去）。
-#   清单条目带 "from_anchor": true——运行时按「锚点 → 立绘」的语义播：每句从当前画面淡入到第 0 帧，一路播到末帧就停在这一帧上。
+#   清单条目带 "from_anchor": true——运行时按「锚点 → 立绘」的语义播：槽里换成这个键时从上一张画面淡入到第 0 帧，一路播到末帧就停在
+#   这一帧上；同一个键的下一句不动（2026-12-03 用户裁定：同键保持、换键才播）。条目恒为单组——一段立绘只有一段视频。
 #
 # 用法（从项目根跑）：
 #   python -I install.py --plan <plan.json> [--only <立绘键,…>] [--dry-run] [--max-side 4096] [--fade 0.15]
@@ -150,7 +151,11 @@ def normalize_clip(frames_dir, static_path, ref):
     check = {"box_mine": box_a, "box_static": box_s, "box_diff": [a - b for a, b in zip(box_a, box_s)],
              "iou": round(iou, 4), "solid_mean_diff": round(float(sd.mean()), 3) if sd.size else None,
              "solid_max_diff": int(sd.max()) if sd.size else None}
-    check["ok"] = bool(max(abs(v) for v in check["box_diff"]) <= 1 and iou >= 0.99)
+    # 几何闸门两道：外接框差 ≤1px（几何对准，主判据）+ alpha 交并比下限（防装错图）。
+    # IoU 下限 0.97（2026-12-03 由 0.99 放宽）：两条重采样管线（process_portrait vs 这里的
+    # norm_params）对同一张原画的边缘 matte 有 ~0.4–1.8% 的固有噪声，框差为 0 的段也会
+    # 卡在 0.982–0.991——真实错装（错误原画/错位）IoU 会远低于 0.97，闸门依然有效。
+    check["ok"] = bool(max(abs(v) for v in check["box_diff"]) <= 1 and iou >= 0.97)
     info = {"s": round(p["s"], 4), "static_wh": [p["w_s"], p["h_s"]], "canvas_wh": [c1 - c0 + 1, r1 - r0], "pad": pad,
             "frames": len(files),
             "content_bbox": [lf_min - c0, top_min - r0, rt_max - c0, bot_max - r0],      # 整段不透明范围在画布里的位置

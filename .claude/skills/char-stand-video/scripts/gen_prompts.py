@@ -40,6 +40,23 @@ BODY = ("integrated_multimodal_description: [Shot 1] 2D-animated, {style}, drawn
 SOUND = "overall_soundscape: Quiet room tone with the soft rustle of {her} clothing as {she} moves. {She} says nothing."
 MUSIC = "non_diegetic_music: N/A"
 
+# 仅尾帧模式（2026-12-03 用户裁定）：不给锚点首帧，唯一参考图就是末帧立绘——模型自由开场，落到立绘姿势。
+# 开场句把人物的尺寸/位置锚到 <Picture 1>（唯一的参考图），避免没有首帧参照时人物变大变小或走进走出。
+ALIGN_END_ONLY = ("How the reference picture aligns with the target video — Picture 1 (from Shot 1) aligns with the "
+                  "{sec}-second mark of the target video.")
+BODY_END_ONLY = ("integrated_multimodal_description: [Shot 1] 2D-animated, {style}, drawn in exactly the style of <Picture 1>. "
+                 "A full-body character sprite of {outfit} standing in the frame from head to toe against a perfectly flat, "
+                 "uniform, solid chroma-key {bgname} background. "
+                 "The video opens with {her} already standing fully in the frame in a natural, relaxed standing pose, at the "
+                 "same size and in the same position as in <Picture 1>. "
+                 "The camera holds a static shot for the entire video: no zoom, no pan, no movement of any kind. The character keeps "
+                 "exactly the same size and the same position in the frame, and {her} feet stay on the same spot. "
+                 "{transition} Step by step {she} lands on the exact pose, spacing, and composition established by <Picture 1>.{hold} "
+                 "{Her} head, {her} expression and the way {her} body turns all move freely and naturally. {She} does not speak. "
+                 "The same single character throughout, {her} face and outfit unchanged from the first frame to the last. "
+                 "The background stays the same flat solid {bgname} from the first frame to the last, with no shadow, no floor, no "
+                 "gradient and no vignette.")
+
 # 正式模板 = 引用式锚定（2026-12-02 用户看 A/B 对比拍板：B 臂胜）——端点只引用不复述：
 # 锚点姿势全文与 end_pose 全文不进提示词，运动路径（transition）是主体。
 # 旧 A 臂（模板 v2 全文复述端点）保留为对照开关（--arm-a）：锚点姿势句取该着装锚点自己 motion.md 的
@@ -120,12 +137,15 @@ def clause(s):
     return s[0].upper() + s[1:] if s else s
 
 
-def build(clip, prof, spec, frames, key_color, anchor_ref=True, anchor_pose=None):
+def build(clip, prof, spec, frames, key_color, anchor_ref=True, anchor_pose=None, end_only=False):
     """拼一份完整提示词。clip = 清单条目（gender）；prof = 着装档案（profile.outfit + key）；
     spec = motion_spec 解析并校验过的动作规格；frames = 最终帧数（L+hold=90）。
-    anchor_ref=True（默认）走引用式锚定（端点只引用不复述，2026-12-02 拍板）；
+    end_only=True 走仅尾帧模板（2026-12-03 用户裁定：不给锚点首帧，唯一参考图是末帧立绘）；
+    否则 anchor_ref=True（默认）走引用式锚定（端点只引用不复述，2026-12-02 拍板）；
     anchor_ref=False 是对照用的 A 臂（全文复述端点），必须传 anchor_pose = 该着装锚点的 end_pose
     （anchor_pose_text 的结果），缺了直接报错。"""
+    if end_only and (not anchor_ref or anchor_pose):
+        raise ValueError("end_only 与 A 臂（anchor_ref=False / anchor_pose）不能同用")
     if not anchor_ref and not (anchor_pose or "").strip():
         raise ValueError("A 臂（anchor_ref=False）要复述锚点姿势，必须传该着装锚点 motion.md 的 end_pose")
     pr = pronouns_from(clip.get("gender"))
@@ -145,8 +165,11 @@ def build(clip, prof, spec, frames, key_color, anchor_ref=True, anchor_pose=None
         "end_pose": clause(spec["end_pose"]),
         "hold": hold,
     })
-    body = BODY_REF if anchor_ref else BODY
-    return ALIGN.format(**fill) + "\n\n" + body.format(**fill) + "\n\n" + SOUND.format(**fill) + "\n\n" + MUSIC + "\n"
+    if end_only:
+        align, body = ALIGN_END_ONLY, BODY_END_ONLY
+    else:
+        align, body = ALIGN, (BODY_REF if anchor_ref else BODY)
+    return align.format(**fill) + "\n\n" + body.format(**fill) + "\n\n" + SOUND.format(**fill) + "\n\n" + MUSIC + "\n"
 
 
 def final_text_problems(text):
@@ -174,6 +197,8 @@ def main():
     ap.add_argument("--frames", type=int, default=None, help="节点 frames 缺失时的兜底帧数（正常不该用到）")
     ap.add_argument("--arm-a", action="store_true",
                     help="用旧 A 臂模板（端点全文复述）渲染；默认是引用式锚定（2026-12-02 拍板的正式模板）")
+    ap.add_argument("--end-only", default=None,
+                    help="这些立绘键用仅尾帧模板渲染（逗号分隔；2026-12-03 用户裁定，不给锚点首帧）")
     ap.add_argument("--dry-run", action="store_true", help="只检查和打印，不写文件")
     ap.add_argument("--print", action="store_true", help="把每份提示词全文打出来")
     ap.add_argument("--root", default=None)
@@ -184,6 +209,9 @@ def main():
         raise SystemExit("读不到清单 %s" % args.plan)
     outfits_dir = args.outfits or os.path.join(common.work_dir(root), "outfits")
     only = set(x.strip().lower() for x in args.only.split(",")) if args.only else None
+    end_only = set(x.strip().lower() for x in args.end_only.split(",")) if args.end_only else set()
+    if end_only and args.arm_a:
+        raise SystemExit("--end-only 与 --arm-a 不能同用")
     problems, written = [], 0
     for c in plan["clips"]:
         key = c["key"].lower()
@@ -225,6 +253,7 @@ def main():
             problems.append("%s：Character.gender 缺失（不是 男/女），代词没法定——先补 gender" % tag)
             continue
         key_color = prof.get("key", {}).get("color", common.DEFAULTS["bg"])
+        c_end_only = key in end_only
         anchor_pose = None
         if args.arm_a:
             anchor_pose = anchor_pose_text(c, root)
@@ -233,7 +262,8 @@ def main():
                                 % (tag, c.get("anchor")))
                 continue
         text = build(c, {"profile": {"outfit": outfit}, "key": prof.get("key") or {}, "style_en": style_en(root)},
-                     spec, frames, key_color, anchor_ref=not args.arm_a, anchor_pose=anchor_pose)
+                     spec, frames, key_color, anchor_ref=not args.arm_a, anchor_pose=anchor_pose,
+                     end_only=c_end_only)
         hit = final_text_problems(text)
         if hit:
             problems.append("%s：提示词含不该出现的词 %s" % (tag, hit))

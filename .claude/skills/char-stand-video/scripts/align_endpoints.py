@@ -69,22 +69,33 @@ def build(args, root):
         raise SystemExit("生成画布 %dx%d 的宽高不是 32 的倍数（模型节点要求）" % (W2, H2 + pad))
     bg = common.parse_hex(args.bg)
     lo, hi = (int(v) for v in args.soft.split(","))
-    a_path, x_path, s_path = (common.abs_path(root, p) for p in (args.anchor, args.stand, args.static))
-    A, X, S = common.imread_rgba(a_path), common.imread_rgba(x_path), common.imread_rgba(s_path)
+    if args.end_only and args.anchor:
+        raise SystemExit("--end-only 与 --anchor 不能同用：仅尾帧模式不给锚点首帧")
+    x_path, s_path = (common.abs_path(root, p) for p in (args.stand, args.static))
+    X, S = common.imread_rgba(x_path), common.imread_rgba(s_path)
+    A = None
+    a_path = None
+    if not args.end_only:
+        if not args.anchor:
+            raise SystemExit("缺 --anchor（仅尾帧模式请显式给 --end-only）")
+        a_path = common.abs_path(root, args.anchor)
+        A = common.imread_rgba(a_path)
     if X.shape[:2] != (H, W):
         raise SystemExit("立绘原画是 %s，与画幅 %s 不一致" % (X.shape[1::-1], (W, H)))
-    if A.shape[:2] != (H, W):
+    if A is not None and A.shape[:2] != (H, W):
         raise SystemExit("锚点是 %s，与画幅 %s 不一致（锚点要和立绘同一取景）" % (A.shape[1::-1], (W, H)))
 
     sf = stand_frame(X, S, common.DEFAULTS["person_h"])
     yunet = common.abs_path(root, "99_game/tools/face_detection_yunet.onnx")
-    eyes_a = common.detect_eyes(A, yunet)
-    if not eyes_a:
-        raise SystemExit("锚点上检测不到眼睛——锚点应是正面脸，重出")
     eyes_x = common.detect_eyes(X, yunet)
-    ba = common.bbox_alpha(A)
-    a_top, a_bot, a_lf, a_rt = ba
-    ha = float(a_bot - a_top)
+    eyes_a = ba = a_top = a_bot = ha = None
+    if not args.end_only:
+        eyes_a = common.detect_eyes(A, yunet)
+        if not eyes_a:
+            raise SystemExit("锚点上检测不到眼睛——锚点应是正面脸，重出")
+        ba = common.bbox_alpha(A)
+        a_top, a_bot, a_lf, a_rt = ba
+        ha = float(a_bot - a_top)
 
     outfit = common.load_json(args.outfit, {}) or {} if args.outfit else {}
     var = outfit.get("variants", {})
@@ -92,7 +103,9 @@ def build(args, root):
     ratio = None
     if eyes_x is not None:
         ratio = (sf["feet_y"] - eyes_x["cy"]) * common.DEFAULTS["person_h"] / sf["person_h"] / median if median else None
-    if args.mode == "auto":
+    if args.end_only:
+        mode, why = "end_only", "仅尾帧模式：不给锚点首帧（2026-12-03 用户裁定）"
+    elif args.mode == "auto":
         if ratio is not None and n >= 3:
             mode = "eye" if ratio < common.DEFAULTS["raised_ratio"] else "bbox"
             why = "眼到脚底 %.1f / 同着装中位数 %.1f = %.3f%s" % (
@@ -106,22 +119,24 @@ def build(args, root):
     if mode == "eye" and eyes_x is None:
         mode, why = "bbox", "举手立绘上检测不到眼睛，退回外接框等高（标红：需人看）"
 
-    if mode == "bbox":
-        k = sf["person_h"] / ha
-    else:
-        k = (sf["feet_y"] - eyes_x["cy"]) / float(a_bot - eyes_a["cy"])
-    tx = sf["eye_x"] - eyes_a["cx"] * k
-    ty = sf["feet_y"] - a_bot * k
-    # 在预乘 alpha 空间里一次做「缩放 k + 平移」：透明像素里存的 RGB 不会渗进边缘
-    m = np.float32([[k, 0.0, tx], [0.0, k, ty]])
-    a1 = common.from_pm(cv2.warpAffine(common.to_pm(A), m, (W, H), flags=cv2.INTER_LINEAR,
-                                      borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0)))
-    b1 = common.bbox_alpha(a1)
-    if b1 is None:
-        raise SystemExit("锚点缩放平移后跑出画布了")
-    margins = {"left": b1[2], "right": W - 1 - b1[3], "top": b1[0], "bottom": H - 1 - b1[1]}
-    if min(margins.values()) < 2:
-        raise SystemExit("锚点贴到画布边了（余量 %s），先查锚点或立绘" % margins)
+    k = tx = ty = a1 = b1 = margins = None
+    if not args.end_only:
+        if mode == "bbox":
+            k = sf["person_h"] / ha
+        else:
+            k = (sf["feet_y"] - eyes_x["cy"]) / float(a_bot - eyes_a["cy"])
+        tx = sf["eye_x"] - eyes_a["cx"] * k
+        ty = sf["feet_y"] - a_bot * k
+        # 在预乘 alpha 空间里一次做「缩放 k + 平移」：透明像素里存的 RGB 不会渗进边缘
+        m = np.float32([[k, 0.0, tx], [0.0, k, ty]])
+        a1 = common.from_pm(cv2.warpAffine(common.to_pm(A), m, (W, H), flags=cv2.INTER_LINEAR,
+                                          borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0)))
+        b1 = common.bbox_alpha(a1)
+        if b1 is None:
+            raise SystemExit("锚点缩放平移后跑出画布了")
+        margins = {"left": b1[2], "right": W - 1 - b1[3], "top": b1[0], "bottom": H - 1 - b1[1]}
+        if min(margins.values()) < 2:
+            raise SystemExit("锚点贴到画布边了（余量 %s），先查锚点或立绘" % margins)
 
     def shrink(rgba):
         """源画幅 → 生成画幅。在预乘 alpha 空间里做面积平均缩小：透明像素里存的 RGB 不会渗进边缘。"""
@@ -148,59 +163,76 @@ def build(args, root):
 
     out = common.abs_path(root, args.out) if not os.path.isabs(args.out) else args.out
     os.makedirs(out, exist_ok=True)
-    common.imwrite(os.path.join(out, "first.png"), on_key(a1, not args.no_soft))
+    if not args.end_only:
+        common.imwrite(os.path.join(out, "first.png"), on_key(a1, not args.no_soft))
     common.imwrite(os.path.join(out, "last.png"), on_key(X, not args.no_soft))
-    common.imwrite(os.path.join(out, "first_rgba.png"), to_canvas(shrink(a1)))
+    if not args.end_only:
+        common.imwrite(os.path.join(out, "first_rgba.png"), to_canvas(shrink(a1)))
     common.imwrite(os.path.join(out, "last_rgba.png"), to_canvas(shrink(X)))
 
-    eyes1 = common.detect_eyes(a1, yunet)
+    eyes1 = common.detect_eyes(a1, yunet) if a1 is not None else None
     info = {
         "run": args.run, "canvas": [W2, H2 + pad], "top_pad": pad, "sigma": sigma,
         "source_size": [W, H], "coords": "source_px",     # 下面带像素的单位字段都是源画幅坐标（乘 sigma 得生成画布坐标）
         "key_color": args.bg,
-        "anchor": common.rel(root, a_path), "stand": common.rel(root, x_path), "static": common.rel(root, s_path),
+        "video_mode": "end_only" if args.end_only else "first_last",
+        "anchor": common.rel(root, a_path) if a_path else None,
+        "stand": common.rel(root, x_path), "static": common.rel(root, s_path),
         "mode": mode, "mode_reason": why, "ratio": round(ratio, 4) if ratio is not None else None,
-        "outfit_median": median, "outfit_n": n, "k": round(float(k), 5),
+        "outfit_median": median, "outfit_n": n, "k": round(float(k), 5) if k is not None else None,
         "stand_bbox": sf["bbox"], "stand_person_h": round(sf["person_h"], 1), "game_scale": round(sf["s"], 5),
-        "anchor_bbox_raw": list(ba), "anchor_bbox": list(b1), "anchor_person_h": round(float(b1[1] - b1[0]), 1),
+        "anchor_bbox_raw": list(ba) if ba else None, "anchor_bbox": list(b1) if b1 else None,
+        "anchor_person_h": round(float(b1[1] - b1[0]), 1) if b1 else None,
         "anchor_margins": margins,
         "eye_x": round(sf["eye_x"], 2),
         "eye_x_yunet_stand": round(eyes_x["cx"], 2) if eyes_x else None,
         "eye_y_stand": round(eyes_x["cy"], 2) if eyes_x else None,
-        "eye_y_anchor": round(eyes_a["cy"] * k + ty, 2),
+        "eye_y_anchor": round(eyes_a["cy"] * k + ty, 2) if eyes_a is not None else None,
         "eye_y_anchor_measured": round(eyes1["cy"], 2) if eyes1 else None,
         "feet_y": sf["feet_y"],
     }
     common.save_json(os.path.join(out, "align.json"), info)
     print("画布：立绘原画 %dx%d × σ=%g → %dx%d，上方垫 %d → 生成画布 %dx%d" % (W, H, sigma, W2, H2, pad, W2, H2 + pad))
-    print("对齐口径 %s（%s）；锚点缩放 %.4f，平移 (%.2f, %.2f)" % (mode, why, k, tx, ty))
-    print("立绘：人物高 %.0f，外接框 %s，眼位 x=%.2f（YuNet %s），脚底 y=%d" % (
-        sf["person_h"], sf["bbox"], sf["eye_x"],
-        ("%.2f，差 %.2f px" % (eyes_x["cx"], eyes_x["cx"] - sf["eye_x"])) if eyes_x else "未检出", sf["feet_y"]))
-    print("锚点：合成后人物高 %.0f，外接框 %s，离画布边 左 %d / 右 %d / 上 %d / 下 %d，眼位 (%.2f, %.2f)" % (
-        info["anchor_person_h"], list(b1), margins["left"], margins["right"], margins["top"], margins["bottom"],
-        sf["eye_x"], info["eye_y_anchor"]))
-    if eyes1 is not None and abs(eyes1["cy"] - info["eye_y_anchor"]) > 3:
-        print("注意：合成后锚点上量到的眼位 y=%.2f，与按比例推算的 %.2f 差 %.2f px" % (eyes1["cy"], info["eye_y_anchor"], eyes1["cy"] - info["eye_y_anchor"]))
+    if args.end_only:
+        print("模式 %s（%s）" % (mode, why))
+        print("立绘：人物高 %.0f，外接框 %s，脚底 y=%d" % (sf["person_h"], sf["bbox"], sf["feet_y"]))
+    else:
+        print("对齐口径 %s（%s）；锚点缩放 %.4f，平移 (%.2f, %.2f)" % (mode, why, k, tx, ty))
+        print("立绘：人物高 %.0f，外接框 %s，眼位 x=%.2f（YuNet %s），脚底 y=%d" % (
+            sf["person_h"], sf["bbox"], sf["eye_x"],
+            ("%.2f，差 %.2f px" % (eyes_x["cx"], eyes_x["cx"] - sf["eye_x"])) if eyes_x else "未检出", sf["feet_y"]))
+        print("锚点：合成后人物高 %.0f，外接框 %s，离画布边 左 %d / 右 %d / 上 %d / 下 %d，眼位 (%.2f, %.2f)" % (
+            info["anchor_person_h"], list(b1), margins["left"], margins["right"], margins["top"], margins["bottom"],
+            sf["eye_x"], info["eye_y_anchor"]))
+        if eyes1 is not None and abs(eyes1["cy"] - info["eye_y_anchor"]) > 3:
+            print("注意：合成后锚点上量到的眼位 y=%.2f，与按比例推算的 %.2f 差 %.2f px" % (eyes1["cy"], info["eye_y_anchor"], eyes1["cy"] - info["eye_y_anchor"]))
     print("产物:", out)
     if args.comfy_input:
         sub = os.path.join(args.comfy_input, "char-stand-video", args.run)
         os.makedirs(sub, exist_ok=True)
-        for name in ("first.png", "last.png"):
+        names = ("last.png",) if args.end_only else ("first.png", "last.png")
+        for name in names:
             shutil.copyfile(os.path.join(out, name), os.path.join(sub, name))
             if common.sha256(os.path.join(out, name)) != common.sha256(os.path.join(sub, name)):
                 raise SystemExit("拷进 ComfyUI input 后校验不一致: %s" % name)
-        rel_first, rel_last = "char-stand-video/%s/first.png" % args.run, "char-stand-video/%s/last.png" % args.run
-        print("已拷进 ComfyUI input 并校验: %s | %s" % (rel_first, rel_last))
-        info["comfy_first"], info["comfy_last"] = rel_first, rel_last
+        rel_last = "char-stand-video/%s/last.png" % args.run
+        if args.end_only:
+            print("已拷进 ComfyUI input 并校验: %s（仅尾帧）" % rel_last)
+            info["comfy_last"] = rel_last
+        else:
+            rel_first = "char-stand-video/%s/first.png" % args.run
+            print("已拷进 ComfyUI input 并校验: %s | %s" % (rel_first, rel_last))
+            info["comfy_first"], info["comfy_last"] = rel_first, rel_last
         common.save_json(os.path.join(out, "align.json"), info)
     return info
 
 
 def main():
     common.utf8_stdio()
-    ap = argparse.ArgumentParser(description="首尾帧对齐合成")
-    ap.add_argument("--anchor", required=True, help="锚点立绘（透明底，项目根相对或绝对）")
+    ap = argparse.ArgumentParser(description="首尾帧对齐合成（--end-only 时只合成末帧）")
+    ap.add_argument("--anchor", default=None, help="锚点立绘（透明底，项目根相对或绝对）；仅尾帧模式不给")
+    ap.add_argument("--end-only", action="store_true",
+                    help="仅尾帧模式（2026-12-03 用户裁定）：只合成末帧立绘，不给锚点首帧——模型自由开场")
     ap.add_argument("--stand", required=True, help="表情立绘原画（透明底）")
     ap.add_argument("--static", required=True, help="游戏里这张立绘的静态图 99_game/assets/portraits/<键>.png")
     ap.add_argument("--out", required=True, help="端点目录")

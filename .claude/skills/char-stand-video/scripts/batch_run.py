@@ -6,6 +6,7 @@
 # 用法（从项目根跑；长批次放后台，输出写文件，别接管道）：
 #   python -I batch_run.py check                                    执行前自检（服务、模型、ffmpeg、队列、磁盘）
 #   python -I batch_run.py run --plan <plan.json> [--only <立绘键,…>]   # 帧数按各立绘节点的 frames（档位派生）
+#                                   [--end-only <立绘键,…>]   这些键按仅尾帧模式做（不给锚点首帧，2026-12-03 用户裁定）
 #                                   [--no-long] [--no-graph] [--anchor <临时锚点>] [--force] [--retry N] [--seed N]
 #                                   [--sigma 0.75] [--top-pad 192]
 #                                   [--only <立绘键> --seed N]    只做一段并指定种子（想复现某一段时用）
@@ -191,14 +192,17 @@ def store_endpoints(src, raw_dir):
 
 
 def store_keep_endpoints(src, od, node_key=None, root=None):
-    """把必留的三件套（透明底参照 first_rgba / last_rgba + 对齐记录 align.json）存进工作区节点目录的 endpoints/
+    """把必留的端点文件（透明底参照 first_rgba / last_rgba + 对齐记录 align.json）存进工作区节点目录的 endpoints/
     （common.endpoints_dir）。原片清理之后，复查量还原度、安装取参照图、看对齐口径都还靠它。
+    仅尾帧段没有 first_rgba.png（common.endpoint_set_for 按 align.json 判），存实际存在的那些。
     先清后写，不往上一次的目录里叠加。"""
     dst = common.endpoints_dir(od, node_key, None, root)
     shutil.rmtree(dst, ignore_errors=True)
     os.makedirs(dst)
     for f in common.ENDPOINT_KEEP:
-        shutil.copyfile(os.path.join(src, f), os.path.join(dst, f))
+        p = os.path.join(src, f)
+        if os.path.exists(p):
+            shutil.copyfile(p, os.path.join(dst, f))
     return dst
 
 
@@ -349,7 +353,10 @@ def run_one(c, frames, retry, ctx):
     if not prof or spec is None:
         log("失败 %s：缺着装档案或动作规格 motion.md（立绘组装的两份产出之一）" % tag)
         return {"status": "fail", "why": "缺着装档案 / 动作规格"}
-    if not args.anchor and not prof.get("anchor_ok"):
+    end_only = c["stand"].lower() in ctx["end_only"]
+    if end_only:
+        log("%s 仅尾帧模式：不给锚点首帧，模型自由开场（2026-12-03 用户裁定）" % tag)
+    if not end_only and not args.anchor and not prof.get("anchor_ok"):
         # 着装档案里记着这套着装的锚点缺或不是「已批准且合格」（anchor.py check 写的快照）。锚点图归
         # char-stand-designer 出、本 skill 不出图；在这里拦下，不把十几分钟的生成花在没有合格首帧的段上
         if prof.get("anchor_state") == "待审":
@@ -358,7 +365,7 @@ def run_one(c, frames, retry, ctx):
             log("失败 %s：这套着装的锚点缺或不是已批准——出图：char-stand-designer %s；出好后重跑 anchor.py check --plan"
                 % (tag, c.get("anchor_id") or ("<锚点立绘 id，查 standing_anchor.py check --illus %s>" % c["illus"])))
         return {"status": "fail", "why": "锚点缺或不是已批准"}
-    if not args.anchor:
+    if not end_only and not args.anchor:
         # 档案是第 2 步的快照，中间锚点可能被驳回 / 作废——开跑前按节点重查一次（一条只读查询）
         a_rows = common.cypher("MATCH (il:IllusDesign {id:%s})-[:expands_to]->(a:StandingIllustration) "
                                "WHERE coalesce(a.static, 0) = 1 RETURN a.status AS s LIMIT 5"
@@ -367,10 +374,12 @@ def run_one(c, frames, retry, ctx):
         if a_st != 11:
             log("失败 %s：锚点节点不是已批准（status=%s；10=待审，先去 dashboard 批；0/-1=要重出）" % (tag, a_st))
             return {"status": "fail", "why": "锚点不是已批准"}
-    anchor = args.anchor or c["anchor"]
-    if not anchor or not os.path.exists(common.abs_path(root, anchor)):
-        log("失败 %s：缺锚点 %s（图归 char-stand-designer 出，本 skill 不出锚点）" % (tag, anchor))
-        return {"status": "fail", "why": "缺锚点"}
+    anchor = None
+    if not end_only:
+        anchor = args.anchor or c["anchor"]
+        if not anchor or not os.path.exists(common.abs_path(root, anchor)):
+            log("失败 %s：缺锚点 %s（图归 char-stand-designer 出，本 skill 不出锚点）" % (tag, anchor))
+            return {"status": "fail", "why": "缺锚点"}
     if not c["static_exists"]:
         log("失败 %s：游戏里没有这张立绘的静态图 %s" % (tag, c["static"]))
         return {"status": "fail", "why": "缺游戏静态立绘"}
@@ -383,18 +392,25 @@ def run_one(c, frames, retry, ctx):
 
     # 1. 对齐合成
     ep_log = os.path.join(work, "logs", run + ".log")
-    cmd = PY + [os.path.join(HERE, "align_endpoints.py"), "--anchor", anchor, "--stand", c["image"], "--static", c["static"],
+    # 对齐的工作目录按运行名累积、align 自己不清空：换模式重出时（如首尾帧→仅尾帧）上一版留下的
+    # first.png / first_rgba.png 会被落盘当成这一版的端点一并拷走——先清掉，目录里只留这一次写的东西
+    shutil.rmtree(endpoints, ignore_errors=True)
+    cmd = PY + [os.path.join(HERE, "align_endpoints.py"), "--stand", c["image"], "--static", c["static"],
                 "--out", endpoints, "--run", run, "--outfit", os.path.join(ctx["outfits"], c["illus_hexid"] + ".json"),
                 "--mode", args.mode, "--size", args.size, "--sigma", str(args.sigma), "--top-pad", str(pad), "--bg", key_color]
+    if end_only:
+        cmd.append("--end-only")
+    else:
+        cmd += ["--anchor", anchor]
     if args.no_comfy_copy:
         cmd.append("--no-comfy-copy")
-    log("%s 对齐合成 → %s" % (tag, run))
+    log("%s 对齐合成 → %s%s" % (tag, run, "（仅尾帧）" if end_only else ""))
     if call_logged(cmd, ep_log, root) != 0:
         log("失败 %s：对齐合成出错，见 %s" % (tag, ep_log))
         return {"status": "fail", "why": "对齐合成出错", "log": ep_log}
     # 2. 提示词（这一段、这个帧数；动作规格来自立绘组装的 motion.md）
     os.makedirs(endpoints, exist_ok=True)
-    text = gen_prompts.build(c, prof, spec, frames, key_color)
+    text = gen_prompts.build(c, prof, spec, frames, key_color, end_only=end_only)
     with open(os.path.join(endpoints, "prompt.txt"), "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
     # 3. 生成 + 原片自检
@@ -403,15 +419,21 @@ def run_one(c, frames, retry, ctx):
     # comfy_out/<运行名>/ 如果还在，同名重跑就会把两段拼在一个目录里——提交之前先清掉
     shutil.rmtree(os.path.join(work, "comfy_out", run), ignore_errors=True)
     cmd = PY + [os.path.join(HERE, "h3_run.py"), "--name", run, "--length", str(frames), "--prompt",
-                os.path.join(endpoints, "prompt.txt"), "--first-frame", "char-stand-video/%s/first.png" % run,
+                os.path.join(endpoints, "prompt.txt"),
                 "--last-frame", "char-stand-video/%s/last.png" % run, "--width", str(w),
                 "--height", str(height), "--outdir", os.path.join(work, "comfy_out"), "--logdir", os.path.join(work, "logs"),
                 "--postdir", os.path.join(work, "out"), "--timeout", "10800",
-                "--first-file", os.path.join(endpoints, "first.png"), "--last-file", os.path.join(endpoints, "last.png"),
-                "--ref-first", os.path.join(endpoints, "first_rgba.png"), "--ref-last", os.path.join(endpoints, "last_rgba.png")]
+                "--last-file", os.path.join(endpoints, "last.png"),
+                "--ref-last", os.path.join(endpoints, "last_rgba.png")]
+    if not end_only:
+        cmd += ["--first-frame", "char-stand-video/%s/first.png" % run,
+                "--first-file", os.path.join(endpoints, "first.png"),
+                "--ref-first", os.path.join(endpoints, "first_rgba.png")]
     if seed is not None:
         cmd += ["--seed", str(seed)]
-    log("%s 提交生成 %s（%d 帧，%s）…日志 %s" % (tag, run, frames, "seed %d（显式指定）" % seed if seed is not None else "随机 seed", ep_log))
+    log("%s 提交生成 %s（%d 帧%s，%s）…日志 %s" % (
+        tag, run, frames, "，仅尾帧" if end_only else "",
+        "seed %d（显式指定）" % seed if seed is not None else "随机 seed", ep_log))
     t0 = time.time()
     if call_logged(cmd, ep_log, root) != 0 or not os.path.exists(os.path.join(post, "report.json")):
         log("失败 %s：生成或原片自检没成功，见 %s" % (tag, ep_log))
@@ -441,9 +463,9 @@ def run_one(c, frames, retry, ctx):
                 % (tag, ep_log, how, os.path.join(HERE, "graph.py"), c["stand"], c["video"], out_dir))
             return {"status": "fail", "why": "写图失败", "log": ep_log}
     fid, flags = report.get("fidelity") or {}, list(report.get("flags") or [])
-    log("完成 %s %s：%d 帧，%dx%d，服务端 %s 秒；末帧与立绘的差距（估计）%s；首帧残余错位 %s px；%s" % (
+    log("完成 %s %s：%d 帧，%dx%d，服务端 %s 秒；末帧与立绘的差距（估计）%s；首帧残余错位 %s；%s" % (
         tag, run, frames, w, height, rec.get("exec_seconds"), (fid.get("last") or {}).get("rgb_mean"),
-        (report.get("shift") or {}).get("residual_px"),
+        ("不适用（仅尾帧）" if end_only else "%s px" % (report.get("shift") or {}).get("residual_px")),
         "试做（--no-graph），没有写图" if args.no_graph else "节点 status=10，等 dashboard 审批"))
     for f in flags:
         log("  注意 %s：%s" % (tag, f))
@@ -461,6 +483,7 @@ def cmd_run(args, root):
         raise SystemExit("读不到清单 %s" % args.plan)
     outfits = args.outfits or os.path.join(common.work_dir(root), "outfits")
     only = set(x.strip().lower() for x in args.only.split(",")) if args.only else None
+    end_only = set(x.strip().lower() for x in args.end_only.split(",")) if args.end_only else set()
     # 重新读图（两种模式都读——gender/frames/motion_path 等字段以图里此刻为准；只读查询无副作用）：
     # plan.json 可能是几小时前写的，期间视频节点的 status 也许已经变了（人在 dashboard 批过 / 驳过）
     fresh, anomalies = graph.fetch_clips([c["stand"] for c in plan["clips"]], {}, root)
@@ -489,7 +512,7 @@ def cmd_run(args, root):
     if not clips:
         print("没有要做的段")
         return 0
-    ctx = {"root": root, "work": work, "args": args, "outfits": outfits}
+    ctx = {"root": root, "work": work, "args": args, "outfits": outfits, "end_only": end_only}
     status_path = os.path.join(work, "batch_status.json")
     status = common.load_json(status_path, {}) or {}
     log("开始：%d 段，帧数按各立绘节点的 frames（档位 %s）%s%s" % (
@@ -541,6 +564,8 @@ def main():
     p = sub.add_parser("run", help="按清单批跑")
     p.add_argument("--plan", required=True)
     p.add_argument("--only", default=None, help="只做这些立绘键，逗号分隔")
+    p.add_argument("--end-only", default=None,
+                   help="这些立绘键按仅尾帧模式做（逗号分隔；2026-12-03 用户裁定：不给锚点首帧，模型自由开场落到立绘姿势）")
     p.add_argument("--frames", type=int, default=39, help="兜底帧数（正常都用立绘节点上的 frames；节点缺值时告警并用这个）")
     p.add_argument("--no-upgrade", action="store_true", help="结尾还在动也不自动升档重出（默认 S→39 / M→73，L 不升）")
     p.add_argument("--no-graph", action="store_true", help="不写图；产物放工作区的 work/test/（技术验证用）")

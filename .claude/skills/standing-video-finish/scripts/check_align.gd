@@ -9,7 +9,7 @@ extends SceneTree
 ##        a. 首次出场：第 0 帧是雪碧图里的帧（锚点），不淡入；
 ##        b. 推进一帧到画布帧，按条目里的 pad 把「静态图那一块」换算出来，应当与静态立绘的矩形重合（差不到 0.6 像素）；
 ##        c. 整段的不透明内容（安装报告里的 content_bbox）都在屏幕内；
-##        d. 同键再 say：从当前画面淡入——残影可见、主节点透明度 0；淡入时长走完后残影隐藏；
+##        d. 同键再 say：不重播——仍停在当前帧、无残影、不透明（2026-12-03 用户裁定「同键保持、换键才播」）；
 ##        e. 换键（槽里先站着另一张立绘）：残影是上一张立绘的静态图；
 ##        f. 播到末尾：停在雪碧图的末帧上（不换成静态立绘），人物停在静态立绘原来的位置上；再过两帧仍停着。
 ##      旧条目（九宫格 / 只给首帧的视频）——第 1 帧就是静态立绘（或按 shift_left 换算后重合），沿用原来的断言。
@@ -180,17 +180,14 @@ func _run() -> void:
 						tag, float(a["pad"][1]) * k, float(a["pad"][0]) * k, float(a["pad"][1]) * k, float(a["pad"][2]) * k, float(a["pad"][3]) * k, n, fps])
 				if not is_fl:
 					continue
-				# d. 同键再 say：从当前画面淡入
-				var fade: float = float(a.get("fade", 0.15))
+				# d. 同键再 say：不重播（立绘视频同键不重演——槽里正在播的就是这张立绘；状态、帧号、贴图都与调用前相同）
+				var fade: float = float(a.get("fade", 0.15))     # e 项换键淡入要用
+				var f_d: int = layer.frame_of(slot)
 				layer.on_line_ready("say", {"pos": slot, "who": who, "portrait": key})
-				if fade > 0.0:
-					_check(layer.state_of(slot) == layer.St.ACTION and layer.frame_of(slot) == 0 and layer.ghost_visible(slot)
-						and layer.fade_of(slot) > 0.0 and absf(tr.modulate.a) < 0.001,
-						"%s 同键再 say：从当前画面淡入（残影可见，主节点透明度 %.2f，剩 %.2f 秒）" % [tag, tr.modulate.a, layer.fade_of(slot)])
-					layer._process(fade + 0.001)
-					_check(not layer.ghost_visible(slot) and layer.fade_of(slot) == 0.0 and absf(tr.modulate.a - 1.0) < 0.001
-						and layer.state_of(slot) == layer.St.ACTION and layer.frame_of(slot) >= 1,
-						"%s 淡入时长走完：残影隐藏、主节点不透明，动作已推进到第 %d 帧" % [tag, layer.frame_of(slot)])
+				_check(layer.state_of(slot) == layer.St.ACTION and layer.frame_of(slot) == f_d
+					and tr.texture == (a["tex"] as Array)[f_d] and not layer.ghost_visible(slot)
+					and absf(tr.modulate.a - 1.0) < 0.001,
+					"%s 同键再 say：不重播（仍第 %d 帧，无残影）" % [tag, f_d])
 				# e. 换键：槽里先站着另一张静态立绘，残影应是它的静态图
 				var other: Array = []
 				for it in items:

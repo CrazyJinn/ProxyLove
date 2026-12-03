@@ -1,11 +1,12 @@
 # 向本机 ComfyUI 提交一次 MiniMax H3 首尾帧图生视频，轮询到结束，把逐帧 PNG 存下来，成功后接着做原片自检。
 #
 # 节点结构照搬官方模板 video_minimax_h3_i2v 的子图（20 步 / res_multistep / simple），去掉了 Turbo 开关和音频解码，
-# 输出从有损视频换成无损 PNG 帧。末帧走 MiniMaxH3ImageToVideo 的可选输入 last_frame（再加一个 LoadImage 节点）。
+# 输出从有损视频换成无损 PNG 帧。首帧与末帧都走 MiniMaxH3ImageToVideo 的可选输入 first_frame / last_frame
+# （各再加一个 LoadImage 节点）；两个都不给就是纯文生视频，只给末帧就是「仅尾帧」模式（2026-12-03 用户裁定）。
 #
 # 用法:
-#   python -I h3_run.py --name <运行名> --length <帧数> --prompt <提示词文件> --first-frame <ComfyUI input 下的相对路径>
-#        --last-frame <ComfyUI input 下的相对路径> --outdir <raw 目录> --logdir <日志目录> --postdir <自检产物目录>
+#   python -I h3_run.py --name <运行名> --length <帧数> --prompt <提示词文件> [--first-frame <ComfyUI input 下的相对路径>]
+#        [--last-frame <ComfyUI input 下的相对路径>] --outdir <raw 目录> --logdir <日志目录> --postdir <自检产物目录>
 #        [--seed N] [--steps 20] [--width 768] [--height 1344] [--server http://127.0.0.1:8188] [--timeout 10800]
 #        [--first-file <首帧 PNG>] [--last-file <末帧 PNG>] [--ref-first <首帧透明合成图>] [--ref-last <末帧透明合成图>]
 #        [--ffmpeg <ffmpeg.exe>] [--check] [--no-post] [--unet …] [--clip …] [--vae-name …]
@@ -111,14 +112,12 @@ def check_workflow(wf, server):
 
 def build_workflow(args, prompt, frame_count):
     wf = {
-        "1": {"class_type": "LoadImage", "inputs": {"image": args.first_frame}},
         "2": {"class_type": "UNETLoader", "inputs": {"unet_name": args.unet, "weight_dtype": "default"}},
         "3": {"class_type": "CLIPLoader", "inputs": {"clip_name": args.clip, "type": "minimax", "device": "default"}},
         "4": {"class_type": "VAELoader", "inputs": {"vae_name": args.vae_name}},
         "5": {"class_type": "MiniMaxH3ImageToVideo", "inputs": {
             "clip": ["3", 0], "vae": ["4", 0], "prompt": prompt,
-            "width": args.width, "height": args.height, "length": frame_count,
-            "first_frame": ["1", 0]}},
+            "width": args.width, "height": args.height, "length": frame_count}},
         "6": {"class_type": "BasicScheduler", "inputs": {
             "model": ["2", 0], "scheduler": "simple", "steps": args.steps, "denoise": 1.0}},
         "7": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "res_multistep"}},
@@ -130,6 +129,10 @@ def build_workflow(args, prompt, frame_count):
         "11": {"class_type": "VAEDecode", "inputs": {"samples": ["10", 0], "vae": ["4", 0]}},
         "12": {"class_type": "SaveImage", "inputs": {"images": ["11", 0], "filename_prefix": "%s/f" % args.name}},
     }
+    if args.first_frame:
+        # 首帧：节点对它是「原样拉伸到画布」，所以首帧图必须与画布同尺寸同构图
+        wf["1"] = {"class_type": "LoadImage", "inputs": {"image": args.first_frame}}
+        wf["5"]["inputs"]["first_frame"] = ["1", 0]
     if args.last_frame:
         # 末帧：节点对它是「保持宽高比铺满画布后居中裁切」，所以末帧图必须与画布同尺寸同构图
         wf["13"] = {"class_type": "LoadImage", "inputs": {"image": args.last_frame}}
@@ -143,8 +146,8 @@ def main():
     ap.add_argument("--name", required=True)
     ap.add_argument("--length", type=int, required=True, help="想要的帧数，会被向上取整到 17k+5")
     ap.add_argument("--prompt", required=True, help="提示词文件（全文就是要送给模型的文本）")
-    ap.add_argument("--first-frame", required=True, help="首帧：ComfyUI input 下的相对路径")
-    ap.add_argument("--last-frame", default=None, help="末帧：ComfyUI input 下的相对路径（不给就是只给首帧）")
+    ap.add_argument("--first-frame", default=None, help="首帧：ComfyUI input 下的相对路径（不给就是不给首帧——仅尾帧模式）")
+    ap.add_argument("--last-frame", default=None, help="末帧：ComfyUI input 下的相对路径")
     ap.add_argument("--seed", type=int, default=None, help="随机种子；不给就是每次随机（2026-11-30 起不再有确定性公式）")
     ap.add_argument("--steps", type=int, default=20)
     _cw, _ch = common.parse_size(common.DEFAULTS["canvas"])      # 生成画布的默认值只在 common.DEFAULTS 里定一次
@@ -215,8 +218,9 @@ def main():
             print(json.dumps(body, ensure_ascii=False, indent=1)[:3000])
             return 2
         pid = body["prompt_id"]
-        print("已提交 %s: 帧数 %d (%.2f 秒), %dx%d, 末帧 %s, %d 步, seed %d, prompt_id %s"
-              % (args.name, frame_count, frame_count / 24, args.width, args.height, "有" if args.last_frame else "无",
+        print("已提交 %s: 帧数 %d (%.2f 秒), %dx%d, 首帧 %s, 末帧 %s, %d 步, seed %d, prompt_id %s"
+              % (args.name, frame_count, frame_count / 24, args.width, args.height,
+                 "有" if args.first_frame else "无", "有" if args.last_frame else "无",
                  args.steps, args.seed, pid))
     print("提示词 %d 字符" % len(prompt))
 

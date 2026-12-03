@@ -14,10 +14,12 @@
 | orientation | 身体朝向 | enum | 是 | `front` / `three-quarter` / `side` / `back`——身体面对镜头的朝向，与立绘 md 主体段朝向描述一致；出图时由 char-stand-designer 随 `status=10` 写入（motion_spec 校验与 end_pose 文本比对） |
 | motion_tier | 动作档位 | enum | 是 | `S` / `M` / `L`——S 小情绪单部位变化 / M 中等情绪 2~3 部位 / L 强情绪或举手大跨步等大动作；同上由组装产出、出图时写入 |
 | frames | 视频帧数 | int | 是 | 由档位派生（motion_spec.frames_of）：S=39 / M=39 / L=73 / L+保持尾巴=90（2026-12-01 试点对比后 S 定 39）；脚本计算，LLM 不手填。视频生成侧硬用此值 |
-| vibe | 变体调性 | string | 否 | 该变体的情绪调性（1~2 句），供出图把握表情强度与落定姿态；不写台词情境与剧情语境、着装（归 CostumeStyle）、参考图已有的持物、朝向与幅度（归 orientation / motion_tier）。锚点的 vibe 是固定值（建占位时写好） |
+| vibe | 变体调性 | string | 否 | 该变体的情绪调性（1~2 句），供出图把握表情强度与落定姿态，也是选绘判断贴切与否的依据（按 vibe 的语义与台词对照）；不写台词情境与剧情语境、着装（归 CostumeStyle）、参考图已有的持物、朝向与幅度（归 orientation / motion_tier）。锚点的 vibe 是固定值（建占位时写好） |
 | status | 流程状态 | int | 否 | `0` |
 
 **status 枚举**：`0` 待生成 → `10` 待审（图片完成即待审，单轮直推）→ `11` 批准
+
+**变体额度**：每套着装（IllusDesign）下非锚点变体的数量上限按所属 Character 的 `priority` 分档（表见 [Character.md](Character.md) 的 priority 六级表；未评级按 P2）。上限只在选绘兜底建新变体时校验，不按额度备货。**选绘只提需求、建占位**（2026-12-03 用户裁定）：表情变体的需求占位由选绘建（`status=0`，带 `vibe`），锚点占位由 char-illus-designer / event-stager 建；两者的图都由 `char-design` 调度 `char-stand-designer` 出（到待审为止，立绘视频仍由用户直触）。**vibe 是选绘判断贴切与否的依据**：按它的语义与台词对照，`variant_label` 只是显示名（规则见 section-voice-publisher SKILL.md 3b）；同一着装内各变体的 vibe 要在语义上区分得开。
 
 > **历史注记**：`eye / brow / mouth / head_angle / hand / foot` 六个标签字段已于 2026-12-01 退役（双提示词方案：姿势的唯一载体是立绘 md 的落定态姿势段 + 伴生 motion.md，六字段表达不了朝向且与海报式组装耦合）；全部节点已清理。
 

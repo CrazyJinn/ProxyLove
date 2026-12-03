@@ -82,7 +82,7 @@ sequenceDiagram
 | 节点 | 进入待审 | 批准解锁的下游 |
 |------|---------|-----------------|
 | DesignSheet | 图片完成 → 10 | IllusDesign |
-| IllusDesign | 图片完成 → 10（同一次给这套着装 **ensure 锚点占位**：StandingIllustration `static=1`、`variant_label='平静'`，status=0 不出图） | StandingIllustration（选绘沿 SubEvent→appears_as→expands_to 取形象；plot-design 按 uses 边推进立绘——含锚点立绘） |
+| IllusDesign | 图片完成 → 10（同一次给这套着装 **ensure 锚点占位**：StandingIllustration `static=1`、`variant_label='平静'`，status=0 不出图） | StandingIllustration（选绘沿 SubEvent→appears_as→expands_to 取形象，只提需求、建占位；出图由 char-design 按角色推进——含锚点立绘） |
 | StandingIllustration | 图片完成 → 10 | StandingVideo（立绘批准后由 char-stand-video 推进：首帧 = 该着装的锚点立绘，末帧 = 该立绘；调度方待定）；同时作为发布前置（质量确认） |
 | StandingVideo | 绿底原视频完成 → 10（在 dashboard 看原视频批 / 驳） | 图上无下游；批准后由 `standing-video-finish` 抠像并装进 `99_game`（驳回 10→-1 回 `char-stand-video` 重出） |
 | SceneLayer | 图片完成 → 10 | 无下游；作为发布前置 |
@@ -175,7 +175,7 @@ sequenceDiagram
     Note over PD,DB: ⑤ plot-design：写作（不等美术资产——前驱只看叙事素材丰满度）
     U->>PD: plot-design 章节 / section id（完整生产链见 §6）
     PD->>DB: 按 Section→includes→Event→refines→SubEvent→anchored_at/appears_as 取材
-    Note over PD: tabletop 守护进程报结构缺口 → 报缺口退出（用户跑 event-stager / event-ideator 补素材）<br/>立绘上游 IllusDesign≠11 → 报警跳过（美术与写作并行，门控在配音选绘 / 发布）
+    Note over PD: tabletop 守护进程报结构缺口 → 报缺口退出（用户跑 event-stager / event-ideator 补素材）<br/>选绘只提需求、建占位，立绘出图归 char-design（美术与写作并行，门控在发布）
     end
 ```
 
@@ -183,7 +183,7 @@ sequenceDiagram
 
 ## char-design —— 角色美术 + 声音生产链
 
-> **职责**：对角色进行基础设计，包括外貌特征、语言风格、声音、着装。
+> **职责**：对角色进行基础设计，包括外貌特征、语言风格、声音、着装，以及立绘（锚点 + 表情变体——2026-12-03 起选绘只提需求、建占位，出图在这里完成，到待审为止；立绘视频由用户直触）。
 
 ### 节点 → Skill 映射
 
@@ -195,6 +195,7 @@ sequenceDiagram
 | DesignSheet（首版/已有版本推进） | char-design-sheet `<char_id>` | -1/0→10→11 | ✅ |
 | DesignSheet（增量版本，剪发等永久形象变更） | char-design-sheet `<char_id> <base_ds_id> <口述改动>`（图生图：参考版设计图为底，仅变更口述维度，保持同人物脸部一致） | 新建 →10→11 | ✅ |
 | IllusDesign | char-illus-designer `<char_id> [design_sheet]` | -1/0→10→11 | ✅ |
+| StandingIllustration（锚点 + 表情变体，含选绘提的需求占位） | char-stand-designer `<stand_id,…>`（前提：所属 IllusDesign=11；≥2 个 id 批量并发出图，每张 1 次付费出图） | -1/0→10→11 | ✅ |
 
 > **设计图版本链（多版本形象）**：剧情永久外貌变更（如剪发）不改 AppearanceStyle、不改写旧版——以参考版 DesignSheet 为底**图生图新增版本**（`delta_notes` 口述变更 / `active_from` 生效锚点），下游为每 (DesignSheet, CostumeStyle) 组合各建一个 IllusDesign（产物按 ds_id 分目录）；选绘按 active_from 自动取「≤本节叙事位置的最新版本」。⚠️ 修正 `active_from`/`delta_notes` 用 cypher 直改——**勿走 dashboard 编辑器**（会 sync 级联作废该版本全部下游）。
 
@@ -210,18 +211,19 @@ sequenceDiagram
     participant SV as char-voice-design
     participant S3 as char-design-sheet
     participant S4 as char-illus-designer
+    participant S5 as char-stand-designer
 
     U->>A: 角色名 / ID（如"陆择"）
 
     rect rgb(235, 245, 255)
     Note over A,DB: ① 解析 + 只读查全量状态
     A->>DB: MATCH (c:Character{name}) RETURN c.id
-    A->>DB: 变长路径查全部美术+声音节点 status<br/>含 -1/0，禁止过滤（只读）
-    DB-->>A: 本地状态表（5 类节点）
+    A->>DB: 变长路径查全部美术+声音节点 status<br/>含 -1/0，禁止过滤（只读）；立绘另查明细（带上游 IllusDesign 的 status）
+    DB-->>A: 本地状态表（含立绘）
     end
 
     rect rgb(240, 255, 240)
-    Note over A,S4: ② 按依赖顺序逐节点整体委派 Skill
+    Note over A,S5: ② 按依赖顺序逐节点整体委派 Skill
     A->>S1: Skill char-concept-designer char_id
     Note right of S1: 内部三段式：查→组装→MERGE 写 status
     S1-->>A: Appearance/Language → 1
@@ -239,11 +241,15 @@ sequenceDiagram
     Note over A: ⏸ 待审 → 批准 11（见 §2 审批流程）
 
     A->>S4: Skill char-illus-designer char_id 2
-    S4-->>A: IllusDesign → 10 待审<br/>+ 该着装的锚点占位（平静立绘 static=1，status=0；图由 char-stand-designer 出）
+    S4-->>A: IllusDesign → 10 待审<br/>+ 该着装的锚点占位（平静立绘 static=1，status=0）
     Note over A: ⏸ 待审 → 批准 11（见 §2 审批流程）
+
+    A->>S5: Skill char-stand-designer stand_id,…（上游 IllusDesign=11 之后；锚点 + 选绘提的表情变体占位——选绘只提需求，出图在这里完成）
+    S5-->>A: StandingIllustration → 10 待审（批量并发，每张一次付费出图）
+    Note over A: ⏸ 待审 → 批准 11（见 §2 审批流程）；立绘视频归用户直触
     end
 
-    A-->>U: 逐节点汇报 status<br/>终点 IllusDesign = 11
+    A-->>U: 逐节点汇报 status<br/>终点 StandingIllustration = 11
 ```
 
 > **Skill 工具是扁平的**：加载 `char-design-sheet` / `char-illus-designer` 后在其三段式内执行（含调用子 skill `char-prompt-assembler` → `infra-image-generator`）——预期行为；status 由该 skill「保存结果」步统一写入。
@@ -308,9 +314,9 @@ sequenceDiagram
 
 ## plot-design —— 剧情创作生产链
 
-> **唯一职责**：推进**单节**（section id）从小说 → 定稿 → 拆分配音 → 立绘，到该节就绪为止。输入只认 section id（dashboard「推进此节」或用户直呼；以标题指节时先查出唯一 id）。**无章级全量模式**——建章分节由用户直触 `chapter-structurer` 或 dashboard 人工编排，不经 plot-design；BGM 走 scene-design，plot-design 不查不调；**发布不在职责内**——该节就绪即汇报退出，`chapter-publisher` 由用户直触。
+> **唯一职责**：推进**单节**（section id）从跑团草稿 → 定稿 → 拆分配音 → 选绘提需求（立绘出图归 char-design，plot-design 只核对汇报），到该节就绪为止。输入只认 section id（dashboard「推进此节」或用户直呼；以标题指节时先查出唯一 id）。**无章级全量模式**——建章分节由用户直触 `chapter-structurer` 或 dashboard 人工编排，不经 plot-design；BGM 走 scene-design，plot-design 不查不调；**发布不在职责内**——该节就绪即汇报退出，`chapter-publisher` 由用户直触。
 >
-> 创作链（节级）：`tabletop-dialoguer`（守护进程跑团，产跑团草稿.md 并置 sec.status 1→2）→ `chapter-dialoguer`（台词.ink，写 sec.status=10 定稿待审）→ 人工定稿审（批准 11 / 驳回 -1）→ `section-voice-publisher`（拆分进图 + 选绘 + 配音，行 10 待逐句审）→ 立绘按需（uses 边引用）。**该节就绪 = sec.status=11 ∧ 行全 11 ∧ 本节 uses 立绘全 11**。
+> 创作链（节级）：`tabletop-dialoguer`（守护进程跑团，产跑团草稿.md 并置 sec.status 1→2）→ `chapter-dialoguer`（台词.ink，写 sec.status=10 定稿待审）→ 人工定稿审（批准 11 / 驳回 -1）→ `section-voice-publisher`（拆分进图 + 选绘 + 配音，行 10 待逐句审）→ 核对立绘需求（选绘只提需求、建占位；出图归 char-design，plot-design 不出图、只汇报）。**该节剧情侧就绪 = sec.status=11 ∧ 行全 11 ∧ say 行都有 uses 边；该节就绪 = 再加 本节 uses 立绘全 11**。
 
 ### 创作侧四阶段（对应 4 个 skill）
 
@@ -318,10 +324,10 @@ sequenceDiagram
 |------|-------|------|
 | ① 建章分节 | `chapter-structurer`（**用户直触**） | 建 Chapter + 分节建 Section + includes 边（节成员 = 事件物化，时间由成员推导）；零文件产出 |
 | ② 节级跑团草稿 | `tabletop-dialoguer` | 守护进程脚本跑团（`tabletop_runner.py`，实现在工作区 `Harness/tabletop-dialoguer/`、不依赖本仓库）：一次取齐全节快照（骨架/静态包/认知编年史/共同经历，受限视角），角色出演与 DM 判定均为无状态 LLM 调用、journal 可断点续跑 → 产 **跑团草稿.md**（落盘工作区 `Harness/25_剧本/`；拍头 `【场景…｜block】` = 拓扑契约，头部取材指纹 --target tabletop）并置 Section.status 1→2（唯一图写入）；结构缺口拒绝开跑 |
-| ③ 节级定稿 | `chapter-dialoguer` | 从小说提炼台词 → 产 **台词.ink**（人读 ink 方言、机器可解析）；唯一图写入 `SET sec.script_path + sec.status=10`；存量直连节照旧读历史文件 |
-| ④ 拆分+选绘+配音 | `section-voice-publisher` | 拆分对齐进图（幂等）→ LLM 逐句判 emotion / tts_text / 选立绘（portrait_binder 候选与建边，缺变体兜底建）→ Qwen3 逐句克隆 → 行 status=10 待逐句审；母带 = 行 `master_path`，不拷运行时副本 |
+| ③ 节级定稿 | `chapter-dialoguer` | 从跑团草稿打磨台词（指纹自检，stale 回退 tabletop；跑团草稿是唯一创作土壤）→ 产 **台词.ink**（人读 ink 方言、机器可解析）；唯一图写入 `SET sec.script_path + sec.status=10` |
+| ④ 拆分+选绘+配音 | `section-voice-publisher` | 拆分对齐进图（幂等）→ LLM 逐句判 emotion / tts_text / 选立绘（portrait_binder 候选与建边 + 缺口占位 status=0——只提需求，出图归 char-design）→ Qwen3 逐句克隆 → 行 status=10 待逐句审；母带 = 行 `master_path`，不拷运行时副本 |
 
-> **口径**：跑团草稿.md 的产出由 `Section.status` 1→2 标记（1 跑团待消费 / 2 已消费），新鲜度靠指纹；存量 小说.md 仍按文件存在判定（「调度只看 status」的唯一例外）；无草稿/小说且 script_path 有历史值 = 存量直连（跳过草稿段）；sec.status=11 才拆分配音与推立绘（立绘独立于音频门控，上游 IllusDesign≠11 报警跳过不跨链）；tabletop 结构缺口报缺口退出，用户跑 `event-stager` / `event-ideator` 补全后重调。
+> **口径**：跑团草稿.md 的产出由 `Section.status` 1→2 标记（1 跑团待消费 / 2 已消费），新鲜度靠指纹；没有草稿的节先回去跑团（2026-12-03 去除存量小说 / 存量直连两种兼容模式）；sec.status=11 才拆分配音；立绘 plot-design 不出图（2026-12-03 起归 char-design），行全 11 后只核对本节 uses 立绘、把未到 11 的按角色汇报；tabletop 结构缺口报缺口退出，用户跑 `event-stager` / `event-ideator` 补全后重调。
 
 ### 节点 → Skill 映射
 
@@ -333,7 +339,7 @@ sequenceDiagram
 | 跑团草稿.md（节级草稿，纯文件） | `tabletop-dialoguer` | 产出由 Section.status 1→2 标记；新鲜度靠指纹（stale 经编排作废定稿链、置 1 重入跑团管线） | 无 |
 | LineAudio（逐句台词行 ×N） | `section-voice-publisher`（拆分进图 + 配音） | say 行：-1/0→10→11；非音频行拆分即 11 | ✅（逐句审） |
 | LineAudio（音频环境行 op=transition / bed_start） | `ambient-sfx-designer`（plot-design 单节聚焦在配音步之后编排） | sfx / bed 行：0→10→11 | ✅（逐句审） |
-| StandingIllustration | `char-stand-designer`（直调 stand_id） | -1/0→10→11 | ✅ |
+| StandingIllustration | 占位由 `section-voice-publisher` 选绘 apply 建（uses 边 + 缺口 status=0，只提需求）；出图归 `char-design`（char-stand-designer），plot-design 不推进 | 占位 0 →（char-design）10→11 | ✅ |
 | BgmTrack | `bgm-designer`（**scene-design 编排**，plot-design 不查不调） | -1/0→1→2 | 无（手工放入文件夹即合格） |
 
 > `chapter-publisher`（章级发布，不写节点 status）**不在此表**——由用户直接触发，不在 plot-design 职责内。
@@ -348,7 +354,6 @@ sequenceDiagram
     participant NV as tabletop-dialoguer
     participant DG as chapter-dialoguer
     participant SV as section-voice-publisher
-    participant Stand as char-stand-designer
 
     U->>A: section id（dashboard「推进此节」/ 用户直呼）
 
@@ -372,7 +377,7 @@ sequenceDiagram
             A-->>U: 📋 图料缺口清单，请手动跑 event-stager / event-ideator 补全后重调
         end
     end
-    opt 有跑团草稿.md 或存量直连，且（无定稿 ∨ sec.status = -1 ∨ sec.status = 2）（待定稿）
+    opt 有跑团草稿.md，且（无定稿 ∨ sec.status = -1 ∨ sec.status = 2）（待定稿）
         A->>DG: Skill chapter-dialoguer sec_id
         Note right of DG: 入场指纹自检（stale 回退 tabletop）<br/>从草稿打磨台词（场景块照拍头 block 契约、分支照图 Choice）→ 产 台词.ink，写 sec.status=10
         DG-->>A: 定稿待审（sec.status=10；人工微调走定稿编辑器保存即 11 免审）
@@ -382,33 +387,26 @@ sequenceDiagram
     end
     opt sec.status=11（定稿已批）且（无行 ∨ 行未全 11）
         A->>SV: Skill section-voice-publisher sec_id
-        Note right of SV: 拆分对齐进图（幂等）→ 逐句判 emotion / tts_text / 选立绘建 uses 边<br/>→ Qwen3 克隆 + bind-graph 行 status=10（母带 15_声音/）
+        Note right of SV: 拆分对齐进图（幂等）→ 逐句判 emotion / tts_text / 选立绘建 uses 边 + 缺口占位（只提需求，出图归 char-design）<br/>→ Qwen3 克隆 + bind-graph 行 status=10（母带 15_声音/）
         SV-->>A: 待审行 status=10 逐句音频审
         Note over A: ⏸ 逐句音频审（行 10→11，节完成=全部行 11）→ 见 §2 审批流程
     end
     end
 
     rect rgb(255, 240, 245)
-    Note over A,Stand: ③ 立绘（sec.status=11 定稿已批后通用动作，独立于声音门控；<br/>plot-design 按该节台词 uses 边引用直调 char-stand-designer，appears_as 枚举仅提示）
-    loop 每个该节台词 uses 边引用的立绘
-        A->>DB: 查该 stand 上游 IllusDesign.status（只读）
-        DB-->>A: illus_status
-        alt IllusDesign = 11
-            A->>Stand: Skill char-stand-designer stand_id 2
-            Note right of Stand: 基于 IllusDesign 产出立绘变体
-            Stand-->>A: StandingIllustration → 10 待审
-            Note over A: ⏸ 待审 → 11（见 §2 审批流程）
-        else IllusDesign ≠ 11
-            Note over A: 🚨 报警：角色美术链未就绪，跳过该立绘<br/>请人工跑 char-design（plot-design 不跨链）
-        end
+    Note over A,DB: ③ 核对立绘需求（行全 11 后；只汇报不推进——2026-12-03 起选绘只提需求、建占位，出图归 char-design；<br/>appears_as 枚举仅提示）
+    opt ①里带回的 used_pending 非空（本节 uses 立绘有未到 11 的）
+        A->>DB: 查这些立绘的归属（上游 IllusDesign.status + 角色，只读）
+        DB-->>A: 按角色汇总的未就绪立绘清单
+        Note over A: 汇报「立绘需求 N 个待 char-design 完成」<br/>上游 IllusDesign≠11 的一并标出（char-design 会先推进上游）
     end
     end
 
-    opt 该节产物就绪（sec.status=11 ∧ 行全 11）且 本节 uses 立绘全 11（该节就绪）
-        Note over A,U: ✅ 该节就绪——plot-design 到此为止<br/>chapter-publisher 由用户直接触发（不经 plot-design）
+    opt 该节剧情侧就绪（sec.status=11 ∧ 行全 11 ∧ say 行都有 uses 边）
+        Note over A,U: ✅ 剧情侧就绪——plot-design 到此为止；本节 uses 立绘全 11 才算该节就绪<br/>chapter-publisher 由用户直接触发（不经 plot-design），发布前先把立绘交 char-design 出齐
     end
 
-    A-->>U: 汇报该节产物链<br/>小说/定稿/配音/立绘 status + 该节就绪状态
+    A-->>U: 汇报该节产物链<br/>草稿/定稿/配音/环境音 status + 本节 uses 立绘各 status（未到 11 的按角色汇总，交 char-design）+ 该节就绪状态
 ```
 
 ---
@@ -435,7 +433,7 @@ sequenceDiagram
 | bgm-designer | 场景 BGM（scene-design 编排，亦可用户直触） | 缺口自行兜底建 BgmTrack + 生成音乐描述文字给用户 → 用户外部工具手动产 wav 归档 `13_BGM/<bgm_id>/<bgm_id>.wav`（hexid 目录）→ 检测置 2（Scene-has_bgm->BgmTrack 1:1） | BgmTrack vibe/prompt + `13_BGM/<bgm_id>/<bgm_id>.md` 文档 + wav | ✅ |
 | char-design-sheet | ③ 三视图 | 外貌底图设计（参考图图生图：dashboard 上传的真人参考照片 + AppearanceStyle 补充特征，冲突以属性为准） | DesignSheet prompt + 图 | ✅ |
 | char-illus-designer | ④ 立绘设计图（+ 锚点占位） | 着装适配立绘（图生图）；设计图保存后给这套着装**建锚点占位**（`standing_anchor.py ensure`：平静立绘 `static=1`、立绘视频的首帧——只建节点不出图）。认领 stager 建的 IllusDesign 占位不建重复节点；设计图重出时把锚点置 -1 跟着重出。每套着装 1 张付费出图（锚点图归 char-stand-designer） | IllusDesign prompt + 图 + 该着装的锚点占位节点 | ✅ |
-| char-stand-designer | ⑤ 立绘变体 | 表情/动作变体（图生图），stand_id 按需模式（变体需求由 section-voice-publisher 配音判断期选绘兜底建缺口，vibe 含变体调性） | StandingIllustration prompt + 图 | ✅（plot-design 直调） |
+| char-stand-designer | ⑤ 立绘（锚点 + 表情变体） | 表情/动作变体（图生图），stand_id 按需模式（变体需求由 section-voice-publisher 配音判断期选绘兜底建占位——选绘只提需求，vibe 含变体调性；锚点占位由 char-illus-designer 建）；2026-12-03 起由 char-design 按角色调度，到待审为止 | StandingIllustration prompt + 图 | ✅（char-design 调度） |
 | char-stand-video | ⑤′ 立绘视频（生成） | 锚点 → 立绘的首尾帧视频（本机 ComfyUI + MiniMax H3；首帧是该着装的锚点立绘节点 `static=1`——图由 char-stand-designer 出、dashboard 批准（11 才能用），本 skill 只做前置检查、不出任何图）→ 原片自检（在绿底原片上量指标，人带着复查表去批）→ 复查，**到 status=10 为止**，入参立绘 id / 视频 id / 节 id（沿 uses 展开），调度方待定、目前用户直触 | StandingVideo prompt + 绿底原视频 + 原片（帧与视频不入 git） | ✅ |
 | standing-video-finish | ⑤″ 立绘视频（批准之后） | dashboard 批准（10→11）之后：抠像（抠像出来的就是成品帧，不回贴、不替换首尾帧）→ 写 frames_path → 装进正式游戏的雪碧图与清单 → headless 自动检查；顺带把被驳回 / 作废的条目从游戏里下架；入参可选（视频 / 立绘 / 节 id，不给 = 全部），不审批、不改 status | 成品帧 + `99_game/` 立绘动画雪碧图与清单 | ✅（只写 frames_path） |
 | char-prompt-assembler | 纯产出 | 组装角色提示词（四种模式：模式A/A-delta/B/C） | prompt 文件 | ❌ |
@@ -453,8 +451,8 @@ sequenceDiagram
 | Skill | 阶段 | 功能 | 主要产出 | 读写图 / 写 status |
 |-------|------|------|---------|-------------------|
 | chapter-structurer | ① 章级结构（**用户直触**，不经 plot-design） | 建 Chapter + 按情感弧分节建 Section（纯编排容器）+ 各节 `Section-includes->Event`（块 id=scene_id 由 tabletop 现场取用，structurer 不碰块） | Chapter + has_section + Section + includes 边 | ✅ |
-| tabletop-dialoguer | ② 节级跑团草稿（chapter-novelist 已软删 2026-11-20） | 守护进程脚本跑团（工作区 `Harness/tabletop-dialoguer/` 的独立工具，不依赖本仓库）：快照受限视角圈定（includes 成员 + 成员角色认知集内的 Info[has_cognition→about，forms 锚≤拍时刻取最新；无 forms=前史认知] + 名下固有 Info[has_info]），角色出演与 DM 判定为无状态 LLM 调用、journal 可断点续跑 → 产 **跑团草稿.md**（拍头 `【场景…｜block】`=拓扑契约 + 头部取材指纹 --target tabletop） | 工作区 `Harness/25_剧本/ch<NN>/sec<MM>/跑团草稿.md`（创作土壤归 Harness；存量小说.md 的副本也在那里）+ Section.status 1→2（唯一图写入） | —（草稿无人工审） |
-| chapter-dialoguer | ③ 节级定稿 | 从草稿打磨台词（指纹自检，stale 回退 tabletop；存量小说/直连读历史文件）→ 产人读 ink 方言 **台词.ink**（不写演出标注，立绘由配音期选绘判定）；唯一图写入 `SET sec.script_path + sec.status=10` 定稿待审 | `25_剧本/ch<NN>/sec<MM>/台词.ink` + Section 定稿态 | — |
+| tabletop-dialoguer | ② 节级跑团草稿（chapter-novelist 已软删 2026-11-20） | 守护进程脚本跑团（工作区 `Harness/tabletop-dialoguer/` 的独立工具，不依赖本仓库）：快照受限视角圈定（includes 成员 + 成员角色认知集内的 Info[has_cognition→about，forms 锚≤拍时刻取最新；无 forms=前史认知] + 名下固有 Info[has_info]），角色出演与 DM 判定为无状态 LLM 调用、journal 可断点续跑 → 产 **跑团草稿.md**（拍头 `【场景…｜block】`=拓扑契约 + 头部取材指纹 --target tabletop） | 工作区 `Harness/25_剧本/ch<NN>/sec<MM>/跑团草稿.md`（创作土壤归 Harness）+ Section.status 1→2（唯一图写入） | —（草稿无人工审） |
+| chapter-dialoguer | ③ 节级定稿 | 从草稿打磨台词（指纹自检，stale 回退 tabletop；跑团草稿是唯一创作土壤）→ 产人读 ink 方言 **台词.ink**（不写演出标注，立绘由配音期选绘判定）；唯一图写入 `SET sec.script_path + sec.status=10` 定稿待审 | `25_剧本/ch<NN>/sec<MM>/台词.ink` + Section 定稿态 | — |
 | section-voice-publisher | ④ 节级拆分+选绘+配音 | 定稿已批（Section.status=11）：拆分对齐进图（幂等）→ LLM 逐句判 emotion / tts_text / 选立绘（apply 建 uses 边，缺变体兜底建）→ Qwen3 逐句克隆 → bind-graph 行 status=10；母带即产物，运行时副本由发布期收录 | 图逐句行 + uses 选绘边 + 立绘缺口 + `15_声音/` 母带（master_path） | ✅ |
 | ambient-sfx-designer | ⑤ 节级环境音 | 推进单节音频环境行（sfx 点状行走 Freesound CC0 实录检索、bed 音床行走 AudioFly 生成；先落盘试听后写图 ambient_track + status=10；不拷运行时副本——发布期按 status=11 收录） | `15_声音/` sfx / bed 母带 + `15_声音/sfx_raw/SOURCES.md` | ✅ |
 | chapter-publisher | 章级发布（用户直接触发，不经 plot-design） | 全章各节产物就绪（各节 Section.status=11 ∧ 行全 11）时**从图投影**合并 + 立绘/背景/BGM/已批音频（voices+sfx，voice_bundler publish 按 status=11）到运行时 + 补 manifest.voices / chapter_packs | `99_game/` 资源 + manifest | ✅ |
@@ -514,8 +512,8 @@ sequenceDiagram
 │
 ├── 15_声音/                          # TTS 逐句母带（<ch_hexid>/<block_hexid>/<行_hexid>.wav = 图行 master_path；requirements/ venv 锁文件；sfx_raw/ Freesound CC0 登记与素材）
 │
-├── 25_剧本/                          # 定稿产出（节级：dialoguer 出台词.ink；存量小说.md 为旧链产物，其副本归工作区 Harness/25_剧本/；structurer 零文件产出）。跑团草稿.md 由 tabletop 落在工作区 Harness/25_剧本/
-│   ├── ch<NN>/                       # NN=chapter_no：各 sec<MM>/（MM=section_no；小说.md + 台词.ink；历史节另有 outline.md/骨架存档）
+├── 25_剧本/                          # 定稿产出（节级：dialoguer 出台词.ink；structurer 零文件产物）。跑团草稿.md 由 tabletop 落在工作区 Harness/25_剧本/
+│   ├── ch<NN>/                       # NN=chapter_no：各 sec<MM>/（MM=section_no；台词.ink）
 │   └── 自由节/sec<MM>/               # 未组章自由节
 │
 ├── env/                              # 声音链环境（gitignore）：.venv-qwen（Qwen3-TTS）/ .venv-audiofly（AudioFly 声景）

@@ -271,14 +271,26 @@ def current_run(od, node_key=None, root=None):
     return subs[0]
 
 
+def endpoint_set_for(od, node_key=None, root=None):
+    """按 align.json 的 video_mode 返回这一段必留的端点文件集。
+    仅尾帧段（2026-12-03 用户裁定，见执行文档 §10.5）没有锚点首帧，endpoints/ 只有 last_rgba.png + align.json 两件；
+    其余段是三件套（first_rgba.png / last_rgba.png / align.json）。align.json 缺或没写 video_mode 按三件套（更严的一档）处理。"""
+    info = load_json_safe(os.path.join(endpoints_dir(od, node_key, None, root), "align.json"), {}) or {}
+    if info.get("video_mode") == "end_only":
+        return ("last_rgba.png", "align.json")
+    return ENDPOINT_KEEP
+
+
 def products_complete(od, node_key=None, run=None, with_check=False, root=None):
-    """当前版的产物齐不齐：正式目录的 prompt.md / video.mp4，工作区节点目录下的必留三件套（endpoints_dir），
-    加原片目录下恰好一个带帧的子目录、里面有端点五件。不看 frames/——那是批准之后才有的。
+    """当前版的产物齐不齐：正式目录的 prompt.md / video.mp4，工作区节点目录下的必留端点（按 video_mode 取两件/三件套），
+    加原片目录下恰好一个带帧的子目录、里面有对应的端点文件（仅尾帧段三件：last.png + last_rgba.png + align.json；
+    其余五件）。不看 frames/——那是批准之后才有的。
     with_check=True 再要求原片自检报告 raw_check.json 在（写图 status=10 的闸门用：自检没做完的版本不交上去）。
-    试做模式（node_key 为空）时三件套和原片都在试做产物目录 od 下。"""
+    试做模式（node_key 为空）时端点和原片都在试做产物目录 od 下。"""
     if not all(os.path.exists(os.path.join(od, f)) for f in ("prompt.md", "video.mp4")):
         return False
-    if not all(os.path.exists(os.path.join(endpoints_dir(od, node_key, None, root), f)) for f in ENDPOINT_KEEP):
+    keep = endpoint_set_for(od, node_key, root)
+    if not all(os.path.exists(os.path.join(endpoints_dir(od, node_key, None, root), f)) for f in keep):
         return False
     run = run or current_run(od, node_key, root)
     if not run:
@@ -286,7 +298,8 @@ def products_complete(od, node_key=None, run=None, with_check=False, root=None):
     rd = raw_dir(od, node_key, run, root)
     if not frame_files(rd):
         return False
-    if not all(os.path.exists(os.path.join(rd, "endpoints", f)) for f in ENDPOINT_FILES):
+    req_raw = tuple(f for f in ENDPOINT_FILES if f in keep or f == "last.png")
+    if not all(os.path.exists(os.path.join(rd, "endpoints", f)) for f in req_raw):
         return False
     return (not with_check) or os.path.exists(os.path.join(rd, "raw_check.json"))
 

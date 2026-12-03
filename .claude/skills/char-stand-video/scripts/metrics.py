@@ -97,7 +97,7 @@ def endpoint_checks(ref_first, ref_last, first, last, canvas_w=None):
             return None
         dy, dx = common.phase_shift(common.luma_pm(common.to_pm(ref)), common.luma_pm(common.to_pm(frame)))
         if math.hypot(dy, dx) > th["max_shift"]:     # 相位相关只在两张图本来就几乎重合时可信
-            flags.append("%s与端点图的相位相关峰离原点 %.1f px，不可信，按不错位处理" % label)
+            flags.append("%s与端点图的相位相关峰离原点 %.1f px，不可信，按不错位处理" % (label, math.hypot(dy, dx)))
             return 0.0, 0.0
         return dy, dx
     o_last = off(ref_last, last, "末帧")

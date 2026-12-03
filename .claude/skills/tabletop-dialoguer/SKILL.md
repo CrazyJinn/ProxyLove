@@ -69,6 +69,6 @@ python $R materials --section <section_id> > <文件>.json   # 只输出该节�
 
 ## 4. 与本仓库的三处约定
 
-- **草稿路径**：工作区 `Harness/25_剧本/ch<NN>/sec<MM>/跑团草稿.md`（产出物归 Harness）。存量小说.md 的副本也在那棵树下，指纹的新鲜度只扫它；`台词.ink` 不在那里，仍由 chapter-dialoguer 写在本仓库的 `25_剧本/`。拍头 `【场景：…｜block <scene_block_id>】` 行是拓扑契约，文末内部附录由 chapter-dialoguer 剥离。
+- **草稿路径**：工作区 `Harness/25_剧本/ch<NN>/sec<MM>/跑团草稿.md`（产出物归 Harness，跑团草稿是 chapter-dialoguer 的唯一创作土壤）；`台词.ink` 不在那里，仍由 chapter-dialoguer 写在本仓库的 `25_剧本/`。拍头 `【场景：…｜block <scene_block_id>】` 行是拓扑契约，文末内部附录由 chapter-dialoguer 剥离。
 - **取材指纹同源**：本仓库的 `.claude/scripts/fingerprint.py` 与工具里的 `scripts/fingerprint.py` 是同一份代码的两份拷贝，**必须保持字节一致**——改了任何一边都要同步另一边。
 - **状态仓不在本仓库**：在 `Harness/tabletop-dialoguer/.tmp/tabletop/`。本仓库的 `.tmp/` 里没有跑团的东西。

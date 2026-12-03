@@ -1,7 +1,7 @@
 ---
 name: section-voice-publisher
 description: |
-  把单节已批定稿（Section.status=11 的 台词.ink）拆分进图、逐句选立绘并克隆 TTS 语音：script_splitter 拆分对齐（幂等）→ LLM 逐句判 emotion/clone_mode/tts_text 变体 + 选立绘（portrait_binder 候选池与建边，缺变体兜底建缺口）→ Qwen3 Base Voice Clone 逐句克隆（env/.venv-qwen）→ 行级写回 status=10 待审。
+  把单节已批定稿（Section.status=11 的 台词.ink）拆分进图、逐句选立绘并克隆 TTS 语音：script_splitter 拆分对齐（幂等）→ LLM 逐句判 emotion/clone_mode/tts_text 变体 + 选立绘（portrait_binder 候选池与建边，缺变体兜底建 status=0 占位——选绘只提需求，出图归 char-design）→ Qwen3 Base Voice Clone 逐句克隆（env/.venv-qwen）→ 行级写回 status=10 待审。
   母带唯一权威 = 行属性 master_path（15_声音/<ch>/<block>/<行_hexid>.wav）；不拷运行时副本（发布归 chapter-publisher）。
   在单节定稿已批、需要拆分/选绘/配音或重配被驳回/已改句时使用（由 plot-design 单节聚焦触发）。
 argument-hint: <section_id>
@@ -90,7 +90,7 @@ python "${CLAUDE_SKILL_DIR}/scripts/portrait_binder.py" candidates \
   -o '.tmp/portrait-candidates-<stem>-sec<MM>.json'
 ```
 
-`candidates`：对待判 say 行按 (scene_block, who) 查候选立绘——沿 `Section→includes→Event→refines→SubEvent→anchored_at→Scene(块名)` 的事件 `→appears_as→IllusDesign` **直读形象**（版本判定已物化到写边时，读路径零推理、不做 active_from 过滤）再 `→expands_to` 列**已有变体**（含未出图 status<11 的，附 variant_label/status/vibe）。候选里的「平静」（`static=1`）是这套着装的中性站姿锚点、立绘视频的首帧——可以像别的变体一样正常选；新变体不要起名「平静」撞它。**控制者穿透**：who 在本块无 appears_as 授权且存在 `(who)-[:relation {type:'控制', illus}]->(host)` 出边时，直接取边上的 `illus`（穿越者本体造型锚）——穿越者内心独白镜头配穿越者本体立绘，不要求块内授权（穿透记入 warnings）；`chars[who].design_sheet` 带生效版本 `{id, notes}`（notes=形象改动描述，3b 新变体 vibe 须与其对齐）。`lines` 带每行 `current_stand`（现 uses 目标——重配句参考上轮选绘，语义同 clone_mode 初值）。报 `0 行待判` 时**跳过选绘**（3b 不判 stand、3c 跳过）。warnings 里的「无着装 IllusDesign」= 该角色着装链未建**或新形象版本的 IllusDesign 未建**（需 char-illus-designer 传 design_sheet 补），apply 无法为其建边——汇报并继续其他角色。
+`candidates`：对待判 say 行按 (scene_block, who) 查候选立绘——沿 `Section→includes→Event→refines→SubEvent→anchored_at→Scene(块名)` 的事件 `→appears_as→IllusDesign` **直读形象**（版本判定已物化到写边时，读路径零推理、不做 active_from 过滤）再 `→expands_to` 列**已有变体**（含未出图 status<11 的，附 variant_label/status/vibe）。候选里的「平静」（`static=1`）是这套着装的中性站姿锚点、立绘视频的首帧——可以像别的变体一样正常选；新变体不要起名「平静」撞它。**控制者穿透**：who 在本块无 appears_as 授权且存在 `(who)-[:relation {type:'控制', illus}]->(host)` 出边时，直接取边上的 `illus`（穿越者本体造型锚）——穿越者内心独白镜头配穿越者本体立绘，不要求块内授权（穿透记入 warnings）；`chars[who].design_sheet` 带生效版本 `{id, notes}`（notes=形象改动描述，3b 新变体 vibe 须与其对齐）。`lines` 带每行 `current_stand`（现 uses 目标——重配句参考上轮选绘，语义同 clone_mode 初值），以及 `prev_stands` / `next_stands`（同角色在本场景块里前后各两句的 stand，旧到新；`stand: null` = 那一句也待判、还没定——已批但不在本次待判里的行也列）。`chars[who]` 另带额度与冷却适用性：`priority / cap / used / pool / budget_left / cooldown_applies`（含义见 3b 第 4 点的「冷却」「额度」）。候选里缺 vibe 的进 warnings（没有 vibe 判不了贴切与否）。报 `0 行待判` 时**跳过选绘**（3b 不判 stand、3c 跳过）。warnings 里的「无着装 IllusDesign」= 该角色着装链未建**或新形象版本的 IllusDesign 未建**（需 char-illus-designer 传 design_sheet 补），apply 无法为其建边——汇报并继续其他角色。
 
 #### 3b. LLM 逐句判别 emotion + clone_mode + 产 tts_text 变体 + 选立绘（本 skill 的核心判断步骤）
 
@@ -104,13 +104,16 @@ python "${CLAUDE_SKILL_DIR}/scripts/portrait_binder.py" candidates \
    - 判别依据：**迟疑/结巴/喃喃（省略号密集）、强情绪起伏（惊呼/崩溃/嘶喊/狂喜）、句内情绪反差大的句子 → `xvec`；平稳叙述、信息交付、日常应答 → `icl`**。emotion 词表与 clone_mode **不做固定映射**——同为「震惊」，轻讶短句 icl 足够、长嘶喊才需要 xvec；综合文本形态（标点密度/句长/情绪强度）与上下文判定。
    - tasks 项透传的 clone_mode 是**初值**：人工在 dashboard 改过的非缺省值视为意志表达，**除非与语境明显矛盾否则保留**；重配句参考上一轮模式——上轮 icl 被驳回/作废的非平静句优先改判 xvec（反之亦然）。
 
-4. **选立绘（stand）**：为 tasks 里**每个**任务句选一张立绘（`台词.ink` 演出层已与台词分离——选绘在此判定，即使与上一句相同也每句都写）：
-   - **优先复用候选池已有变体**：`"stand": "<stand_id>"`。判据：该句台词氛围 + 前后语境 + 角色情绪走向与哪个 `variant_label`/`vibe` 最贴；重配句参考候选池透传的 `current_stand`（上轮选绘），人工未反对则倾向保持。候选含 status<11（未出图）的也可选——出图由 plot-design 后续推进，不阻塞配音。
-   - **池中无贴切变体（含池空、候选全不搭）→ 提新变体**：`"stand": {"variant_label": "<简短词，字数/词性以 Schema 为准>", "vibe": "<该变体调性一句话：情绪强度/神态/身体张力——写法纪律见 [StandingIllustration.md](../../../00_init/Schema/角色美术/StandingIllustration.md)>"}`。variant_label 避免与候选池已有标签重复（apply 会按标签去重复用已有节点）。**候选池带 `design_sheet.notes`（形象版本改动描述）时，vibe 的发型/形象细节必须与之对齐**——剪发后角色不得写「长发拂动」「拨弄刘海遮眼」等旧形象神态。
-   - **节奏原则**：同一段落情绪内保持同一 stand（不为每句强行换）；情绪转折/强反应处换变体；也不许整节只选一个变体敷衍——变体区分度是立绘表现力来源。
+4. **选立绘（stand）**：为 tasks 里**每个**任务句选一张立绘，每句都写（`台词.ink` 演出层已与台词分离，选绘在此判定）。`uses` 边的含义是**这句台词期间角色所处的姿态**——立绘已是视频，运行时换了 stand 才播、没换就保持；所以默认相邻两句换视频，不换要有理由：
+   - **按 vibe 的语义判贴切，不按标签字面**：候选池每个变体的 `vibe` 是它「表达什么」的唯一描述（情绪基调、强度、神态、身体张力）；`variant_label` 只是 2~4 字的显示名，字面相近不等于意思相近。逐个读候选的 vibe，与这句台词的氛围、强度、神态对照（判别依据：该句台词文本 + 前后对话语境 + 该角色在此刻的情绪走向），选语义最贴的；拿不准标签的意思时以 vibe 为准。**情绪贴切优先**——不为凑「不重复」选情绪不对的变体。已有变体：`"stand": "<stand_id>"`；候选含 status<11（未出图）的也可选——不阻塞配音。**选绘只提需求、建占位**（2026-12-03 用户裁定）：新变体建到 `status=0` 就完事，出图由 `char-design` 按角色完成（plot-design 不出立绘的图）。
+   - **冷却**：同一角色在同一个场景块里，一个 stand 用过之后要隔两句别的 stand 才能再用（X、Y、X 违规；X、Y、Z、X 合规）。候选池每行的 `prev_stands` / `next_stands` 是同角色在本块里前后两句已定的 stand（包括不在本次待判里的），都要避开。换场景块、分支落点重新起算。`cooldown_applies` 为 false 的角色（P3 / P4 这类小池子且没有额度）不受冷却约束，直接选最贴切的。
+   - **凑不出就提新变体**：池里没有贴切又不违规的 → `"stand": {"variant_label": "<简短词，字数/词性以 Schema 为准>", "vibe": "<该变体调性一句话：情绪强度/神态/身体张力——写法纪律见 [StandingIllustration.md](../../../00_init/Schema/角色美术/StandingIllustration.md)>"}`。提之前先逐个对照同着装已有变体的 vibe：语义上已经被覆盖的（同一情绪、同一强度、同一类神态）复用已有的，不另提；新变体的 vibe 要与已有变体在语义上区分得开（情绪不同，或同情绪但强度 / 神态 / 身体张力明显不同）——**同一情绪的不同动作或强度可以提，靠换情绪凑数不行**。新变体要落在该角色的剩余额度 `budget_left` 内。variant_label 避免与候选池已有标签重复（apply 会按标签去重复用已有节点）。**候选池带 `design_sheet.notes`（形象版本改动描述）时，vibe 的发型/形象细节必须与之对齐**——剪发后角色不得写「长发拂动」「拨弄刘海遮眼」等旧形象神态。
+   - **确实无解就声明**：受冷却约束、又凑不出、额度也用完的，给该行写 `"repeat_ok": true`——与同角色上一句相邻的重复，运行时保持不动；隔句的重复会重播。两种都进报告，只在确实无解时写（没构成重复的 `repeat_ok` 会被忽略并记 warning）。**hide 后同 stand 再出场也要声明**：hide 不入图，选绘看到的是相邻重复；运行时槽空过，实际会重播。
+   - **额度**：每套着装的表情变体数上限（不含平静锚点），按角色 priority 分档——P0 15 / P1 10 / P2 7 / P3 2 / P4 1，未评级按 P2（表见 [Character.md](../../../00_init/Schema/角色美术/Character.md)）。上限只在兜底建新变体时校验，不是要补到的数量。
+   - 重配句（单句重配）先看 `prev_stands`：上轮的 stand（`current_stand`）还在冷却窗口内就不能沿用；不在窗口内、氛围也没变的可以沿用。
    - 旁白/narrate 行不选（tasks 只含 say 行）。**任何任务句不得缺 stand 字段**（3c 的 apply 会拒绝整个 tasks）。
 
-**编辑 tasks JSON**（Edit 工具改第 3a 产出的文件）给每个任务项写入 `"emotion": "<词表项>"`、`"tts_text": "<变体>"`、`"stand": "<stand_id 或 {variant_label, vibe}>"`，xvec 句另写 `"clone_mode": "xvec"`（icl 句可省略，bind-graph 归一化缺省 icl）。emotion 仅作图标注与 dashboard 筛选展示（Qwen Base clone 无 instruct 通道，不参与合成参数）；**情绪表达由 tts_text 变体承载，演绎通道由 clone_mode 承载，立绘选择由 uses 边承载**；缺 tts_text 回落原文。
+**编辑 tasks JSON**（Edit 工具改第 3a 产出的文件）给每个任务项写入 `"emotion": "<词表项>"`、`"tts_text": "<变体>"`、`"stand": "<stand_id 或 {variant_label, vibe}>"`，xvec 句另写 `"clone_mode": "xvec"`（icl 句可省略，bind-graph 归一化缺省 icl），确实无解的重复句写 `"repeat_ok": true`。emotion 仅作图标注与 dashboard 筛选展示（Qwen Base clone 无 instruct 通道，不参与合成参数）；**情绪表达由 tts_text 变体承载，演绎通道由 clone_mode 承载，立绘选择由 uses 边承载**；缺 tts_text 回落原文。
 
 > 重生成（被驳回/stale）句也要重判重写——驳回往往因为语气不对（**选绘同理**：氛围变了 stand 也要重判）。
 
@@ -124,8 +127,13 @@ python "${CLAUDE_SKILL_DIR}/scripts/portrait_binder.py" apply \
 
 `apply`（先全量校验后单事务写图）：读 tasks 每项的 `stand` 字段 → ①新变体兜底建（同 IllusDesign 下同 variant_label 已有则**复用**不重建；否则 `StandingIllustration{variant_label, vibe, status=0}` + `expands_to`）②该行旧 uses 边 DELETE 后 `MERGE (l)-[u:uses]->(st) SET u.sync=false`（幂等替换，**不动 status/voice_key**——重选立绘不重配音）。
 
-- 读报告：`lines_bound`（应 = 本轮任务句数）/ `new_variants`（新变体清单——进段 7 汇报，plot-design 后续沿本节 say 行 uses 边推进出图）/ `reused_variants` / `warnings`（跨着装引用、缺 vibe 等，非阻断）。
-- **校验失败**（缺 stand / stand_id 不存在 / 行不属于本节）→ 报告逐条列出坏项且**未写图**，回 3b 补齐 tasks 后重跑 apply（无图副作用）。
+写图之前另有两道校验（冷却与额度），不过就整批拒绝、**未写图**：
+
+- **冷却**：把图上现有的 `uses` 与本批选择合成完整序列检查——同角色在同一个场景块里，stand 用过要隔两句别的才能再用。违规的行必须自己带 `"repeat_ok": true`；单句重配把相邻行弄违规的也算，错归到本批那一行。不受冷却约束的角色（`cooldown` 报告的 `exempt` 清单）跳过。
+- **额度**：建新变体不能把该着装的表情变体数顶过角色 priority 的上限（按标签复用已有节点的不占额度；同批新建的累加着数）。
+
+- 读报告：`lines_bound`（应 = 本轮任务句数）/ `new_variants`（新变体清单——进段 7 汇报；它们是 `status=0` 的需求占位，之后由 `char-design` 按角色出图，plot-design 不出立绘的图）/ `reused_variants` / `repeats_declared` 与 `repeats`（已声明的重复：角色、行、stand、`adjacent` 相邻 / `separated` 隔句）/ `cooldown`（受约束与豁免的角色清单）/ `warnings`（跨着装引用、缺 vibe、多余的 repeat_ok 等，非阻断）。
+- **校验失败**（缺 stand / stand_id 不存在 / 行不属于本节 / 冷却违规未声明 / 超出额度）→ 报告逐条列出坏项（冷却的会指出与哪一行、哪个 stand 重复）且**未写图**，回 3b 改 tasks 后重跑 apply（无图副作用）。**整节首轮选绘报冷却违规是预期内的**——一次把整节排开不容易，按清单回改再跑。
 - 3a 报 `0 行待判` 时本步跳过（无新判断，已建边保持）。
 
 ### 4. 构造单节 profiles.json
@@ -190,7 +198,7 @@ status=10 的行进 dashboard 审批中心「逐句音频审」（按节分组�
 
 ## 汇报
 
-列出：节 script_path、stem、拆分对齐统计（created/updated/deleted/restored/reordered）、本轮挑行统计（待配 N 句，复用保持 M 句）、**选绘统计（建边 N 句 / 新变体 M 清单 / 复用 K——新变体为 status=0 缺口，由 plot-design 按本节 say 行 uses 边推进 char-stand-designer 出图）**、各角色产出 wav 数（`{char: N}`）与**通道分布（icl N / xvec M）**、跳过的角色（无 VoiceDesign 或未就绪）、**failed 清单（char/key/错误）**、bind 的行数、行级 status=10 计数。提示用户去 dashboard 审批中心做逐句音频审。
+列出：节 script_path、stem、拆分对齐统计（created/updated/deleted/restored/reordered）、本轮挑行统计（待配 N 句，复用保持 M 句）、**选绘统计（建边 N 句 / 新变体 M 清单，按角色汇总张数 / 复用 K——新变体是 status=0 的需求占位：选绘只提需求，出图由 `char-design` 按角色完成，汇报里点名哪些角色有待出的立绘 / 声明重复几处、按角色分相邻与隔句——某个角色声明得多就是它的池子不够）**、各角色产出 wav 数（`{char: N}`）与**通道分布（icl N / xvec M）**、跳过的角色（无 VoiceDesign 或未就绪）、**failed 清单（char/key/错误）**、bind 的行数、行级 status=10 计数。提示用户去 dashboard 审批中心做逐句音频审。
 
 ## 参考文档
 

@@ -4,10 +4,11 @@ extends SceneTree
 ##   1) 首次出场 say → 进 ACTION、第 0 帧是雪碧图里的帧（锚点），不淡入；_process 逐帧推进
 ##   2) 播到末尾 → HOLD，停在雪碧图的末帧上（立绘视频不换成静态立绘）；再过几帧仍停着
 ##   3) 别的槽说话（全槽快照里本槽键没变）→ 本槽不动
-##   4) 同一键的下一句 say → ACTION 从第 0 帧重播，并从当前画面淡入（残影可见 → 走完后隐藏）
-##   5) 本槽动作播到一半时别的槽说话 → 本槽不从头重播、贴图被补回当前帧、淡入不中断
+##   4) 同一键的下一句 say → 不重播：仍停在末帧、无残影（2026-12-03 用户裁定「同键保持、换键才播」）；
+##      换键（先换成静态立绘再换回来）→ 从第 0 帧起播、同帧的 line_ready 不二次起播，并从上一张画面淡入（残影可见 → 走完后隐藏）
+##   5) 淡入进行到一半 / 动作播到一半时别的槽说话 → 本槽不重播、贴图被补回当前帧、淡入不中断
 ##   6) 没有动作帧的变体 → 普通静态贴图；清空槽 → 隐藏
-## 旧条目（第 1 帧就是静态图 / hold_last 停末帧）按原来的断言走。
+## 旧条目（第 1 帧就是静态图 / hold_last 停末帧）按原来的断言走：同键每句重播、多组动作逐句轮换。
 ##
 ## 用法（从项目根跑）：
 ##   "D:/godot/Godot_v4.7.1-stable_win64_console.exe" --headless -s <本文件绝对路径> --path 99_game -- <动作键hexid> <无动作的静态键hexid> <角色名>
@@ -108,23 +109,59 @@ func _run() -> void:
 	layer.on_line_ready("say", {"pos": "right", "who": "别的角色", "portrait": static_key})
 	_check(layer.state_of("left") == st.HOLD and tr_l.texture == after_tex, "3) 别的槽说话：本槽保持不动")
 
-	# ── 4) 同一键的下一句 say → 从第 0 帧重播 ──
+	# ── 4) 同一键的下一句 say ──
 	layer.on_line_ready("say", {"pos": "left", "who": who, "portrait": act_key})
-	_check(layer.state_of("left") == st.ACTION and layer.frame_of("left") == 0 and tr_l.texture == first_tex,
-		"4) 同键下一句：ACTION 从第 0 帧重播")
 	if is_fl:
+		_check(layer.state_of("left") == st.HOLD and layer.frame_of("left") == last and tr_l.texture == after_tex
+			and not layer.ghost_visible("left") and absf(tr_l.modulate.a - 1.0) < 0.001,
+			"4) [立绘视频] 同键下一句：不重播，仍停在末帧，无残影")
+		# 换键才播（2026-12-03 用户裁定「同键保持、换键才播」）：先换成静态立绘、再换回动作键。
+		# 同键已不再淡入，原第 4 段的淡入断言挪到换键上；走的也是真实路径——apply_slots 起播，同帧紧跟一句 line_ready
+		layer.apply_slots({"left": left_static, "center": null, "right": right_static})
+		layer.on_line_ready("say", {"pos": "left", "who": who, "portrait": static_key})
+		var prev_tex: Texture2D = tr_l.texture
+		layer.apply_slots({"left": left, "center": null, "right": right_static})      # 键变 → apply_slots 起播 + 淡入
+		layer.on_line_ready("say", {"pos": "left", "who": who, "portrait": act_key})  # 同帧 line_ready → 空操作
+		_check(layer.state_of("left") == st.ACTION and layer.frame_of("left") == 0 and tr_l.texture == first_tex,
+			"4) [立绘视频] 换键：从第 0 帧起播，同帧 line_ready 不二次起播")
 		var fade: float = float(all_alts[0].get("fade", 0.15))
 		if fade > 0.0:
-			_check(layer.ghost_visible("left") and layer.fade_of("left") > 0.0 and absf(tr_l.modulate.a) < 0.001,
-				"4) [立绘视频] 从当前画面淡入：残影可见、主节点透明度 0")
+			var g: TextureRect = layer._ghost["left"]
+			_check(g.visible and g.texture == prev_tex and layer.fade_of("left") > 0.0 and absf(tr_l.modulate.a) < 0.001,
+				"4) [立绘视频] 换键起播：残影是上一张立绘、主节点透明度 0")
 			layer._process(fade + 0.001)
 			_check(not layer.ghost_visible("left") and layer.fade_of("left") == 0.0 and absf(tr_l.modulate.a - 1.0) < 0.001,
 				"4) [立绘视频] 淡入走完：残影隐藏、主节点不透明")
 		else:
 			print("INFO 这一段的 fade=0（硬切），跳过淡入断言")
+	else:
+		_check(layer.state_of("left") == st.ACTION and layer.frame_of("left") == 0 and tr_l.texture == first_tex,
+			"4) [旧条目] 同键下一句：ACTION 从第 0 帧重播")
 
-	# ── 5) 本槽动作播到一半时别的槽说话 ──
-	layer.on_line_ready("say", {"pos": "left", "who": who, "portrait": act_key})
+	# ── 5) 本槽动作进行中（含淡入期间）别的槽说话 ──
+	# 立绘视频同键不重播 → 要本槽重新起播得先让它换键：统一「清槽 → 再出场」
+	for sl_a in layer._nodes.keys():
+		layer._reset_slot(sl_a)
+	if is_fl and float(all_alts[0].get("fade", 0.15)) > 0.0:
+		# 5a) 淡入进行到一半时别的槽说话：淡入不中断、残影还在、本槽不重播（帧号不变）
+		layer.apply_slots({"left": left_static, "center": null, "right": right_static})
+		layer.apply_slots({"left": left, "center": null, "right": right_static})   # 键变 → 起播 + 从静态图淡入
+		layer.on_line_ready("say", {"pos": "left", "who": who, "portrait": act_key})
+		var half: float = float(all_alts[0].get("fade", 0.15)) * 0.5
+		layer._process(half)
+		var a_before: float = tr_l.modulate.a
+		var f_before: int = layer.frame_of("left")
+		layer.apply_slots({"left": left, "center": null, "right": right_static})
+		layer.on_line_ready("say", {"pos": "right", "who": "别的角色", "portrait": static_key})
+		_check(layer.ghost_visible("left") and layer.fade_of("left") > 0.0
+			and absf(tr_l.modulate.a - a_before) < 0.001 and layer.frame_of("left") == f_before,
+			"5) 淡入进行到一半时别的槽说话：淡入不中断、残影还在、本槽不重播")
+		layer._process(half + 0.001)
+		for sl_b in layer._nodes.keys():
+			layer._reset_slot(sl_b)
+	# 5b) 动作播到第 2 帧时别的槽说话
+	layer.apply_slots({"left": left, "center": null, "right": right_static})
+	layer.on_line_ready("say", {"pos": "left", "who": who, "portrait": act_key})   # 立绘视频：空操作；旧条目：重播（仍第 0 帧）
 	layer._process(step)
 	layer._process(step)
 	_check(layer.frame_of("left") == 2, "5) 本槽动作播到第 2 帧")
@@ -132,22 +169,12 @@ func _run() -> void:
 	layer.on_line_ready("say", {"pos": "right", "who": "别的角色", "portrait": static_key})
 	_check(layer.state_of("left") == st.ACTION and layer.frame_of("left") == 2 and tr_l.texture == act_tex[2],
 		"5) 别的槽说话：本槽动作不从头重播、texture 被补回当前帧")
-	# 淡入进行到一半时别的槽说话：淡入不中断、残影还在
-	if is_fl and float(all_alts[0].get("fade", 0.15)) > 0.0:
-		layer.on_line_ready("say", {"pos": "left", "who": who, "portrait": act_key})
-		var half: float = float(all_alts[0]["fade"]) * 0.5
-		layer._process(half)
-		var a_before: float = tr_l.modulate.a
-		layer.apply_slots({"left": left, "center": null, "right": right_static})
-		layer.on_line_ready("say", {"pos": "right", "who": "别的角色", "portrait": static_key})
-		_check(layer.ghost_visible("left") and layer.fade_of("left") > 0.0 and absf(tr_l.modulate.a - a_before) < 0.001,
-			"5) 淡入进行到一半时别的槽说话：淡入不中断、残影还在")
 
 	# ── 6) 同一个键挂了多组动作：逐句轮换 ──
 	grp["list"] = all_alts                                    # 恢复成清单里的全部组
 	for s in layer._nodes.keys():
 		layer._reset_slot(s)
-	if all_alts.size() > 1:
+	if all_alts.size() > 1 and not is_fl:   # 立绘视频条目恒为单组、同键不重播，没有轮换
 		var start: int = (int(grp["cursor"]) + 1) % all_alts.size()      # 下一句 say 会用哪一组
 		var seen: Array = []
 		for i in range(all_alts.size() + 1):
@@ -162,7 +189,7 @@ func _run() -> void:
 		layer.on_line_ready("say", {"pos": "right", "who": "别的角色", "portrait": static_key})
 		_check(layer.alt_of("left") == cur, "6) 别的槽说话不推进轮换")
 	else:
-		print("INFO 该键只有 1 组动作，跳过轮换断言")
+		print("INFO 该键只有 1 组动作（或立绘视频条目恒为单组），跳过轮换断言")
 
 	# ── 7) 无动作帧的变体 → 静态；清空 → 隐藏 ──
 	layer.apply_slots({"left": left_static, "center": null, "right": right_static})

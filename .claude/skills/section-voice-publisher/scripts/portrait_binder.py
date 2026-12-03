@@ -5,12 +5,23 @@ section-voice-publisher 配音判断期的选绘两步（3b 之前的候选、3b
   apply       读 tasks JSON 的 stand 字段 → 新变体兜底建 + uses 边幂等替换
 
 设计约束（00_init/Schema/剧情/边.md uses 边）：
-  - 选绘范围 ⊇ 配音挑行：say 且 status∈{0,-1}，另含 status=10 且无 uses 边的
-    补选绘行（先配音、角色着装链后建的时序坑，链就绪后回头补选绘；配音挑行
-    voice_bundler.collect_graph_tasks 仍只认 {0,-1}，两范围自此不再相同。
-    status=11 已批行不自动纳入——重选须经显式驳回）
+  - 选绘范围 ⊇ 配音挑行：say 且 status∈{0,-1}，另含 status∈{10,11} 且无 uses 边的
+    补选绘行（先配音、角色着装链后建的时序坑，或 hexid 迁移清边后的存量已批行，
+    链就绪后回头补选绘；配音挑行 voice_bundler.collect_graph_tasks 仍只认 {0,-1}，
+    两范围自此不再相同。11 且无 uses 的纳入 = 计划 A′-4 预案（2026-12-03 启用）：
+    apply 只建边不动行 status，已批音频免重审；有 uses 边的 11 行仍不纳入——
+    重选须经显式驳回）
   - 每句 say 行都显式建 uses 边（sync=false）；apply 先全量校验后单事务写，任一项不合法即
     整体拒绝（不写图）——LLM 漏判可补 tasks 后重跑，无图副作用
+  - **uses 的目标 = 这句台词期间角色所处的姿态**（2026-12-03 用户裁定，立绘换成视频之后）：运行时
+    换了目标才播立绘视频、没换就保持。所以选绘主动避开「挨得近的台词重播同一段」，运行时的
+    「同键保持」只做兜底。由此多出两条写图前的校验：
+    **冷却**——同一角色在同一个场景块区间内，一个 stand 用过之后要隔 COOLDOWN 句别的 stand 才能
+    再用；违规必须由该行显式声明（tasks 里的 "repeat_ok": true），否则整批拒绝
+    **额度**——每套着装的表情变体（不含锚点）数有上限，按角色 priority 分档（VARIANT_CAP）；
+    建新变体超过上限即拒绝
+  - 贴切与否按 vibe 的语义判（规则在 SKILL.md 3b，不由本脚本执行）：candidates 给每个候选带 vibe，
+    缺 vibe 的候选记 warning
   - **Event 驱动化**：候选池与 apply 共用同一 IllusDesign 解析——
     `Section→includes→Event→refines→SubEvent→anchored_at→Scene(块名)` 的事件 `→appears_as→IllusDesign`
     直读，零推理；多个终点按 id 字典序取首并记 warning，重跑稳定。原 depicts/wears/
@@ -40,6 +51,13 @@ _SOURCE = "appears_as"
 _POS_CACHE = {}   # section_id → 叙事位置 int 或 None
 _EFF_CACHE = {}   # (section_id, who) → 生效 DesignSheet dict 或 None
 
+# ── 冷却与额度（2026-12-03 用户裁定）────────────────────────
+COOLDOWN = 2               # 同一角色在同一个场景块区间内，一个 stand 用过之后要隔几句别的 stand 才能再用
+REPEAT_FLAG = "repeat_ok"  # tasks 行上显式声明「知道会重复、仍然这么选」的字段
+VARIANT_CAP = {"P0": 15, "P1": 10, "P2": 7, "P3": 2, "P4": 1, "P5": 0}   # 每套着装表情变体上限（不含锚点）；P0 15 与 P1 10 / P2 7 为用户裁定
+CAP_UNRATED = "P2"         # 未评级 / priority 不认识的角色按这一档；表以 00_init/Schema/角色美术/Character.md 为准
+ROWS_LIMIT = 5000          # section_rows 的 LIMIT：取满即报错——截断的行会让冷却静默失效
+
 
 # ── 公共查询 ─────────────────────────────────────────────────
 
@@ -59,12 +77,15 @@ def fetch_section_head(section_id: str) -> dict:
 
 def judgeable_lines(section_id: str) -> list:
     """待判 say 行（选绘范围 = 配音挑行 ∪ 补选绘行）：say ∧ (status∈{0,-1}
-    ∨ (status=10 ∧ 无 uses 边))，按 produces.order。补选绘行 = 已配音待审但
-    选绘期候选池空没建成 uses 边（先配音、着装链后建），链就绪后由此补。"""
+    ∨ (status=10 ∧ 无 uses 边) ∨ (status=11 ∧ 无 uses 边))，按 produces.order。
+    补选绘行 = 已配音但选绘期候选池空没建成 uses 边（先配音、着装链后建，或 hexid
+    迁移清边后的存量已批行），链就绪后由此补——2026-12-03 起 11 且无 uses 的已批行
+    也纳入（计划 A′-4 预案），apply 只建边不动行 status，已批音频免重审。"""
     return _run_cypher(
         "MATCH (sec:Section {id:'" + section_id + "'})-[p:produces]->(l:LineAudio) "
-        "WHERE l.op = 'say' AND (l.status IN [0, -1] "
-        "OR (l.status = 10 AND NOT (l)-[:uses]->())) "
+        # 不写 IN [0, -1]：Cypher 硬约束 13（Memgraph 对 IN + 负数列表 parse 崩）
+        "WHERE l.op = 'say' AND (l.status = 0 OR l.status = -1 "
+        "OR ((l.status = 10 OR l.status = 11) AND NOT (l)-[:uses]->())) "
         "OPTIONAL MATCH (l)-[:uses]->(st:StandingIllustration) "
         "RETURN l.id AS node_id, l.who AS who, l.scene_block_id AS block, l.text AS text, "
         "l.status AS status, st.id AS current_stand ORDER BY p.order"
@@ -177,21 +198,221 @@ def resolve_illus(section_id: str, scene_id: str, who: str, warnings: list) -> t
 
 
 def stands_of_illus(illus_id: str) -> list:
-    """该 IllusDesign 的全部变体（含未出图——LLM 可选，出图由 plot-design 推进）。"""
+    """该 IllusDesign 的全部变体（含未出图——LLM 可选；新变体建到 status=0 即止，只提需求，出图由 char-design 推进）。"""
     return _run_cypher(
         "MATCH (:IllusDesign {id:" + _q(illus_id) + "})-[:expands_to]->(st:StandingIllustration) "
         "RETURN st.id AS id, st.variant_label AS variant_label, st.status AS status, "
-        "st.vibe AS vibe ORDER BY variant_label"
+        "st.vibe AS vibe, coalesce(st.static, 0) AS is_anchor ORDER BY variant_label"
     )
+
+
+
+# ── 冷却与额度 ───────────────────────────────────────────────
+
+def cap_of(priority) -> int:
+    """角色 priority → 每套着装表情变体上限。None / 未评级 / 表里没有的值一律按 CAP_UNRATED。"""
+    return VARIANT_CAP[priority if priority in VARIANT_CAP else CAP_UNRATED]
+
+
+def char_priority(who: str, warnings: list):
+    """角色 priority（按名字直查——本模块里 who 一律是 Character 名；控制者穿透时额度也按 who 本人的档位算）。
+    查不到节点、或节点没有 priority → None（调用方按 CAP_UNRATED 处理）。"""
+    rows = _run_cypher(
+        "MATCH (c:Character {name:" + _q(who) + "}) RETURN c.priority AS priority LIMIT 2"
+    )
+    vals = sorted({r["priority"] for r in rows if r.get("priority")})
+    if len(vals) > 1:
+        warnings.append(f"{who}：同名 Character 的 priority 不一致（{vals}），按字典序取首 {vals[0]}")
+    return vals[0] if vals else None
+
+
+def quota_of(illus_id: str, who: str, warnings: list) -> dict:
+    """某个 (着装, 角色) 的变体额度与冷却适用性 → {priority, cap, used, pool, budget_left, cooldown_applies}
+      pool          这套着装下的全部立绘（含锚点，任何 status）
+      used          其中的表情变体（不含锚点，任何 status——作废待重做的也占着位置）
+      budget_left   cap - used（存量超额时显示截到 0，额度校验按原值）
+      cooldown_applies  冷却是否约束这个角色：池子凑得出「X Y Z X」（pool > COOLDOWN+1）或还有额度可提新变体，
+                        才算有得选；两者都不满足（P3 / P4 的小池子）时豁免——反正避不开，不要求逐句声明
+    没有着装（illus_id 空）→ 一律 0、不约束。"""
+    if not illus_id:
+        return {"priority": None, "cap": 0, "used": 0, "pool": 0, "budget_left": 0, "cooldown_applies": False}
+    priority = char_priority(who, warnings)
+    cap = cap_of(priority)
+    stands = stands_of_illus(illus_id)
+    used = sum(1 for s in stands if not int(s.get("is_anchor") or 0))
+    left = cap - used
+    return {"priority": priority if priority in VARIANT_CAP else CAP_UNRATED, "cap": cap, "used": used,
+            "pool": len(stands), "budget_left": max(0, left),
+            "cooldown_applies": bool(len(stands) > COOLDOWN + 1 or left > 0)}
+
+
+def section_rows(section_id: str, warnings: list) -> list:
+    """本节全部图行（任何 op）按 produces.order →
+    [{node_id, op, who, block, text, ord, stand_id, label}]（stand_id / label 来自现有的 uses 边）。
+    冷却要看「同角色在本块里前后用了什么」，所以取整节的行而不只是待判行；区间边界要看旁白等非 say 行的
+    块 id 变化。一行挂了多条 uses（存量重复边）只留第一条并记 warning。"""
+    rows = _run_cypher(
+        "MATCH (sec:Section {id:" + _q(section_id) + "})-[p:produces]->(l:LineAudio) "
+        "OPTIONAL MATCH (l)-[:uses]->(st:StandingIllustration) "
+        "RETURN l.id AS node_id, l.op AS op, l.who AS who, l.scene_block_id AS block, l.text AS text, "
+        "p.order AS ord, st.id AS stand_id, st.variant_label AS label "
+        "ORDER BY ord LIMIT " + str(ROWS_LIMIT)
+    )
+    if len(rows) >= ROWS_LIMIT:
+        raise RuntimeError(f"Section {section_id} 的图行达到 {ROWS_LIMIT} 条上限——冷却检查需要整节的行，"
+                           f"拒绝在可能被截断的数据上判断")
+    out, seen = [], set()
+    for r in rows:
+        nid = r.get("node_id")
+        if nid in seen:
+            warnings.append(f"行 {nid} 挂了多条 uses 边，冷却检查只按第一条算（忽略 {r.get('stand_id')}）")
+            continue
+        seen.add(nid)
+        out.append(r)
+    return out
+
+
+def split_intervals(rows: list) -> int:
+    """给每行标区间号（原地写 row["interval"]），返回区间数。纯函数。
+    区间 = 舞台上连续的一段：
+      - 任何一行的块 id 变了就开新区间——包括中间只夹着旁白、没有台词的短暂切走（运行时进新块会清空舞台，
+        回来时本来就会重播）；同一个块 id 切走再切回算两个区间；
+      - 分支落点（label 行）也开新区间——线性上挨着它的前一句，玩家未必听过；
+      - hide 不入图，所以 hide 不重置：hide 前后同 stand 再出场会被当成相邻重复（运行时其实会重播），仍要声明。"""
+    n, cur_block = -1, None
+    for r in rows:
+        if n < 0 or r.get("block") != cur_block or r.get("op") == "label":
+            n += 1
+            cur_block = r.get("block")
+        r["interval"] = n
+    return n + 1
+
+
+def _stand_ref(r: dict) -> dict:
+    return {"node_id": r.get("node_id"), "stand": r.get("stand_id"), "label": r.get("label")}
+
+
+def neighbor_stands(rows: list, node_ids) -> dict:
+    """给指定行（待判行）算同角色在本区间内前后各 COOLDOWN 句 say 行的 stand →
+    {node_id: {"before": […], "after": […]}}（旧到新，每项 {node_id, stand, label}）。
+    还没建边的行 stand 为 None——要让 LLM 知道「有这一句、还没定」，而不是当成没有前科。先调 split_intervals。"""
+    want = set(node_ids)
+    groups = {}
+    for r in rows:
+        if r.get("op") == "say":
+            groups.setdefault((r.get("interval"), r.get("who")), []).append(r)
+    out = {}
+    for seq in groups.values():
+        for i, r in enumerate(seq):
+            if r.get("node_id") in want:
+                out[r["node_id"]] = {
+                    "before": [_stand_ref(x) for x in seq[max(0, i - COOLDOWN):i]],
+                    "after": [_stand_ref(x) for x in seq[i + 1:i + 1 + COOLDOWN]],
+                }
+    return out
+
+
+def _chosen_stands(rows: list, planned: list) -> dict:
+    """合成查重用的完整序列：本批（planned）的行用新选择，其余行用图上现有的 uses；没有 stand 的行不进。"""
+    by_node = {p["node_id"]: p for p in planned}
+    chosen = {}
+    for r in rows:
+        if r.get("op") != "say":
+            continue
+        p = by_node.get(r["node_id"])
+        if p is not None:
+            chosen[r["node_id"]] = {"stand": p["stand_id"], "label": p["label"],
+                                    "task": True, "repeat": p["repeat"]}
+        elif r.get("stand_id"):
+            chosen[r["node_id"]] = {"stand": r["stand_id"], "label": r.get("label") or "",
+                                    "task": False, "repeat": False}
+    return chosen
+
+
+def cooldown_violations(rows: list, chosen: dict, applies: dict) -> tuple:
+    """冷却查重。纯函数。
+    rows     已标 interval 的整节行（section_rows + split_intervals）
+    chosen   {node_id: {stand, label, task, repeat}} 合成后的完整序列（_chosen_stands）
+    applies  {(block, who): 是否受冷却约束}（quota_of 的 cooldown_applies）
+    → (errors, declared, used_flags)
+      errors     未声明的违规，已写成给 LLM 看的句子
+      declared   [{who, node_id, stand, label, kind}] 已声明的重复；kind = adjacent（与同角色上一句相邻）
+                 / separated（隔句重播）
+      used_flags 哪些本批行的 repeat_ok 真的起了作用（没用上的由调用方记 warning）
+
+    判定：同一角色在同一个区间内，一句的 stand 与它前面 COOLDOWN 句「有 stand 的」里任何一句相同即违规。
+      本批的行违规      → 必须自己声明；
+      不在本批的行违规  → 只有窗口里有「本批没声明的行」时才算这次的错（单句重配不能把相邻行弄违规），
+                          全由已声明的本批行引起则放行、计入报告；
+      两头都不在本批    → 存量重复，不归本次管。"""
+    groups = {}
+    for r in rows:
+        if r.get("op") == "say":
+            groups.setdefault((r.get("interval"), r.get("who")), []).append(r)
+    errors, declared, used = [], [], set()
+
+    def _judge(who, cur, hits, prev):
+        adjacent = any(p["node"] == prev["node"] for p in hits)
+        if cur["task"]:
+            if not cur["repeat"]:
+                others = "、".join(f"行 {p['node']}（{p['label']}）" for p in hits)
+                errors.append(
+                    f"行 {cur['node']}（{who}：{cur['text']}…）选「{cur['label']}」，与同角色前面的 {others} "
+                    f"在冷却窗口内重复（一个 stand 用过要隔 {COOLDOWN} 句别的才能再用）"
+                    f"——换一个 stand、在额度内提新变体，或给该行写 \"{REPEAT_FLAG}\": true")
+                return
+            declared.append({"who": who, "node_id": cur["node"], "stand": cur["stand"],
+                             "label": cur["label"], "kind": "adjacent" if adjacent else "separated"})
+            used.add(cur["node"])
+            return
+        culprits = [p for p in hits if p["task"] and not p["repeat"]]
+        if culprits:
+            ids = "、".join(f"行 {p['node']}" for p in culprits)
+            errors.append(
+                f"{ids} 的选择让同角色后面的行 {cur['node']}（{who}：{cur['text']}…）在冷却窗口内重复"
+                f"「{cur['label']}」（运行时会重播同一段视频）——换一个 stand，或给{ids}写 \"{REPEAT_FLAG}\": true")
+            return
+        for p in hits:
+            if p["task"]:      # 全由已声明的本批行引起：放行，记在那行头上
+                entry = {"who": who, "node_id": p["node"], "stand": p["stand"], "label": p["label"],
+                         "kind": "adjacent" if adjacent else "separated"}
+                if entry not in declared:
+                    declared.append(entry)
+                used.add(p["node"])
+
+    for (_iv, who), seq in groups.items():
+        if not applies.get((seq[0].get("block"), who), False):
+            continue
+        recent = []      # 本角色在本区间内最近的 COOLDOWN 句「有 stand 的」行
+        for r in seq:
+            c = chosen.get(r["node_id"])
+            if c is None:
+                continue
+            cur = {"node": r["node_id"], "text": (r.get("text") or "")[:20], **c}
+            hits = [p for p in recent if p["stand"] == cur["stand"]]
+            if hits:
+                _judge(who, cur, hits, recent[-1])
+            recent.append(cur)
+            if len(recent) > COOLDOWN:
+                recent.pop(0)
+    return errors, declared, used
 
 
 # ── candidates：候选池 ────────────────────────────────────────
 
 def build_candidates(section_id: str) -> dict:
-    """待判行 + 每 (block, who) 候选立绘池 → JSON dict（供 3b LLM 读）。"""
+    """待判行 + 每 (block, who) 候选立绘池 → JSON dict（供 3b LLM 读）。
+    2026-12-03 起多带三类上下文：每行的 prev_stands / next_stands（同角色在本块里前后两句的 stand）、
+    每个角色的额度与冷却适用性、顶层的 cooldown 说明。"""
     fetch_section_head(section_id)
     warnings = []
     lines = judgeable_lines(section_id)
+    rows = section_rows(section_id, warnings)
+    split_intervals(rows)
+    near = neighbor_stands(rows, [l["node_id"] for l in lines])
+    for l in lines:
+        l["prev_stands"] = near.get(l["node_id"], {}).get("before", [])
+        l["next_stands"] = near.get(l["node_id"], {}).get("after", [])
 
     scenes = {}
     for block in dict.fromkeys(l.get("block") for l in lines):  # 保序去重（block=scene_id）
@@ -202,14 +423,21 @@ def build_candidates(section_id: str) -> dict:
             if not illus_id:
                 warnings.append(f"{block}/{who}：无着装 IllusDesign（该场景事件无 appears_as "
                                 f"或角色未 involved）——apply 无法建边，需补 appears_as（E1）或先补角色着装链")
+            for s in stands:
+                if not (s.get("vibe") or "").strip():
+                    # 选绘按 vibe 的语义判贴切与否（SKILL.md 3b）：没有 vibe 的候选 LLM 判不了
+                    warnings.append(f"{block}/{who}：候选「{s.get('variant_label')}」缺 vibe——选绘按 vibe 的语义"
+                                    f"判断贴切与否，没有 vibe 判不了，出图前先补")
             entry = {"illus_id": illus_id, "illus_source": source, "stands": stands}
             eff = _effective_ds(section_id, who, warnings)   # 已缓存，取生效形象供 LLM 对齐
             if eff:
                 entry["design_sheet"] = eff                  # {"id","notes"}——剪发后形象以 notes 为准
+            entry.update(quota_of(illus_id, who, warnings))   # priority / cap / used / pool / budget_left / cooldown_applies
             chars[who] = entry
         scenes[block] = {"scene_id": block or "", "chars": chars}
 
     return {"section_id": section_id,
+            "cooldown": {"window": COOLDOWN, "declare": REPEAT_FLAG},
             "scenes": scenes, "lines": lines, "warnings": warnings}
 
 
@@ -240,22 +468,73 @@ def _lookup_stand(stand_id: str) -> dict:
     return rows[0] if rows else {}
 
 
+def _quotas_for(section_id: str, planned: list, resolve_cache: dict, warnings: list) -> dict:
+    """planned 涉及的每个 (块, 角色) 的额度与冷却适用性 → {(block, who): quota_of(...)}；同一组合只解析一次。"""
+    quotas = {}
+    for p in planned:
+        k = (p["scene_name"], p["who"])
+        if k not in quotas:
+            if k not in resolve_cache:
+                resolve_cache[k] = resolve_illus(section_id, p["scene_name"], p["who"], warnings)
+            quotas[k] = quota_of(resolve_cache[k][0], p["who"], warnings)
+    return quotas
+
+
+def _quota_errors(new_nodes: dict, planned: list, quotas: dict) -> list:
+    """本批真要新建的变体不能把该着装的表情变体数顶过上限。
+    new_nodes: 变体 id → (提出它的行, IllusDesign, 标签)；同一着装下本批新建的累加着数。"""
+    by_illus = {}
+    for sid, (node_id, illus_id, label) in new_nodes.items():
+        by_illus.setdefault(illus_id, []).append((node_id, label))
+    first = {p["node_id"]: p for p in planned}
+    errs = []
+    for illus_id, news in by_illus.items():
+        p = first[news[0][0]]
+        q = quotas[(p["scene_name"], p["who"])]
+        if q["used"] + len(news) > q["cap"]:
+            ids = "、".join(f"行 {n}" for n, _l in news)
+            labels = "、".join(f"「{l}」" for _n, l in news)
+            errs.append(
+                f"{ids}：新变体 {labels} 超出额度——{p['who']}（{q['priority']}）这套着装的表情变体已有 "
+                f"{q['used']} 个，上限 {q['cap']}，本批还要新建 {len(news)} 个——改选已有变体"
+                f"（按标签复用已有节点的不占额度），或给该行写 \"{REPEAT_FLAG}\": true")
+    return errs
+
+
+def _cooldown_report(quotas: dict) -> dict:
+    """报告用：哪些 (块, 角色) 受冷却约束、哪些豁免及原因。"""
+    applies, exempt = [], []
+    for (block, who), q in quotas.items():
+        row = {"block": block, "who": who, "priority": q["priority"], "cap": q["cap"],
+               "used": q["used"], "budget_left": q["budget_left"]}
+        if q["cooldown_applies"]:
+            applies.append(row)
+        else:
+            row["reason"] = ("无着装 IllusDesign" if not q["pool"] else
+                             f"池子只有 {q['pool']} 张（含锚点）且没有剩余额度，避不开重复")
+            exempt.append(row)
+    return {"window": COOLDOWN, "applies": applies, "exempt": exempt}
+
+
 def build_actions(section_id: str, tasks: dict, warnings: list) -> tuple:
-    """tasks + 候选解析 → (cypher 语句列表, 报告 dict)。校验失败 raise ValueError（一次列出全部坏项）。"""
+    """tasks + 候选解析 → (cypher 语句列表, 报告 dict)。校验失败 raise ValueError（一次列出全部坏项）。
+    校验分两段，都在写图之前：①原有的逐项校验（缺 stand / stand 不存在 / 行不属于本节）；
+    ②额度（建新变体不超上限）与冷却（同角色挨得近的台词不重用同一个 stand，除非声明 repeat_ok）。"""
     fetch_section_head(section_id)
     judgeable = {l["node_id"]: l for l in judgeable_lines(section_id)}
     items = _flat_tasks(tasks)
 
     errors = []
-    planned = []       # [{node_id, line, stand_id, new_variant?, who, scene_name, illus_id}]
+    planned = []       # [{node_id, line, stand_id, label, repeat, new_variant?, who, scene_name, illus_id}]
     label_cache = {}   # (illus_id, label) → stand_id（同组合多句复用同一新变体）
     resolve_cache = {}  # (scene_name, who) → (illus_id, source)
+    new_nodes = {}     # 本批真要新建的变体 id → (提出它的行, IllusDesign, 标签)——额度按它数
     for item in items:
         node_id = item.get("node_id")
         line = judgeable.get(node_id)
         if line is None:
             errors.append(f"行 {node_id}：不属于本节待判 say 行（不存在 / 非 say / "
-                          f"status∉{{0,-1}} 且非 10 无 uses 补选绘行）")
+                          f"status∉{{0,-1}} 且非 10/11 无 uses 补选绘行）")
             continue
         stand = item.get("stand")
         if stand is None or stand == "":
@@ -264,6 +543,10 @@ def build_actions(section_id: str, tasks: dict, warnings: list) -> tuple:
         who = line.get("who") or ""
         block = line.get("block") or ""
         scene_name = block or ""  # 块 id（scene_id），id 直连解析
+        repeat = item.get(REPEAT_FLAG, False)
+        if not isinstance(repeat, bool):
+            errors.append(f"行 {node_id}：{REPEAT_FLAG} 须为 true / false")
+            continue
 
         def _resolve():
             if (scene_name, who) not in resolve_cache:
@@ -283,7 +566,8 @@ def build_actions(section_id: str, tasks: dict, warnings: list) -> tuple:
                                     f"{hit['illus_id']}，与 {block}/{who} 候选 {cand_id} 不同"
                                     f"（跨着装/形象版本引用，已放行）")
             planned.append({"node_id": node_id, "stand_id": stand, "who": who,
-                            "scene_name": scene_name, "illus_id": hit.get("illus_id") or ""})
+                            "scene_name": scene_name, "illus_id": hit.get("illus_id") or "",
+                            "label": hit.get("variant_label") or "", "repeat": repeat})
         elif isinstance(stand, dict):
             label = (stand.get("variant_label") or "").strip()
             if not (2 <= len(label) <= 24):
@@ -299,20 +583,39 @@ def build_actions(section_id: str, tasks: dict, warnings: list) -> tuple:
             if cache_key not in label_cache:
                 existing = _find_existing_stand(illus_id, label)
                 label_cache[cache_key] = existing or _GEN.next_id_hexid()
+                if existing is None:   # 真要新建的变体才占额度（按标签复用已有节点的不占）
+                    new_nodes[label_cache[cache_key]] = (node_id, illus_id, label)
             planned.append({"node_id": node_id, "stand_id": label_cache[cache_key],
                             "new_variant": {"id": label_cache[cache_key], "variant_label": label,
                                             "vibe": (stand.get("vibe") or stand.get("description") or "").strip()},
-                            "who": who, "scene_name": scene_name, "illus_id": illus_id})
+                            "who": who, "scene_name": scene_name, "illus_id": illus_id,
+                            "label": label, "repeat": repeat})
         else:
             errors.append(f"行 {node_id}：stand 须为 stand_id 字符串或 {{variant_label, vibe}} 对象")
 
     if errors:
         raise ValueError("tasks 校验失败（未写图，补齐后重跑）：\n  - " + "\n  - ".join(errors))
 
+    # ── 额度与冷却：同样在写图之前，一次列出全部问题 ──
+    quotas = _quotas_for(section_id, planned, resolve_cache, warnings)
+    quota_errs = _quota_errors(new_nodes, planned, quotas)
+    rows = section_rows(section_id, warnings)
+    split_intervals(rows)
+    cd_errs, declared, used_flags = cooldown_violations(
+        rows, _chosen_stands(rows, planned),
+        {k: q["cooldown_applies"] for k, q in quotas.items()})
+    if quota_errs or cd_errs:
+        raise ValueError("选绘校验失败（未写图，按清单回 3b 改 tasks 后重跑）：\n  - "
+                         + "\n  - ".join(quota_errs + cd_errs))
+    for p in planned:
+        if p["repeat"] and p["node_id"] not in used_flags:
+            warnings.append(f"行 {p['node_id']}：写了 {REPEAT_FLAG} 但没构成冷却窗口内的重复（多余，忽略）")
+
     stmts = []
     report = {"counts": {"lines_bound": 0, "new_variants": 0, "reused_variants": 0,
-                         "uses_replaced": 0},
-              "new_variants": [], "warnings": warnings}
+                         "uses_replaced": 0, "repeats_declared": len(declared)},
+              "new_variants": [], "warnings": warnings,
+              "repeats": declared, "cooldown": _cooldown_report(quotas)}
     built_ids = set()   # 已产建节点语句的新变体 id（同 (illus,label) 多句只建一次）
     for p in planned:
         nv = p.get("new_variant")
@@ -397,7 +700,7 @@ def main(argv=None) -> int:
             print(json.dumps(report, ensure_ascii=False, indent=2))
             c = report["counts"]
             print(f"OK: lines_bound={c['lines_bound']} new_variants={c['new_variants']} "
-                  f"reused_variants={c['reused_variants']}",
+                  f"reused_variants={c['reused_variants']} repeats_declared={c['repeats_declared']}",
                   file=sys.stderr)
     except (ValueError, RuntimeError, OSError, json.JSONDecodeError) as e:
         sys.stderr.write(f"选绘失败: {e}\n")
