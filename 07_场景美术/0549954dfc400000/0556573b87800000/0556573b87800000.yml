@@ -1,0 +1,177 @@
+# Room DSL v3 —— 电影院·门口
+# 真源文件:改这里,图节点字段是编译投影(不一致=图落后,重新编译落图)
+# 坐标:米;原点=空间地面中心;X右 Y上 Z朝入口(+Z);rot单位度
+# 粒度:只建不移动的固定大件;可移动小物不建几何,其表现写入图 Scene.deco
+# 文字归图:deco/atmosphere/time_of_day 等 Scene 文字字段在图节点(本文件 scene 条目只留 camera/lights/objects_delta)
+location:
+  id: 0549954dfc400000
+  name: 电影院
+  description: 城区商业综合体里的多厅影城，散场可步行至江边
+room:
+  floor:
+  - 8.0
+  - 5.5
+  height: 3.6
+  wall_color: '#4a4a54'
+  floor_color: '#3c3c46'
+  door:
+    side: z+
+    pos:
+    - 0.0
+    - 0.0
+    - 2.74
+    size:
+    - 3.6
+    - 2.8
+    name: 影城入口玻璃门
+    desc: 玻璃双开大门，门外是商业综合体走廊
+  windows:
+  - id: passage_halls
+    name: 影厅通道口
+    pos:
+    - 0.0
+    - 1.3
+    - -2.74
+    size:
+    - 3.2
+    - 2.6
+    desc: 通往各放映厅的通道口，通道顶灯带常亮
+  deco: 深色墙地的影城门厅，冷白灯箱与暖色柜身灯带，入口玻璃门正对影厅通道口
+  floor_material: 瓷砖
+  wall_material: 金属
+objects:
+- id: ticket_gate
+  spot: 门口
+  name: 检票闸机
+  type: box
+  pos:
+  - 0.0
+  - 0.5
+  - -2.45
+  size:
+  - 3.2
+  - 1.0
+  - 0.4
+  rot:
+  - 0
+  - 0
+  - 0
+  color: '#2b2b33'
+  material: 金属
+  desc: 贴后墙通道口前的双通道自动检票闸机，机身高光黑，翼门收在两侧
+- id: concession_counter
+  spot: 门口
+  name: 卖品柜台
+  type: box
+  pos:
+  - -3.65
+  - 0.55
+  - -1.7
+  size:
+  - 0.7
+  - 1.1
+  - 1.6
+  rot:
+  - 0
+  - 0
+  - 0
+  color: '#7a2e35'
+  material: 原木
+  desc: 贴西墙的卖品柜台，台后爆米花机与饮料机，柜身暖光灯带
+- id: ticket_kiosk
+  spot: 门口
+  name: 自助取票机
+  type: box
+  pos:
+  - 3.65
+  - 0.95
+  - -1.95
+  size:
+  - 0.7
+  - 1.9
+  - 1.1
+  rot:
+  - 0
+  - 0
+  - 0
+  color: '#1f1f26'
+  material: 金属
+  desc: 贴东墙的自助取票机，黑色机身亮着触摸屏
+- id: poster_left
+  spot: 门口
+  name: 海报灯箱·左
+  type: plane
+  pos:
+  - -2.75
+  - 1.7
+  - -2.74
+  size:
+  - 1.5
+  - 2.4
+  rot:
+  - 0
+  - 0
+  - 0
+  color: '#c9d4e0'
+  material: 玻璃
+  desc: 后墙通道口侧边的立式海报灯箱，冷白灯箱膜上映着影片海报
+- id: poster_right
+  spot: 门口
+  name: 海报灯箱·右
+  type: plane
+  pos:
+  - 2.75
+  - 1.7
+  - -2.74
+  size:
+  - 1.5
+  - 2.4
+  rot:
+  - 0
+  - 0
+  - 0
+  color: '#c9d4e0'
+  material: 玻璃
+  desc: 后墙通道口另一侧的立式海报灯箱，冷白灯箱膜上映着影片海报
+scenes:
+- id: entrance_gate
+  scene_id: 0556573b8d800000
+  scene_name: 电影院-门口
+  spot: 门口
+  camera:
+    pos:
+    - 0.0
+    - 1.55
+    - 2.3
+    look_at:
+    - 0.0
+    - 1.35
+    - -2.0
+    fov: 66
+  lights:
+  - type: point
+    pos:
+    - 0.0
+    - 3.3
+    - 0.0
+    color: '#ffffff'
+    intensity: 2.4
+  - type: point
+    pos:
+    - 0.0
+    - 3.1
+    - -2.2
+    color: '#eaf2ff'
+    intensity: 1.6
+  - type: ambient
+    pos:
+    - 0.0
+    - 2.0
+    - 0.0
+    color: '#57534d'
+    intensity: 0.3
+  objects_delta:
+    add: []
+    remove: []
+    replace: []
+  text_passthrough: []

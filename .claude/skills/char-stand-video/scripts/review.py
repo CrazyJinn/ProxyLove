@@ -17,6 +17,8 @@
 # 判定（自动指标只做初筛，最后要人看预览）：
 #   红  末帧与立绘不够像（末帧是游戏里停住的画面：颜色平均差 > 14 / 交并比 < 0.96 / 人物高度差 > 1.5% / 脚底线差 > 3 px）
 #       / 首帧残余错位 > 1.5 px（人物整体漂了）/ 任一帧贴到画布边 / 途中脚底比首尾两头都低 20 px 以上
+#       / 动作不是逐帧在变（运动段里空转帧 ≥ 3 帧且占三成以上，或隔帧比 ≥ 0.60；2026-12-07 加，表里多一列「空转帧」，
+#         生成时批跑已为它自动换种子重出过，复查时仍标红 = 重出后没好，要人定）
 #   看  结尾还在动（末 3 帧平均帧间差 > 4）/ 首帧残余错位 > 0.5 px / 头顶起伏大 / 内容离画布边不到 8 px / 途中腾空 > 6 px / 对齐口径是 eye（举手立绘）
 #       / 原片自检阶段末帧色差离门槛不到 2 级（见 RAW_EST_TOL）
 # 每段要读几十张 PNG、算十几秒，所以默认多进程并行（--jobs）。
@@ -136,6 +138,7 @@ def judge(c, root):
          "last_feet_dy": last.get("feet_dy"),
          "first_rgb_mean": first.get("rgb_mean"), "first_iou": first.get("iou"),
          "residual": m0["shift"].get("residual_px"), "tail": m0["tail_mean"],
+         "stepping": m0.get("stepping"),          # 空转帧 / 隔帧比（metrics.stepping）：动作是不是逐帧在变
          "bottom": m0["bottom_y_min_max"], "top": m0["top_y_min_max"],
          "edge": None, "flags": list(m0["flags"] or [])}
     bb = [d["bbox"] for d in det if d.get("bbox")]
@@ -144,6 +147,8 @@ def judge(c, root):
                      "bottom": H - 1 - max(b[3] for b in bb)}
     hints = list(m["flags"])
     red = False
+    if (m["stepping"] or {}).get("flagged"):      # 动作不是逐帧在变：每隔一两帧才换姿势，看着卡（提示已在 flags 里）
+        red = True
     if _last_unlike(last, th["last_like"]):
         red = True
         if not any("末帧" in h for h in hints):
@@ -224,6 +229,12 @@ def mid_str(m):
         len(mid), nears.count("first"), nears.count("last"), worst)
 
 
+def step_str(m):
+    """复查表「空转帧」一列：空转帧数 / 运动段帧数（metrics.stepping；标红的原因在提示里）。"""
+    st = m.get("stepping") or {}
+    return "%d/%d" % (st.get("repeats", 0), st.get("window_frames", 0))
+
+
 def sheet_row(c, level, m, hints, root, cw, font):
     """总览图的一行：左边写判定与提示，右边抽 6 帧。还没抠像的段用原片帧（键色底），照样能看出动作路径。"""
     W, H = m.get("canvas") or [1024, 1664]
@@ -259,13 +270,13 @@ def cmd_review(args, root):
     todo = [(i, c) for i, c in enumerate(plan["clips"], 1) if not only or c["key"].lower() in only]
     results = judge_many([c for _, c in todo], root, args.jobs) if todo else []
     rows = []
-    head = "%-3s %-5s %-8s %-6s %-22s %-5s %-8s %-8s %-8s %-7s %-7s %-5s %s"
-    print(head % ("#", "判定", "角色", "变体", "运行名", "帧", "末帧色差", "交并比", "残余px", "脚底漂", "末3帧", "口径", "提示"))
+    head = "%-3s %-5s %-8s %-6s %-22s %-5s %-8s %-8s %-8s %-7s %-7s %-8s %-5s %s"
+    print(head % ("#", "判定", "角色", "变体", "运行名", "帧", "末帧色差", "交并比", "残余px", "脚底漂", "末3帧", "空转帧", "口径", "提示"))
     for (i, c), (level, m, hints) in zip(todo, results):
         if level == "none":
             continue
         if level == "error":
-            print(head % (i, "出错", c["who"], c["variant"], "-", "-", "-", "-", "-", "-", "-", "", m.get("error", "")[:160]))
+            print(head % (i, "出错", c["who"], c["variant"], "-", "-", "-", "-", "-", "-", "-", "-", "", m.get("error", "")[:160]))
             rows.append((i, c, level, m, hints))
             continue
         m["_i"] = i
@@ -273,7 +284,8 @@ def cmd_review(args, root):
         print(head % (
             i, {"ok": "OK", "look": "看", "red": "红", "error": "出错"}.get(level, level), c["who"], c["variant"], m["run"], m["frames"],
             m["last_rgb_mean"], m["last_iou"], m["residual"],
-            (m["bottom"][1] - m["bottom"][0]) if m["bottom"] else "-", m["tail"], m["mode"] or "", note(m) + mid_str(m) + "；".join(hints)))
+            (m["bottom"][1] - m["bottom"][0]) if m["bottom"] else "-", m["tail"], step_str(m), m["mode"] or "",
+            note(m) + mid_str(m) + "；".join(hints)))
     n = {"ok": 0, "look": 0, "red": 0, "error": 0}
     for _, _, level, _, _ in rows:
         n[level] = n.get(level, 0) + 1

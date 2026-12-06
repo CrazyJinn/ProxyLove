@@ -301,6 +301,16 @@ def _decay(intensity: str, delta: int, h: int) -> tuple[float, int, str]:
     return r, f, allow
 
 
+def _strong_first(e: tuple) -> tuple:
+    """消费点排序键：位次升序，同位次 E 在前（取首个 = 下一个消费点里最强的那份）。"""
+    return (e[0], 0 if e[2] == "E" else 1, e[1])
+
+
+def _strong_last(e: tuple) -> tuple:
+    """消费点排序键：位次升序，同位次 E 在后（取末个 = 最近一次消费里最强的那份）。"""
+    return (e[0], 1 if e[2] == "E" else 0, e[1])
+
+
 def _gate_next_consumption(rows: list[dict], ids: dict[str, str], root: str, at: str) -> list[str]:
     """落盘硬门禁(乱序写作防护):本节取用的每条 info,按 prior=(本节,标记强度)重算
     节号序中**下一个已写消费节**的档位(most_recent_wins 使回填的影响半径恒为 1),
@@ -319,7 +329,8 @@ def _gate_next_consumption(rows: list[dict], ids: dict[str, str], root: str, at:
         h = H_BY_KL.get(int(kl)) if (kl is not None and str(kl).strip().lstrip("-").isdigit()) else None
         if h is None:
             continue  # kl 缺失/非法按无限制,同 freshness
-        nexts = sorted((k, p, i) for k, p, i in events.get(sid, []) if k > at_key)
+        # 同一位次可能有多份草稿（按事件出稿后同一节里的事件共用节位次）：取最强的一份（有 E 则 E）
+        nexts = sorted((e for e in events.get(sid, []) if e[0] > at_key), key=_strong_first)
         if not nexts:
             continue
         mkey, mpath, minten = nexts[0]
@@ -342,7 +353,8 @@ def cmd_freshness(rows: list[dict], root: str, at: str) -> int:
         h = None
         if kl is not None and str(kl).strip().lstrip("-").isdigit():
             h = H_BY_KL.get(int(kl))
-        priors = sorted((k, p, i) for k, p, i in events.get(sid, []) if k < at_key)
+        # 同上：最近一次消费的那一位次上有多份草稿时取最强的（E 排最后，取末元素）
+        priors = sorted((e for e in events.get(sid, []) if e[0] < at_key), key=_strong_last)
         if not priors or h is None:
             note = "从未消费,无限制" if not priors else "kl 缺失/非法,按无限制处理"
             out[sid] = {"kind": _kind(row), "kl": kl, "h": h, "title": row.get("title"),

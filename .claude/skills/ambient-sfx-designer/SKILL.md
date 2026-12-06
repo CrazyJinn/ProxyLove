@@ -1,7 +1,7 @@
 ---
 name: ambient-sfx-designer
 description: |
-  推进单节音频环境行（LineAudio sfx 点状 / bed 音床，status=0）的音频产出，双通道：sfx 短事件走 Freesound CC0 实录检索，bed 声景走 AudioFly 生成（env/.venv-audiofly）；均单候选制、用户试听后 finalize 落母带，先产物后写图（status=10 待审，bed 行持久化 prompt 供复用）。
+  推进单节音频环境行（LineAudio sfx 点状 / bed 音床，status=0/-1）的音频产出，双通道：sfx 短事件走 Freesound CC0 实录检索，bed 声景走 AudioFly 生成（env/.venv-audiofly）；均单候选制、候选直接 finalize 落母带（试听挪到逐句审，2026-12-06 起），先产物后写图（status=10 待审，bed 行持久化 prompt 供复用）。
   不拷运行时副本（发布归 chapter-publisher）。在单节定稿已拆分、需要产出/重做环境音时使用（由 plot-design 单节聚焦在配音步之后编排）。
 argument-hint: <section_id>
 arguments:
@@ -63,8 +63,8 @@ curl -s "https://freesound.org/people/<user>/sounds/<id>/" -H "User-Agent: Mozil
 # 下载 2~3 个候选到 .tmp/ambient/（128k mp3 试听质量；先 curl -o 再转 wav）
 ```
 
-- 候选下载后**停下请用户试听**（`.tmp/ambient/`）。
-**单候选制**：每行只出 1 个候选试听，不做多选一——不满意就换检索词/换 seed 重出下一版，迭代到满意为止。
+- 候选下载后**直接选定、落母带，不停下请用户试听**（2026-12-06 用户裁定：试听挪到 dashboard 的逐句审——不满意在那里驳回，本 skill 重做）。
+**单候选制**：每行只取 1 个候选，不做多选一——按检索结果顺序逐个看详情页，取许可确为 CC0、时长与语义合适的第一个；被驳回过的行见下方「重做」。
 - 选定后：mp3 转 wav（`env/.venv-audiofly` 的 soundfile 可读 mp3）+ 裁剪（峰值截取 1~2s，可复用 `ambient_fly.py finalize --kind sfx --cut <秒>`，传 mp3 转出的临时 wav）+ 落母带路径。
 - **SOURCES.md 登记**（Steam 商售合规留存）：在 `15_声音/sfx_raw/SOURCES.md` 追加一行 `| <文件 stem> | <声音名> | <作者> | <详情页 URL> | CC0 | <成品 track> | 备注 |`（成品 track 列填本行 hexid 键——dashboard 批准后**人工**按此列清理原始素材，登记文本保留）。
 - **无损升级可选不阻塞**：先以预览版落盘写图（流水线不断）；SKILL 汇报里注明「用户可事后登录 freesound.org 下载无损原件覆盖同名母带，track 不变图不动」。
@@ -75,14 +75,14 @@ curl -s "https://freesound.org/people/<user>/sounds/<id>/" -H "User-Agent: Mozil
 ```bash
 # ① 生成单候选（10s 原生段 .tmp/ambient/<track>_c1.wav；模型 ~8GB 一次加载批量跑，count 默认 1）
 env/.venv-audiofly/Scripts/python.exe "${CLAUDE_SKILL_DIR}/scripts/ambient_fly.py" jobs '.tmp/ambient-jobs-<stem>-sec<MM>.json'
-# ② 用户选定后 finalize（音床：全长 ~10s 原样无淡入淡出；点状语义误判可 --kind sfx --cut 1.5）
+# ② 候选出来即 finalize（音床：全长 ~10s 原样无淡入淡出；点状语义误判可 --kind sfx --cut 1.5）
 env/.venv-audiofly/Scripts/python.exe "${CLAUDE_SKILL_DIR}/scripts/ambient_fly.py" finalize \
   '.tmp/ambient/<track>_c<N>.wav' '<jobs 内 master_path>' --kind bed
 ```
 
 **prompt（bed 行专用，持久化）**：jobs JSON 的 `prompt` 字段——**行上已有存量 prompt（ambient_tasks 已带出）则直接复用**（汇报注明「沿用行上 prompt」，用户明确要求换措辞才重写）；为空才由 LLM 从中文语义翻写为**英文**（AudioCaps 风格：声源+空间+氛围修饰，如「雨点骤然砸落」→ `Rain suddenly starts falling on a city street, rapidly growing heavier, raindrops hitting wet asphalt`），回填 jobs 后再跑 ①。**最终 prompt 随 §3 写图持久化到行节点**（`l.prompt`）——重产可复用、dashboard 可查看。
 
-候选生成后**停下请用户试听**，满意 → finalize → 母带就位；不满意 → 调 prompt 措辞或换 `--seed` 重出（单候选迭代制，不并排出多个）。
+候选生成后**直接 finalize → 母带就位，不停下请用户试听**（试听在逐句审；不满意在那里驳回，重做时换 seed——见下方「重做」）。
 
 ### 3. 写图 + 汇报（产物落盘校验后才写）
 
@@ -103,12 +103,13 @@ EOF
 
 不拷运行时副本——dashboard 逐句审批试听直接读母带 `15_声音/`，`99_game/assets/sfx/` 只由 chapter-publisher 发布时按 `status=11` 收录。
 
-收尾：`rm -f '.tmp/ambient-jobs-<stem>-sec<MM>.json'`（候选 wav 保留至用户选定后由下一轮清理；prompt 已持久化到行节点，临时文件删除无损失）。
+收尾：`rm -f '.tmp/ambient-jobs-<stem>-sec<MM>.json'`（候选 wav 在 finalize 之后就是多余的原片，一并清掉；prompt 已持久化到行节点，临时文件删除无损失）。
 
-汇报：每行 track / 判型 / 通道来源 / status=10 + **bed 行附所用 prompt（标明沿用/新翻写）**，提示到 dashboard 审批中心逐句审（环境音行卡：🔊 徽章 + 母带试听 + prompt + 通过/驳回）；驳回 → status=0，重跑本 skill 只重做该行（prompt 沿用行上存量）。
+汇报：每行 track / 判型 / 通道来源 / status=10 + **bed 行附所用 prompt（标明沿用/新翻写）**，提示到 dashboard 审批中心逐句审（环境音行卡：🔊 徽章 + 母带试听 + prompt + 通过/驳回——**试听在这一步**）；驳回 → status=0，重跑本 skill 只重做该行，且**必须换一个候选**（见「重做·人工驳回」）。
 
 ## 重做
 
+- **人工驳回**（行被置 0，上一版候选人听过、不满意）：**同一个候选不能再来一次**——sfx 行换检索词重找，并避开 `15_声音/sfx_raw/SOURCES.md` 里已登记过的 sound id（详情页 URL 里的编号）；bed 行换 `--seed` 重出（prompt 沿用行上存量，除非行上语义变了）。多行同时驳回时各换各的。
 - **status=-1 级联**后重拆：ambient 行「track 在且母带 wav 在 → 恢复 10，否则 0」（script_splitter 恢复逻辑，音频复用不重产）。
 - **text 变化**（stale）：置 0 重产，track 沿用覆盖母带——描述改了但行身份不变。
 - 重做判定**只看 status，不看文件**；`-1` 必须重新生成覆盖，禁止读旧 prompt/旧 wav。

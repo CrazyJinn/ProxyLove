@@ -69,7 +69,22 @@ RETURN cos.id AS cos, collect(DISTINCT ph.id) AS phs LIMIT 50
 - **目标节点判定（每组）**：`illus_id` 非空 → `ILLUS_ID = illus_id`，按 status 决定推进起点。为空 → **先看占位认领**（见下），认领不到才生成新 snowflake id 作为 `ILLUS_ID` 新建。
 - **占位认领**：这个着装（cos）恰有一个占位时：
   - 传了 `design_sheet` → 只在本组 ds 就是它时认领（`ILLUS_ID = phs[0]`）；同 cos 的其他 ds 组跳过并说明「已归版本 X」。
-  - 没传 → 这个角色**已批准（11）的设计图版本恰一个**才认领；多于一个跳过并提示「带 design_sheet 重跑」（多版本形象的归属要人拍板）。
+  - 没传 → **按出场时间自动选版**（2026-12-06 起，不再要人拍板）：已批准（11）的设计图版本恰一个就直接认领它；多于一个时按下面的查询算这个占位的**出场位次 p**，在已批准版本里取 `coalesce(active_from, 0) ≤ p` 中 `active_from` 最大的一版认领，汇报写明选了哪版与依据；已批准版本为零 → 本组跳过（先出设计图）：
+
+    ```cypher
+    // 出场位次 p：引用该占位的演出节拍，其父事件所在节的位次（章号×1000+节号，取最小）
+    MATCH (sec:Section)-[:includes]->(ev:Event)-[:refines]->(sub:SubEvent)-[:appears_as]->(ph:IllusDesign {id:'<占位id>'})
+    MATCH (ch:Chapter)-[:has_section]->(sec)
+    RETURN min(ch.chapter_no * 1000 + sec.section_no) AS p LIMIT 1
+    // p 查不到（引用事件都未入节）：取成员事件都不晚于它最早出场时间的最新一节
+    MATCH (ev:Event)-[:refines]->(:SubEvent)-[:appears_as]->(:IllusDesign {id:'<占位id>'})
+    RETURN min(ev.start_time) AS first_t LIMIT 1
+    MATCH (ch:Chapter)-[:has_section]->(sec:Section)-[:includes]->(e:Event)
+    WITH ch, sec, max(e.start_time) AS last_t WHERE last_t <= '<first_t>'
+    RETURN ch.chapter_no * 1000 + sec.section_no AS p ORDER BY p DESC LIMIT 1
+    ```
+
+    连一节都推不出（故事里还没有任何节）→ 归原始版本（`active_from` 最小，null 视为 0）并在汇报里标注。
   - 占位多于一个 → 这个着装的各组都跳过并报告（重复占位要人工处理）。
   - 认领不需要改「保存结果」的语句——那条 MERGE 会自然给占位补上 `produces` 边；保存后读回它恰有一条设计图入边。
 - 记录 `ds.image_path`（图生图参考图——**该版本设计图**，短发等形象特征随参考图自动进入）与 `cos.id`（产物路径各段用第 1 步查回的 hexid）。
@@ -115,7 +130,7 @@ RETURN cos.id AS cos, collect(DISTINCT ph.id) AS phs LIMIT 50
 
 ### 3. 保存结果（MERGE 兜底 + 写产物 + 推进 status + 锚点占位）
 
-**显示缩放推算（display_scale）**：立绘按身高缩放显示（1.0=占满立绘层满高）。推算公式与缺失值写法以 [IllusDesign.md](../../../00_init/Schema/角色美术/IllusDesign.md) 字段表 display_scale 说明列为准（height_cm/200 四舍五入 4 位；缺失写 null，按满高显示）。
+**显示缩放推算（display_scale）**：立绘按身高缩放显示（1.0=占满立绘层满高）。推算公式与缺失值写法以 [IllusDesign.md](../../../00_init/Schema/角色美术/IllusDesign.md) 字段表 display_scale 说明列为准（height_cm/200 四舍五入 4 位；缺失写 null，按满高显示）。身高为空（AppearanceStyle `height_cm` 没填）的着装在汇报里逐套点名——游戏里会按满高显示，提醒去 dashboard 给 AppearanceStyle 填 `height_cm`。
 
 对每组一次性写入（节点不存在则兜底创建；认领的占位就是在这里被补上 `produces` 边的）：
 
@@ -148,8 +163,9 @@ SET illus.prompt_path = '<PROMPT_PATH>',
    ```
    锚点被置 -1 后，`char-stand-designer` 下次推进它时按「作废重做」重新出图并交 dashboard 审。
 3. 认领占位的组：读回 `MATCH (:DesignSheet)-[:produces]->(i:IllusDesign {id:'<ILLUS_ID>'}) RETURN count(*)` 必须是 1。
+4. 读回本批每组的 `display_scale`：上游 `height_cm` 有值而它为 null 的（漏写了），立即按同公式补写——`MATCH (il:IllusDesign {id:'<ILLUS_ID>'}) SET il.display_scale = round(<height_cm>/200, 4)`——再读回一次；身高本来就为空的保持 null。
 
-汇报必须逐组交代：设计图的 status、锚点占位的状态（新建 / 已在 / 因已有立绘视频而未动 / reset 待重出）。
+汇报必须逐组交代：设计图的 status、`display_scale` 的取值（身高为空的写 null、按满高显示，逐套点名）、锚点占位的状态（新建 / 已在 / 因已有立绘视频而未动 / reset 待重出）。
 
 ## 要点
 
@@ -157,6 +173,7 @@ SET illus.prompt_path = '<PROMPT_PATH>',
 - 多版本设计图的角色，每套 (ds, cos) 各一个 IllusDesign、各一个锚点占位，目录按 ds 分开，不会串。
 - 设计图被重出（status 0 / -1 再出图）时锚点必须跟着重出，出设计图之前先 `reset`。
 - stager 建的着装占位（`appears_as` 被剧情引用的那个）要认领消化，不要再建重复节点——判定见第 1 步。
+- 多版本设计图角色的占位归属按出场时间自动选版（见第 1 步「占位认领」），不停下问人。
 
 ## 参考文档
 

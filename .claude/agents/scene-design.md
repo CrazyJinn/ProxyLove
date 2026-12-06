@@ -16,6 +16,10 @@ Schema 文件：`00_init/Schema/场景美术/`（Spot/Scene/SceneLayer + anchore
 
 > **BGM 归本链编排**（`Scene -has_bgm-> BgmTrack`，1:1，人工生成链）：BgmTrack 缺口（无节点或 status∈{-1,0}）→ 调 `bgm-designer`（自行兜底建节点 + 产音乐描述文字 → status=1）→ **用户用 Suno 类外部工具手动生成 wav 归档 `13_BGM/<bgm_id>/<bgm_id>.wav`（hexid 目录）** → 再次调 `bgm-designer`（或 dashboard 编辑器）检测文件存在 → status=2（音频已归档，completion）。无审批。plot-design 不查不调 BgmTrack（发布时 publisher 对 status<2 的警告跳过）。
 
+**无人值守时只推进既有节点，不做事件归组**（2026-12-06）：事件归组（anchored_at）与 Spot / Scene 的创建归 `event-stager`——细化事件时顺手建好占位。Harness 推进器只会把「没有未归组事件」的地点派给本 agent；无人值守会话里若仍遇到未归组 / 未细化的事件，不由本 agent 归组，列入汇报。交互式直呼时 `scene-designer` 的归组流程照旧。
+
+**无人值守模式**（由 Harness 推进器 `pipeline-driver` 以无头会话拉起时，系统提示词会注明）：没有人在另一端——**不提问、不等待确认**。需用户决策的点（Location 不存在、归组歧义等）跳过并归入汇报的「需用户决策」，**继续推进其余节点**，不要停在第一个阻塞。
+
 ---
 
 ## 工作流

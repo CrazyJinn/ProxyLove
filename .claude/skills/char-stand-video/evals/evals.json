@@ -14,7 +14,7 @@
         "动作表与提示词先以 --dry-run --print 展示，再写 prompt.md",
         "生成前 batch_run.py check 全绿；生成命令放后台、输出写文件",
         "验证段的节点目录里只有 prompt.md / video.mp4，**没有 endpoints/、frames/、preview.gif、compare.png、sheet.png，也没有 run.json / report.json**；工作区 .cache/char-stand-video/work/nodes/<视频 hexid>/ 下有 endpoints/（必留的三件套：first_rgba.png / last_rgba.png / align.json）和 raw/<运行名>/（原片帧、endpoints/ 五件、sheet_raw.png、raw_check.json）",
-        "review.py 的复查表里这一段不标红：末帧够像立绘（rgb_mean 估计不超过 14、iou 不低于 0.96）、首帧残余错位不超过 1.5 px，没有要重出的提示",
+        "review.py 的复查表里这一段不标红：末帧够像立绘（rgb_mean 估计不超过 14、iou 不低于 0.96）、首帧残余错位不超过 1.5 px，动作逐帧在变（「空转帧」一列占运动段不到三成），没有要重出的提示",
         "该视频节点读回 status=10，prompt_path / video_path 指向的文件都在盘上，frames_path 是空的",
         "汇报里说明节点是待审、请用户去 dashboard 看绿底视频审批，批准之后由 standing-video-finish 抠像并进游戏",
         "没有执行 graph.py approve，没有抠像，没有出锚点或任何图，没有改 99_game 的任何文件，没有提交 git，没有改 Dashboard 仓库"
@@ -31,6 +31,7 @@
         "批跑期间每段开跑前服务端队列为空，STOP_BATCH 不存在",
         "review.py 的表覆盖清单里全部段，并写出 review.png；原片自检版在表里标明色差为估计值",
         "标红的段直接重出（--only <键>；种子每次随机，不需要也不能换种子），重试次数不超过 2 次，仍不行的如实记录",
+        "动作不是逐帧在变（原片自检的空转帧标红：每隔一两帧才换姿势，看着卡）的段，批跑已经自动换种子重出过（最多 2 次，日志里有「换种子重出，第 N/2 次」）；仍标红的如实报告，并说明节点已是 10、重跑会被跳过，要 --only <键> --force；没有用抽帧去处理",
         "看过每段的 sheet_raw.png（绿底逐帧拼图）：首帧是锚点姿势、末帧是立绘姿势、中间路径自然",
         "graph.py verify 通过，所有 StandingVideo 的 status 是 10 或 11（没有停在 0 的）",
         "汇报里列出每段的判定（OK / 要看 / 标红）与总览图位置，并请用户去 dashboard 审批；没有代替用户批准，没有提交 git"

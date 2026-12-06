@@ -2,7 +2,7 @@
 """ink_line_lint — 台词.ink 台词层量化门禁（chapter-dialoguer 段 2 自检，v1）
 
 用法：
-    python ink_line_lint.py <台词.ink> [--novel <同节小说.md>]
+    python ink_line_lint.py <台词.ink> --novel <事件草稿1> [--novel <事件草稿2> …]
 
 检查项（任一违规 exit 1，输出违规明细后就地修后重跑）：
   1. 旁白行长 > 25 字
@@ -11,8 +11,11 @@
   4. 内心轨每场景块 > 3 行 / 全文 > 10 行（说话人以外的保留轨不判）
      —— 内心轨说话人通过 --inner <名字> 指定（换宿题材控制者轨），缺省「陆择」
   5. sfx 每场景块 > 1 / 全文 > 3 / 描述 > 10 字
-  6. 搬运率：--novel 给定时，旁白+内心轨行与小说原句连续重叠 ≥10 字的行占比 > 15%
-     （重叠 = 该行文本与小说任一句的最长公共子串，句按 。！？；\n 切）
+  6. 搬运率：--novel 给定时，旁白+内心轨行与草稿原句连续重叠 ≥10 字的行占比 > 15%
+     （重叠 = 该行文本与草稿任一句的最长公共子串，句按 。！？；\n 切）
+
+--novel 可多次传（参数名是历史命名，传的是跑团草稿.md）：跑团以事件为单位（2026-12-06）之后一个节有多份草稿
+（成员事件各一份），比对源 = 这个节全部成员事件的草稿。
 
 纯 stdlib；只读，不改任何文件。说话人轨名由行首「名:」识别（半角冒号）。
 """
@@ -75,7 +78,7 @@ def max_overlap(text, sents):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("ink")
-    ap.add_argument("--novel")
+    ap.add_argument("--novel", action="append", default=[], help="比对源（跑团草稿.md），可多次传")
     ap.add_argument("--inner", default="陆择")
     ap.add_argument("--max-narr-len", type=int, default=25)
     ap.add_argument("--max-sfx-per-block", type=int, default=1)
@@ -91,7 +94,7 @@ def main():
     if not blocks:
         print("FAIL: 未发现任何 === 场景块")
         return 1
-    sents = sentences(Path(a.novel).read_text(encoding="utf-8")) if a.novel else []
+    sents = [s for p in (a.novel or []) for s in sentences(Path(p).read_text(encoding="utf-8"))]
 
     errs = []
     n_narr_total = n_inner_total = n_sfx_total = 0

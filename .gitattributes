@@ -1,0 +1,2 @@
+# 与 Harness 仓库的 fingerprint.py 副本保持字节一致（该文件被跨仓库一致性测试逐字节比对）
+.claude/scripts/fingerprint.py text eol=lf

@@ -78,7 +78,7 @@ ORDER BY grouped_cnt DESC;
 **1d. 探测同 Location 其他 spot 的既有 yaml**（拷贝起步候选）：
 `ls 07_场景美术/<hexid(loc_id)>/*/*.yml`（hexid 目录）。
 
-**1e. Location 不存在时**：与调用方确认后**只新建 Location**（不连带建 Spot——Spot 由本流程 2b 按事件证据决定）：
+**1e. Location 不存在时**：与调用方确认后**只新建 Location**（不连带建 Spot——Spot 由本流程 2b 按事件证据决定；**无人值守时不新建**，只在汇报里报告）：
 
 ```cypher
 MERGE (l:Location {name: '<Location名>'})
@@ -88,6 +88,8 @@ MERGE (l:Location {name: '<Location名>'})
 ### 2. 完成任务（决策）
 
 **2a. Spot 够用性推理与事件归组**（对 1b② 的每个未归组事件 u；U 为空则直接跳到 2b 的 Scene 决策）：
+
+> **无人值守时跳过本步**（由 Harness 推进器以无头会话拉起、系统提示词注明「无人值守」时）：事件归组与 Spot / Scene 的创建归 `event-stager`——未归组 / 未细化的事件只在汇报里列出，不归组、不新建 Spot / Scene；本 skill 只消化**已经存在**的 Scene 占位（补字段、维护 room.yml、置 1）与既有的 SceneLayer / BgmTrack 节点。交互式直呼时下面的流程照旧。
 
 1. **子空间证据抽取**：从 u 的 title/description 找空间线索词（「电脑桌前」「点餐台」「床铺」「厨房」）。
 2. **证据明确命中唯一既有 zone**（线索词与该 zone 短名/`description` 语义同空间）→ **自动归组不打扰**，建 `anchored_at(u → 该 zone 拍定机位 Scene)`（归组即拍机位：优先复用既有 Scene，证据指向时段/版本差异才新建），detail 写证据词。判「命中」须引用三条旁证（汇报中列明）：① 语义重合；② 该 zone 已有 Scene（归组即达绿档，零出图成本）；③ 该 zone grouped_cnt 未过载（单 zone 事件叙事密度合理）。

@@ -8,7 +8,7 @@
 #   python -I batch_run.py run --plan <plan.json> [--only <立绘键,…>]   # 帧数按各立绘节点的 frames（档位派生）
 #                                   [--end-only <立绘键,…>]   这些键按仅尾帧模式做（不给锚点首帧，2026-12-03 用户裁定）
 #                                   [--no-long] [--no-graph] [--anchor <临时锚点>] [--force] [--retry N] [--seed N]
-#                                   [--sigma 0.75] [--top-pad 192]
+#                                   [--sigma 0.75] [--top-pad 192] [--step-retry N | --no-step-retry]
 #                                   [--only <立绘键> --seed N]    只做一段并指定种子（想复现某一段时用）
 # 每一段：
 #   1. 对齐合成两端点（align_endpoints.py）：量测与对齐在立绘原画画幅（1024×1536）里做，合成后按 σ 缩到 768×1152、
@@ -22,6 +22,9 @@
 #      **不写任何记录文件**（2026-11-30 用户裁定：run.json / report.json 都不要——指标是派生数据，复查时由 review.py 现算）；
 #   5. 写图：prompt_path + video_path + status=10，frames_path 置空（--no-graph 时不写，产物放工作区的 work/test/）；
 #   6. 末 3 帧平均帧间差仍大于 tail_limit → 再出一版更长的（--long），采用长的那版，短的那版删掉。
+#   7. 动作不是逐帧在变（原片自检 metrics.stepping 标红：运动段里空转帧多，或帧间差隔一帧大、隔一帧小——模型偶尔每隔一两帧
+#      才换姿势，看着像 12 帧/秒）→ 换种子重出，最多 --step-retry 次（默认 2），每次顶替上一版；仍没好的保留这一版、
+#      复查表里标红，交给人定（2026-12-07 加）。标红是按种子随机出现的，换种子就好；**不抽帧**——去掉空转帧不会让姿势变多。
 #
 # 种子（2026-11-30 用户裁定 D1）：每次提交默认随机——重出就该和上一版不同，跑出同样的结果反而是 bug。
 #   不再有「种子 = 基数 + 序号」的公式；--retry N 只是给运行名加 _rN 后缀；想复现某一段时用 --only <键> --seed N。
@@ -47,6 +50,7 @@ sys.path.insert(0, HERE)
 import common  # noqa: E402
 import gen_prompts  # noqa: E402
 import graph  # noqa: E402
+import metrics  # noqa: E402   # 空转帧的摘要（stepping_text）：重出那一步打日志用
 
 common._use_project_scripts()          # 项目根 .claude/scripts（motion_spec 在那里）
 import motion_spec  # noqa: E402       伴生动作规格（解析/档位帧数/校验的唯一口径）
@@ -293,8 +297,9 @@ def adopt(root, work, c, run, frames, out_dir, post, endpoints, rec, node_key=No
     return report
 
 
-def run_one(c, frames, retry, ctx):
-    """做一段。返回 {"status": …, …}；status ∈ skip / done / fail / stop。"""
+def run_one(c, frames, retry, ctx, force=False):
+    """做一段。返回 {"status": …, …}；status ∈ skip / done / fail / stop。
+    force=True：盘上已有同一运行名的完整产物也重新生成并顶替（空转帧自动重出用；等同 --force，只对这一次生效）。"""
     root, work, args = ctx["root"], ctx["work"], ctx["args"]
     key = c["key"]
     run = "%s_L%d%s" % (c["stand"], frames, "_r%d" % retry if retry else "")
@@ -307,7 +312,7 @@ def run_one(c, frames, retry, ctx):
         return {"status": "stop"}
     common.hold_awake()
     cur_run = common.current_run(od, node_key, root)
-    if cur_run == run and not args.force and common.products_complete(od, node_key, run, root=root):
+    if cur_run == run and not (args.force or force) and common.products_complete(od, node_key, run, root=root):
         # 盘上已有这一版的完整产物（原片目录下唯一的子目录就是它，见 common.current_run）。
         # 要不要重做只看图里的 status（见文件头「续跑与重出」）
         if args.no_graph:
@@ -333,6 +338,7 @@ def run_one(c, frames, retry, ctx):
             rep = common.load_json_safe(os.path.join(common.raw_dir(od, node_key, run, root), "raw_check.json"), {}) or {}
             return {"status": "done", "run": run, "frames": frames, "reused": True,
                     "flags": list(rep.get("flags") or []), "tail": rep.get("tail_mean") or 0.0,
+                    "stepping": rep.get("stepping") or {},      # 2026-12-07 之前生成的旧报告里没有这一项：当没标红
                     "seconds": 0, "out_dir": out_dir}
         log("%s %s 的产物还在，但节点是 -1（被驳回 / 作废）→ 重新生成并覆盖，上一版直接删" % (tag, run))
     for i in range(args.queue_wait):
@@ -463,17 +469,56 @@ def run_one(c, frames, retry, ctx):
                 % (tag, ep_log, how, os.path.join(HERE, "graph.py"), c["stand"], c["video"], out_dir))
             return {"status": "fail", "why": "写图失败", "log": ep_log}
     fid, flags = report.get("fidelity") or {}, list(report.get("flags") or [])
-    log("完成 %s %s：%d 帧，%dx%d，服务端 %s 秒；末帧与立绘的差距（估计）%s；首帧残余错位 %s；%s" % (
+    stp = report.get("stepping") or {}
+    log("完成 %s %s：%d 帧，%dx%d，服务端 %s 秒；末帧与立绘的差距（估计）%s；首帧残余错位 %s；%s；%s" % (
         tag, run, frames, w, height, rec.get("exec_seconds"), (fid.get("last") or {}).get("rgb_mean"),
         ("不适用（仅尾帧）" if end_only else "%s px" % (report.get("shift") or {}).get("residual_px")),
-        "试做（--no-graph），没有写图" if args.no_graph else "节点 status=10，等 dashboard 审批"))
+        "试做（--no-graph），没有写图" if args.no_graph else "节点 status=10，等 dashboard 审批",
+        ("动作不是逐帧在变（%s）" % metrics.stepping_text(stp)) if stp.get("flagged") else metrics.stepping_text(stp)))
     for f in flags:
         log("  注意 %s：%s" % (tag, f))
     tail = report.get("tail_mean") or 0.0
     if tail > common.DEFAULTS["tail_limit"]:
         flags.append("末 3 帧平均帧间差 %.2f > %.1f：结尾还在动" % (tail, common.DEFAULTS["tail_limit"]))
-    return {"status": "done", "run": run, "frames": frames, "flags": flags, "tail": tail, "seconds": round(time.time() - t0),
-            "exec_seconds": rec.get("exec_seconds"), "out_dir": out_dir}
+    return {"status": "done", "run": run, "frames": frames, "flags": flags, "tail": tail, "stepping": stp,
+            "seconds": round(time.time() - t0), "exec_seconds": rec.get("exec_seconds"), "out_dir": out_dir}
+
+
+def going_long(c, r, frames, args):
+    """这一版的短版「结尾还在动」、按升档规则稍后要再出一版长的：长版会顶替短版，短版就不必再为空转帧重出了。
+    cmd_run 里两处都靠它判：主循环里决定短版要不要为空转帧重出，末尾挑要升档的段。"""
+    up = UPGRADE_TIERS.get(c.get("motion_tier"))
+    return bool(not args.no_upgrade and r.get("status") == "done" and not r.get("reused") and up and frames < up
+                and any("结尾还在动" in f for f in r.get("flags") or []))
+
+
+def reroll_stepping(c, frames, r, ctx):
+    """动作不是逐帧在变（原片自检 metrics.stepping 标红）→ 换种子重出，最多 args.step_retry 次。返回 (最后一次的结果, 重出了几次)。
+    每次重出都顶替上一版（统一删旧，不留底）。不重出的情形：这一版没标红；这一版是续跑时复用的盘上产物（reused）；
+    显式给了 --seed（那是复现某一段，同一个种子重出等于原样再跑一遍）；重出途中看门狗停下（stop）或失败（fail）就停手。
+    种子每次随机，重出必然是另一版；标红是按种子随机出现的（存量 122 段里 20 段），换种子大概率就好
+    （2026-12-06 实验：陆择·怔然重出 2 版都逐帧在变）。重出后仍标红的保留这一版，复查表里是红的，交给人定。"""
+    tag = "%s %s（%s）" % (c["who"], c["variant"], c["key"])
+    args = ctx["args"]
+    n = 0
+    while (r.get("status") == "done" and not r.get("reused") and (r.get("stepping") or {}).get("flagged")
+           and n < args.step_retry and args.seed is None):
+        n += 1
+        log("%s 动作不是逐帧在变（%s）→ 换种子重出，第 %d/%d 次" % (tag, metrics.stepping_text(r["stepping"]), n, args.step_retry))
+        r = run_one(c, frames, 0, ctx, force=True)
+        if r.get("status") != "done":
+            log("!! %s 这次重出没有完成（%s）：%s" % (tag, r.get("status"), r.get("why", "")))
+            break
+        st = r.get("stepping") or {}
+        if r.get("reused") or not st.get("flagged"):
+            log("%s 重出后动作逐帧在变：%s" % (tag, metrics.stepping_text(st)))
+            break
+        log("  %s 重出后仍不是逐帧在变：%s" % (tag, metrics.stepping_text(st)))
+    r["step_rerolls"] = n
+    if r.get("status") == "done" and (r.get("stepping") or {}).get("flagged"):
+        log("!! %s 重出 %d 次后动作仍不是逐帧在变（%s）：保留这一版，复查表里标红，交给人定" % (
+            tag, n, metrics.stepping_text(r["stepping"])))
+    return r, n
 
 
 def cmd_run(args, root):
@@ -515,35 +560,51 @@ def cmd_run(args, root):
     ctx = {"root": root, "work": work, "args": args, "outfits": outfits, "end_only": end_only}
     status_path = os.path.join(work, "batch_status.json")
     status = common.load_json(status_path, {}) or {}
-    log("开始：%d 段，帧数按各立绘节点的 frames（档位 %s）%s%s" % (
+    if args.no_step_retry:
+        args.step_retry = 0
+    log("开始：%d 段，帧数按各立绘节点的 frames（档位 %s）%s%s%s" % (
         len(clips), "S=22/M=39/L=73/L+hold=90",
         "，运行名带 _r%d" % args.retry if args.retry else "",
-        "，种子 %d（显式指定）" % args.seed if args.seed is not None else "，每次随机 seed"))
-    results, todo_long = [], []
+        "，种子 %d（显式指定）" % args.seed if args.seed is not None else "，每次随机 seed",
+        "；动作不是逐帧在变（空转帧标红）自动换种子重出，最多 %d 次" % args.step_retry
+        if args.step_retry and args.seed is None else "；空转帧标红不自动重出"))
+    results, todo_long, latest = [], [], {}
     for c in clips:
         frames = c.get("frames") or args.frames
         if not c.get("frames"):
             log("注意 %s %s：立绘节点没有 frames，兜底 %d（应在立绘出图时写入）" % (c["who"], c["variant"], frames))
         r = run_one(c, frames, args.retry, ctx)
+        if r.get("status") == "done" and not going_long(c, r, frames, args):
+            # 动作不是逐帧在变 → 换种子重出。短版稍后要升档的在这里不重出：长版会顶替它，长版自己再判一次
+            r, _ = reroll_stepping(c, frames, r, ctx)
         status[c["key"] + ("_r%d" % args.retry if args.retry else "")] = r
         common.save_json(status_path, status)
         results.append((c, r, frames))
+        latest[c["key"]] = (c, r)
         if r["status"] == "stop":
             break
     if not args.no_upgrade:
         for c, r, frames in results:
             up = UPGRADE_TIERS.get(c.get("motion_tier"))
-            if (r["status"] == "done" and not r.get("reused") and up and frames < up
-                    and any("结尾还在动" in f for f in r.get("flags", []))):
+            if going_long(c, r, frames, args):
                 todo_long.append((c, up))
     for c, up in todo_long:
         log("%s %s 「结尾还在动」→ 升档重出一版 %d 帧" % (c["who"], c["variant"], up))
         r = run_one(c, up, 0, ctx)
+        r, _ = reroll_stepping(c, up, r, ctx)
         status[c["key"] + "_long"] = r
         common.save_json(status_path, status)
+        latest[c["key"]] = (c, r)
     n_done = sum(1 for _, r, _ in results if r["status"] == "done")
     n_fail = sum(1 for _, r, _ in results if r["status"] == "fail")
     log("结束：完成 %d，失败 %d，跳过 %d；明细 %s" % (n_done, n_fail, sum(1 for _, r, _ in results if r["status"] == "skip"), status_path))
+    n_reroll = sum(1 for _, r in latest.values() if r.get("step_rerolls"))
+    if n_reroll:
+        log("其中 %d 段因动作不是逐帧在变自动换种子重出过（看各段日志里的重出次数）" % n_reroll)
+    stepped = [c for c, r in latest.values() if r.get("status") == "done" and (r.get("stepping") or {}).get("flagged")]
+    if stepped:
+        log("!! 有 %d 段动作不是逐帧在变、重出后仍标红（看着卡）：%s——复查表里是红的，交给人定要不要再重出" % (
+            len(stepped), "；".join("%s %s" % (c["who"], c["variant"]) for c in stepped)))
     if args.no_graph and n_done:
         log("这是试做（--no-graph）：产物在 %s，没有写图、不进待审队列" % os.path.join(work, "test"))
     elif n_done:
@@ -568,6 +629,9 @@ def main():
                    help="这些立绘键按仅尾帧模式做（逗号分隔；2026-12-03 用户裁定：不给锚点首帧，模型自由开场落到立绘姿势）")
     p.add_argument("--frames", type=int, default=39, help="兜底帧数（正常都用立绘节点上的 frames；节点缺值时告警并用这个）")
     p.add_argument("--no-upgrade", action="store_true", help="结尾还在动也不自动升档重出（默认 S→39 / M→73，L 不升）")
+    p.add_argument("--step-retry", type=int, default=common.DEFAULTS["step_retry"],
+                   help="动作不是逐帧在变（原片自检的空转帧标红：每隔一两帧才换姿势，看着卡）时自动换种子重出的最多次数，默认 %d" % common.DEFAULTS["step_retry"])
+    p.add_argument("--no-step-retry", action="store_true", help="空转帧标红也不自动重出（只在复查表里标红，交给人）")
     p.add_argument("--no-graph", action="store_true", help="不写图；产物放工作区的 work/test/（技术验证用）")
     p.add_argument("--anchor", default=None, help="临时锚点（覆盖清单里各着装的锚点；技术验证用）")
     p.add_argument("--mode", default="auto", choices=("auto", "bbox", "eye"))

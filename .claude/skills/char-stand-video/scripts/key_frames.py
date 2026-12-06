@@ -5,7 +5,8 @@
 #     不做回贴、不替换首尾帧（2026-11-29 用户裁定：这一步不需要）。
 #   原片自检（--raw-only，生成之后由 h3_run.py 自动调）：
 #     原片 → 编码绿底 mp4 → numpy 近似抠像**只算指标不存帧** → 原片拼图。目的是让人在 dashboard 批准之前
-#     就能看到复查表（末帧像不像立绘、人物有没有整体漂、结尾还在不在动），并保住「结尾还在动 → 加长重出」这条规则。
+#     就能看到复查表（末帧像不像立绘、人物有没有整体漂、结尾还在不在动、动作是不是逐帧在变），
+#     并保住「结尾还在动 → 加长重出」「动作不是逐帧在变（空转帧）→ 换种子重出」这两条规则（都在 batch_run.py 里）。
 #     近似抠像与 ffmpeg 滤镜链是同一组公式，alpha 逐像素一致；差别只在颜色（不做去溢色），色差是估计值。
 #
 # raw 帧是无损母版，只读不动；其余产物写到 raw/<运行名>/<运行名>.mp4 和 <out>/<运行名>/。不改任何游戏文件。
@@ -227,6 +228,7 @@ def main():
            "diff_prev_total": m["diff_prev_total"],
            "tail_mean": m["tail_mean"],
            "mid_sample": m.get("mid_sample"),     # 中段抽样（只报不判，阈值试点期看分布再定）
+           "stepping": m.get("stepping"),         # 空转帧 / 隔帧比：动作是不是逐帧在变；标红的批跑会自动换种子重出（2026-12-07）
            "fidelity": fid, "shift": shift, "flags": flags, "frames_detail": info}
     if args.raw_only:
         rep["approx"] = {"method": "多余绿近似抠像（numpy，不存帧、不去溢色）", "lo": args.lo, "hi": args.hi, "amin": args.amin,
@@ -239,6 +241,8 @@ def main():
     print("原视频: %s" % (mp4 if mp4 else "没有编码"))
     print("键色 %s | 人物不透明框: 顶部 y %s, 底部 y %s (范围越小越稳) | 末 3 帧平均帧间差 %.2f"
           % (tuple(int(v) for v in bg), rep["top_y_min_max"], rep["bottom_y_min_max"], rep["tail_mean"]))
+    st = m.get("stepping") or {}
+    print("动作是否逐帧在变: %s%s" % (metrics.stepping_text(st), "  ← 标红：要换种子重出" if st.get("flagged") else ""))
     if fid["first"] is not None or fid["last"] is not None:
         print("首尾帧与给定端点图的差距（只量不改；只比实心部位的颜色与外形）%s: 第 0 帧 %s；末帧 %s"
               % ("的估计值" if args.raw_only else "", fid["first"], fid["last"]))

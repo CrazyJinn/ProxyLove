@@ -271,3 +271,27 @@ def test_gate_free_section_not_gated(tree):
     # 自由节按 mtime 排序位次不稳,不门禁
     rc, out = capture(fp.cmd_gen, [fact("L1")], {"L1": "E"}, str(tree), "自由节/sec01")
     assert rc == 0
+
+
+# ── 同位次多份草稿(按事件出稿:同一节里的事件共用节位次)──────────────────
+
+
+def test_same_position_next_takes_strongest(tree):
+    """下一个消费点那一位次上有两份草稿(一份 S、一份 E):按最强的 E 算——本节标 S 也不能落盘。"""
+    write_novel(tree, "ch01/sec02/a/小说.md", [f"info  L3 {FP16} S 设定三"])
+    write_novel(tree, "ch01/sec02/b/小说.md", [f"info  L3 {FP16} E 设定三"])
+    assert fp.cmd_gen([fact("L3")], {"L3": "S"}, str(tree), "ch01/sec01") == 2   # side 容不下 E
+    os.remove(os.path.join(tree, "ch01/sec02/b/小说.md"))                        # 对照:只留 S 那份就能过
+    rc, _out = capture(fp.cmd_gen, [fact("L3")], {"L3": "S"}, str(tree), "ch01/sec01")
+    assert rc == 0
+
+
+def test_same_position_prior_takes_strongest(tree):
+    """最近一次消费那一位次上有两份草稿:按最强的 E 算(比按 S 算更严)。"""
+    write_novel(tree, "ch01/sec01/a/小说.md", [f"info  L3 {FP16} S 设定三"])
+    write_novel(tree, "ch01/sec01/b/小说.md", [f"info  L3 {FP16} E 设定三"])
+    out = _fresh(tree, [fact("L3")], "ch01/sec02")
+    assert out["L3"]["last"]["intensity"] == "E" and out["L3"]["F"] == 21 and out["L3"]["allow"] == "blocked"
+    os.remove(os.path.join(tree, "ch01/sec01/b/小说.md"))
+    out = _fresh(tree, [fact("L3")], "ch01/sec02")
+    assert out["L3"]["last"]["intensity"] == "S" and out["L3"]["F"] == 52 and out["L3"]["allow"] == "side"

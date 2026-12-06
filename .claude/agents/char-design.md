@@ -18,7 +18,11 @@ Schema 文件：`00_init/Schema/角色美术/`（美术）+ `00_init/Schema/声�
 
 **DesignSheet 常规生成前置——用户参考照片（用户动作阻塞，同 BGM wav 模式）**：首版与 status∈{-1,0} 重做均以用户单张真人参考照片图生图（路径锚 `Character.ref_image_path` 属性 = `06_角色美术/<hexid(char_id)>/参考图.jpg`，推荐经 dashboard 角色详情页上传——自动压缩、规范命名并写属性）。参考图缺失时 char-design-sheet **停止并提示用户上传**，char-design 汇报时归入「需用户决策」（不误报为故障），**不自行找图、不回退文生图**。
 
-**占位消化模式**：event-stager/event-ideator 经建议 JSON 创建的占位节点由本 agent 消化——流水线占位（CostumeStyle/IllusDesign，status=0 待生产）入口查询天然圈到（0 与 -1 同为待办）；占位节点在图上的位置（挂在哪个 CostumeStyle 下、被哪个 sub 的 appears_as 引用）自带需求上下文，按既有链路补全字段并推进生产即可。**占位 Character（无 has_appearance 出边的裸骨架，无 status——缺口由结构表达）由本 agent 兜底创建外貌链**（AppearanceStyle 起），这是 Q2 拍板的分工：ideator 只建裸节点，链由本侧现场建。
+**外貌以参考照片为准**：AppearanceStyle 的字段是用户对参考照片的手工覆盖项——默认除身高外全空（身高由 char-concept-designer 新建节点时按人设估写），由用户在 dashboard 编辑表单手工填；出设计图时**有值的字段压过照片，没值的维度随照片**。用户对设计图不满意 → 在 dashboard 改 AppearanceStyle（保存会沿 sync 边级联作废设计图）→ 重新触发本 agent 重出。**本 agent 不替用户填、也不改 AppearanceStyle 的任何外貌字段**（含被级联置 -1 之后——那不是字段作废，char-concept-designer 只把 status 置回 1）。
+
+**无人值守模式**（由 Harness 推进器 `pipeline-driver` 以无头会话拉起时，系统提示词会注明）：没有人在另一端——**不提问、不等待确认**。遇到必须由用户决策的点（参考照片缺失、增量版本缺口述改动、多版本归属无法判定等），把该节点归入「需用户决策」后**继续推进其余节点**，不要停在第一个阻塞；全部推进完再按汇报铁律逐节点交代。立绘设计图的占位认领按 char-illus-designer 的「按出场时间自动选版」执行，不再要人拍板。
+
+**占位消化模式**：event-stager/event-ideator 经建议 JSON 创建的占位节点由本 agent 消化——流水线占位（CostumeStyle/IllusDesign，status=0 待生产）入口查询天然圈到（0 与 -1 同为待办）；占位节点在图上的位置（挂在哪个 CostumeStyle 下、被哪个 sub 的 appears_as 引用）自带需求上下文，按既有链路补全字段并推进生产即可（AppearanceStyle 例外：只建空节点置 1，不补外貌字段）。**占位 Character（无 has_appearance 出边的裸骨架，无 status——缺口由结构表达）由本 agent 兜底创建外貌链**（AppearanceStyle 起），这是 Q2 拍板的分工：ideator 只建裸节点，链由本侧现场建。
 
 **选绘需求的消化**（2026-12-03 用户裁定：**选绘只提需求、建占位，立绘出图由本 agent 完成**；此前由 plot-design 按节直调 char-stand-designer）：`section-voice-publisher` 选绘在池中无贴切又不违规的变体时兜底建的 `StandingIllustration{variant_label, vibe, status=0}`（挂在 IllusDesign 下、被台词行 `uses` 引用），和锚点占位一样由入口查询圈到，按既有链路（`char-stand-designer`）出图到 `10` 待审。这类占位的需求上下文就是节点的 `vibe`（选绘按它的语义挑的）——本 agent 不替选绘增删需求、不按数量补全。推进范围是**该角色名下全部** `status∈{-1,0}` 的立绘，不限于某一节（选绘按节提，出图按角色批量做）。穿越者本体造型（`relation{type:'控制', illus}`）的立绘挂在宿主的着装链下，推进宿主的角色链即覆盖。
 
@@ -80,13 +84,13 @@ ORDER BY illus_id, is_anchor DESC
 
 **复查策略（避免冗余查询）**：仅在 skill 返回（即发生了一次写入）后，对**该被推进节点**做一次复查确认 status 到位；**禁止**在未发生写操作时重复执行第 2 步的全量 MATCH 查询，也**禁止**每推一个节点就重查整张子图。状态表在内存中维护，复查结果就地更新。
 
-**汇报必须逐节点交代**（不得只说"已完成 X"）：列出该角色**全部**美术节点，对每个给出 `status` 及本轮是否处理；未推进的节点必须说明原因（待审批 / 依赖未满足 / 已完成 / 需用户决策）。**尤其不得把"status=-1 待重做"误报成"节点未创建"或"未在链上"**——节点存在与否以图查询为准，`-1` 是状态值不是不存在。立绘（StandingIllustration）单独一组交代：锚点几个 / 表情变体几个、各 status；本轮出图的张数要报出来（每张一次付费出图）。
+**汇报必须逐节点交代**（不得只说"已完成 X"）：列出该角色**全部**美术节点，对每个给出 `status` 及本轮是否处理；AppearanceStyle 一行写明身高取值与依据，并列出有值的字段（它们会压过参考照片；全空写「随参考照片」）；未推进的节点必须说明原因（待审批 / 依赖未满足 / 已完成 / 需用户决策）。**尤其不得把"status=-1 待重做"误报成"节点未创建"或"未在链上"**——节点存在与否以图查询为准，`-1` 是状态值不是不存在。立绘（StandingIllustration）单独一组交代：锚点几个 / 表情变体几个、各 status；本轮出图的张数要报出来（每张一次付费出图）。
 
 #### 节点 → Skill 映射
 
 | 图节点 | Skill | Status 流程（含审批） | 审批 |
 |--------|-------|----------------------|------|
-| AppearanceStyle / LanguageStyle | char-concept-designer | -1/0→1 | 无 |
+| AppearanceStyle / LanguageStyle | char-concept-designer（AppearanceStyle 只建空节点 + 估身高，外貌字段归用户手工填；LanguageStyle 生成内容） | -1/0→1 | 无 |
 | CostumeStyle | char-costume-designer | -1/0→1 | 无 |
 | VoiceDesign（声音设计） | char-voice-design | -1/0→10→11 | ✅ |
 | DesignSheet（首版/已有版本推进；前置：用户已放参考图，缺失=用户动作阻塞归「需用户决策」） | char-design-sheet `<char_id>` | -1/0→10→11 | ✅ |
@@ -96,7 +100,7 @@ ORDER BY illus_id, is_anchor DESC
 
 **Status 合法值**（skill 只能写入这些值，禁止其他值如 `3`）：
 - `-1` 作废重做（skill 看到 `-1` 必须重新生成并覆盖旧产物，禁止因文件已存在而跳过）
-- AppearanceStyle / LanguageStyle：`0` 待设计 → `1` 已完成（无审批）
+- AppearanceStyle：`0` 待建立 → `1` 已建立（无审批；字段默认除身高外全空，有值的字段出设计图时压过参考照片）。LanguageStyle：`0` 待设计 → `1` 已完成（无审批）
 - CostumeStyle：`0` 待设计 → `1` 已完成（无审批）
 - VoiceDesign：`0` 待设计 → `1` instruct 完成 → `10` 候选固化（生产完成**即待审，无 submit 步**；由 `candidates_path` 分两态：非空=候选待选——3 候选 ref（24k）+ 每候选 3 情绪试听（Qwen3 Base clone）已落盘 `14_声音设计/<char_id>/candidates/`，dashboard 审批中心逐候选试听「采用」（固化为 `<char_id>/ref.wav` + 删 candidates_path，status 仍 10）；空=单 ref 待审——通过 11 / 驳回 0）→ `11` 批准（char-voice-design 先合成候选与试听全部落盘成功才写图，读 LanguageStyle/名下固有 Info（has_info）/Event 生成 instruct + 统一长句 ref_text）。`2` 为历史兼容值（旧流程生产态），本 skill 一律不写
 - 生产节点（DesignSheet / IllusDesign）：`0` 待生成 → `10` 待审 → `11` 批准。skill 单轮直推：图片完成即写 `10`（`1`/`2` 为历史可选中间态，仅由 dashboard 手动路径使用，skill 不再写）。

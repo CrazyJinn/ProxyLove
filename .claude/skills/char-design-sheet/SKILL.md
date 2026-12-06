@@ -16,7 +16,7 @@ allowed-tools: Read, Bash, Write, Edit
 
 # 设计图（DesignSheet）
 
-每角色每版本一个 DesignSheet 节点。**首版/常规重做**以用户参考照片**图生图**（Mode A——AppearanceStyle 全量补充特征，冲突以属性为准）；**增量版本**（剧情永久外貌变更，如 sec02 剪发）以参考版设计图为底**图生图**（DesignSheetDelta 模式）——仅变更口述内容，保持同人物脸部一致，不改写旧版（旧链下游零作废）。
+每角色每版本一个 DesignSheet 节点。**首版/常规重做**以用户参考照片**图生图**（Mode A——参考照片是外貌基准，AppearanceStyle 里**有值**的字段作用户的手工覆盖项压过照片，没值的维度随照片）；**增量版本**（剧情永久外貌变更，如 sec02 剪发）以参考版设计图为底**图生图**（DesignSheetDelta 模式）——仅变更口述内容，保持同人物脸部一致，不改写旧版（旧链下游零作废）。
 
 ## 参数
 
@@ -45,7 +45,7 @@ OPTIONAL MATCH (app)-[:produces]->(ds:DesignSheet)
 RETURN ch, app, ds
 ```
 
-- **前驱校验**：`app.status >= 1`（外貌已由 char-concept-designer 设计），否则停止并提示先推进概念设计。
+- **前驱校验**：`app.status >= 1`（外貌节点已建档即可——它的字段默认除身高外全空，这是预期态：长相由参考照片决定；**禁止替用户补写任何外貌字段**），否则停止并提示先推进概念设计。
 - **常规模式目标判定**：多版本时对每个 `ds.status ∈ {-1, 0}` 的版本逐个推进（`1` 已有提示词、`10` 待审不可推进、`11` 已完成跳过）；全部版本皆无且无任何 DS → 新建首版（生成新 snowflake id 作 `DESIGN_ID`）。
 - **增量模式前置校验**：`base_ds_id` 属于该角色（出现在上述结果中）∧ 参考版 `ds.status = 11` ∧ `image_path` 非空且文件存在——否则停止并报告。生成新 snowflake id 作 `DESIGN_ID`。
 - 记录 `ch.id`（产物路径段用，hexid）、`ch.vibe`（人物调性，第 2 步组装 data 用）、`app.id`（保存步建 `produces` 边用）、整节点 `app`（外貌 tags + `height_cm`/`ethnicity`，常规模式第 2 步组装 data 用）。name 仅展示。**不取配色方向**——配色属造型/着装范畴，不进设计图提示词。
@@ -56,7 +56,7 @@ RETURN ch, app, ds
 
 #### 常规模式（首版/重做——参考图图生图）
 
-按当前 status 单轮直推到图片完成（待审 10）。生成以**单张真人参考照片**为底图生图，AppearanceStyle 外貌属性全量作为补充特征写入提示词（冲突以属性为准）。
+按当前 status 单轮直推到图片完成（待审 10）。生成以**单张真人参考照片**为底图生图：外貌以照片为准，AppearanceStyle 里**有值**的字段作为手工覆盖项写入提示词（压过照片），没值的维度随照片。
 
 **① 参考图探测（用户动作阻塞，同 BGM wav 归档模式）**：先查 `Character.ref_image_path` 属性（dashboard 上传时 SET），非空且文件在 → 直接用该路径；属性缺失时回落盘探测 `ls "06_角色美术/<char_id>/"`（hexid 目录），按 `参考图.png` > `参考图.jpg` > `参考图.jpeg` 优先级**精确匹配文件名**。两者皆无 → **停止并提示**：期望路径 `06_角色美术/<char_id>/参考图.jpg`（三种合法扩展名 png/jpg/jpeg 均可）、「经 dashboard 角色详情页上传（推荐，自动压缩与规范命名并写属性）或手动放入后重新触发本 skill」、**不回退文生图**；不写图、不写任何文件。status=-1 级联重做同受此约束（参考图被删同样阻塞，重传后重跑）。
 
@@ -64,7 +64,7 @@ RETURN ch, app, ds
 
 ```json
 {
-  "appearance": { "tags": {"shape_language":"...","age_impression":"...","body_type":"...","skin_tone":"...","ethnicity":"...(可选)","hair":"...","eye":"...","lip_shape":"...","marks":"..."}, "height_cm": "可选 int" },
+  "appearance": { "tags": {"(只放有值的字段，全空时传 {})": "..."}, "height_cm": "可选 int" },
   "character": { "id":"<char_id>", "name":"<char_name>", "vibe":"<char_vibe>" },
   "base": { "image": "06_角色美术/<char_id>/参考图.<ext>", "summary": "真人参考照片（单张）" },
   "node": { "id":"<DESIGN_ID>" },
@@ -72,16 +72,18 @@ RETURN ch, app, ds
 }
 ```
 
-（`appearance` 数据取自第 1 步查询的 `app` 节点（纯结构化 tags + height_cm，无自由文本字段）；图里没有的可选字段（`ethnicity`/`height_cm` 等）跳过。重做多版本中某版时：`output_path` 用该版 ds_id 段——见下方路径规则；`appearance.tags` 的 `hair` 等**未随版本变更的字段仍以 AppearanceStyle 为准**，变更过的维度以该版 `delta_notes` 覆盖描述。）
+（`appearance` 数据取自第 1 步查询的 `app` 节点（纯结构化 tags + height_cm，无自由文本字段）：**只带有值的字段**——null、键不存在、空白串都算没值，不放进 data；除身高外通常全空，此时 `tags` 传 `{}`。字段值原样带入、不改写。重做多版本中某版（该版 `delta_notes` 非空）时：`output_path` 用该版 ds_id 段——见下方路径规则；优先级是 **该版 `delta_notes` 明说的那个外观点 > AppearanceStyle 有值字段 > 参考照片**——`delta_notes` 只顶替它明说的外观点（如剪发 → 顶替 `hair`），把它填到对应字段的位置，同一条目里没被它提到的方面照常（如 `delta_notes` 说摘眼镜、`marks` 是泪痣 → 两个都写）。）
 
 **③ 生成图片**：Skill 工具调用 `infra-image-generator`，参数 `<PROMPT_PATH> <OUTPUT_PATH> <base.image>`（**图生图**，第三参 = 探测到的参考图路径）：`OUTPUT_PATH = 06_角色美术/<char_id>/<ds_id>/设计图.png`。dashboard 上传的参考图已完成压缩（EXIF 转正 + 长边 ≤1536 + JPEG），直接使用；手动放置的原图亦直传。
+
+**出图被安全审核拒绝时**（400 `safety_violations`）：提示词里若带有 AppearanceStyle 的字段值，**不得改写这些值来过审**——改图上的值、或只在提示词里把它改写 / 弱化 / 删掉后重试，都算改写（字段值是用户的明确意图；OfoxAI 对「曼妙 / 御姐 / 性感」这类措辞带图会拒，dashboard 体态与年龄感的快捷选项里就有「曼妙」「丰腴」「御姐」）。把被拒的字段与提示词段落原样写进汇报、归「需用户决策」（无人值守下继续推进其余节点），由用户改字段后重跑；节点保持原 status、不写任何文件。与 AppearanceStyle 字段无关的拒答不在本条范围。
 
 #### 增量模式（图生图新增版本）
 
 **解析口述**（缺项停止询问，禁止猜）：
 - 变更描述：notes 正文（图生图 prompt 变更段唯一来源）
 - 生效点：形如 `ch01/sec02` → `active_from = chapter_no*1000 + section_no`（如 1002）
-- 否定锚定 `negation`：由 LLM 据「变更描述 × AppearanceStyle 对应旧字段值」生成对旧特征的显式否定（如旧 hair「黑色凌乱短发，油腻缺乏打理」→「头发不油腻、不凌乱，无颓废未打理感」）——压制参考图惯性，**只否定被变更的维度**，不得引入新否定
+- 否定锚定 `negation`：对旧特征的显式否定，压制参考图惯性。旧特征的文字按序取：参考版自己也是增量版时取它 `delta_notes` 里该维度的描述 → AppearanceStyle 对应字段有值时取它 → 都没有（常态：外貌随参考照片）时只写从变更描述必然推出的对立面（「剪成极短发」→「不再是长发，无刘海」；「摘掉眼镜」→「不佩戴任何眼镜」），**不臆造照片里旧特征的具体样子**；推不出对立面就留空，提示词里否定锚定段整段省略。**只否定被变更的维度**，不得引入新否定
 
 **组装提示词**：Skill 工具调用 `char-prompt-assembler`，参数 `DesignSheetDelta '<data_json>'`：
 
@@ -125,6 +127,10 @@ SET ds.prompt_path = '<PROMPT_PATH>',
 ```
 
 **status 写入**：固定 `10`（待审，等待 dashboard 审批）。增量版本审批重点：与参考版并排比对——脸部/五官/体型/眼镜一致、**仅口述维度变化**。
+
+## 汇报
+
+写明：出图张数（每张一次付费出图）；本版生效的覆盖项——AppearanceStyle 有值的字段逐个列出、该版 `delta_notes`（如有），其余外貌随参考照片（全空写「外貌随参考照片」）；因参考图缺失或安全审核拒绝而停下的，写明原因与涉及的字段。
 
 ## 参考文档
 

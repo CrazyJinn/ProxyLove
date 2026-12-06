@@ -237,6 +237,75 @@ def mid_sample(raws_l, keyed_l, ref_first, ref_last, n=5):
     return out or None
 
 
+def stepping(info):
+    """动作是不是逐帧在变：空转帧与隔帧比（2026-12-07 加）。只看逐帧表里的帧间差 diff_prev（人物像素上相邻两帧的平均色差，0–255）。
+
+    为什么要有它：模型偶尔每隔一两帧才换一个姿势，中间那帧与前一帧是同一个姿势，看着像 12 帧/秒的顿挫。
+    2026-12-06 查陆择·怔然就是这样，而当时的自检全过。它是按种子随机出现的，与 VAE / 步数 / 片长 / 首尾帧还是仅尾帧都无关，
+    换种子重出就好（实测重出 2 版都逐帧在变）——所以判出来直接重出，**不抽帧**：去掉空转帧不会让姿势变多。
+
+    空转帧（相对着看，只数运动段）：
+      运动段  首尾两个「帧间差 ≥ 整段最大变化 × step_window」的帧之间。每段片尾都有约半秒是停住的（到了底姿势不动），
+              片头也常有一小段，那些是正常的，不能算。
+      空转帧  运动段里，这一帧的变化 ≤ 左右邻居平均 × step_neighbor、且 < 最大变化 × step_max。
+              没有「完全没差别」的帧（静止时帧间差的底噪就有 0.8–1.3），所以要相对邻居看。
+    标红（两条任中一条；且整段最大变化 ≥ step_min_motion——几乎不动的段顿挫看不出来，不判）：
+      空转帧 ≥ step_min_repeats 帧、占运动段 ≥ step_min_frac（运动段 ≥ step_min_window 帧）；
+      或隔帧比 ≥ step_parity（帧间差按帧号奇偶分两组，大的一组占比；兜底抓「前半顺、后半才隔帧」的段）。
+      隔帧比只认严格隔一帧，隔两三帧才动一下的不规则卡顿要靠空转帧（存量里多抓到 3 段）。
+    门槛都在 common.DEFAULTS 里（step_*）。
+    【实测，122 段】正常的段空转帧中位 0；没命中的段占比最高 22%（只有 2 帧），其余不到一成；命中的 35%–50%。
+
+    返回 dict：max_diff / parity / window=[首, 尾] / window_frames / repeats / repeat_idx / repeat_frac / flagged / why
+    （why ∈ repeats / parity / both；没有运动段时 window 为 None、window_frames 为 0）。"""
+    out = {"max_diff": None, "parity": None, "window": None, "window_frames": 0, "repeats": 0, "repeat_idx": [],
+           "repeat_frac": None, "flagged": False, "why": None}
+    d = {r["i"]: r["diff_prev"] for r in info if r.get("i", 0) > 0 and r.get("diff_prev") is not None}
+    if len(d) < 2:
+        return out
+    p = common.DEFAULTS
+    order = sorted(d)
+    mx, tot = float(max(d.values())), float(sum(d.values()))
+    out["max_diff"] = round(mx, 2)
+    even = sum(d[i] for i in order if i % 2 == 0)
+    par = (max(even, tot - even) / tot) if tot > 0 else None           # 比较用未取整的值，报告里存三位小数
+    out["parity"] = round(par, 3) if par is not None else None
+    moves = mx >= p["step_min_motion"]
+    if moves and par is not None and par >= p["step_parity"]:
+        out.update({"flagged": True, "why": "parity"})
+    big = [i for i in order if d[i] >= p["step_window"] * mx]
+    if big:
+        win = [i for i in order if big[0] <= i <= big[-1]]
+        rep = []
+        for i in win:
+            nb = [d[j] for j in (i - 1, i + 1) if j in d]            # 运动段两头只有一侧邻居
+            if nb and d[i] <= p["step_neighbor"] * (sum(nb) / float(len(nb))) and d[i] < p["step_max"] * mx:
+                rep.append(i)
+        frac = len(rep) / float(len(win))
+        out.update({"window": [big[0], big[-1]], "window_frames": len(win), "repeats": len(rep), "repeat_idx": rep,
+                    "repeat_frac": round(frac, 3)})
+        if moves and len(win) >= p["step_min_window"] and len(rep) >= p["step_min_repeats"] and frac >= p["step_min_frac"]:
+            out["flagged"] = True
+            out["why"] = "both" if out["why"] == "parity" else "repeats"
+    return out
+
+
+def stepping_text(st):
+    """空转帧的紧凑摘要（自检打印、批跑日志、复查表共用）：「空转帧 6/17（35%）、隔帧比 0.79」。"""
+    st = st or {}
+    par = "隔帧比 %.2f" % st["parity"] if st.get("parity") is not None else "隔帧比 —"
+    if not st.get("window"):
+        return "空转帧 0/0、" + par
+    return "空转帧 %d/%d（%d%%）、%s" % (st["repeats"], st["window_frames"],
+                                     int(round(100.0 * st["repeats"] / st["window_frames"])), par)
+
+
+def stepping_flag(st):
+    """标红时写进 flags 的那句。flags 会进自检报告、批跑日志和复查表的提示。"""
+    how = "帧间差隔一帧大、隔一帧小" if st.get("why") == "parity" else "每隔一两帧才换姿势"
+    return "动作不是逐帧在变（%s）：%s，看着卡 → 重出" % (stepping_text(st), how)
+
+
 def measure(raws, keyed, first=None, last=None, ref_first=None, ref_last=None, keep_frames=False):
     """一段的指标。raws / keyed 等长，每给一对：
       raws   原片 RGB（uint8 (H, W, 3)）——帧间差与 psnr 在它上面算。原片已清理时可以是「成品帧垫了键色」的图，那样帧间差是估算；
@@ -246,17 +315,21 @@ def measure(raws, keyed, first=None, last=None, ref_first=None, ref_last=None, k
     keep_frames=True 时返回 (指标, 带透明通道的帧列表)——拼预览图要用；否则只返回指标。
     指标 dict 的同名项与 key_frames.py 的自检报告一致：
       frames / size / top_y_min_max / bottom_y_min_max / left_x_min_max / right_x_min_max /
-      diff_prev_total / tail_mean / fidelity / shift / flags / frames_detail"""
+      diff_prev_total / tail_mean / stepping / fidelity / shift / flags / frames_detail"""
     raws_l, keyed_l, info = frame_metrics(raws, keyed, first, last)
     frames = keyed_l
     n = len(frames)
     h, w = frames[0].shape[:2]
     fid, shift, flags = endpoint_checks(ref_first, ref_last, frames[0], frames[-1], canvas_w=w)   # 门槛按这一段的画布宽缩放
+    step = stepping(info)                      # 空转帧 / 隔帧比：动作是不是逐帧在变（2026-12-07）
+    if step["flagged"]:
+        flags.append(stepping_flag(step))
     diffs = [r.get("diff_prev", 0.0) for r in info]
     out = {"frames": n, "size": [w, h]}
     out.update(ranges(info))
     out.update({"diff_prev_total": round(sum(diffs), 2),
                 "tail_mean": round(float(np.mean(diffs[-3:])), 2) if len(diffs) >= 3 else 0.0,
+                "stepping": step,
                 "fidelity": fid, "shift": shift, "flags": flags, "frames_detail": info,
                 "mid_sample": mid_sample(raws_l, keyed_l, ref_first, ref_last)})   # 中段抽样（只报不判，试点期看分布）
     return (out, frames) if keep_frames else out
