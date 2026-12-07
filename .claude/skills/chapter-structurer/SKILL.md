@@ -15,7 +15,7 @@ allowed-tools: Read, Bash, Write
 
 剧情创作流程的**第一段**（章级）。创建/补全 Chapter 节点的编排属性 + 把本章事件清单按叙事段落**规划成 K 个节**（每节建 `Section` 节点（编排字段 + `status=0` 创建待定稿——定稿审在下游：dialoguer 产出后置 10、dashboard 批准置 11）+ `has_section` 边，节内事件用 `includes` 边统合（order=事件 time 序）；Section 是编排容器 + 定稿态载体——script_path 由 dialoguer 写，逐句行由拆分建）。**Chapter 无 status**。**不创作对话**。
 
-> 结构段只定 Scene 序 + 分节，不定分支拓扑（分支/结局拓扑由图 Choice/option 承载，chapter-novelist 结构推理时核验）。
+> 结构段只定 Scene 序 + 分节，不定分支拓扑（分支/结局拓扑由图 Choice/option 承载，tabletop-dialoguer 按事件跑团时核验——chapter-novelist 已软删 2026-11-20）。
 
 ## 参数
 
@@ -103,7 +103,7 @@ MERGE (sec)-[r:includes]->(e) SET r.order = <order>, r.sync = false;
 
 > `has_section` 边 `sync=true`（组成关系：人改 Chapter 属性时级联重置 Section 及其逐句行→-1）；`includes` 边 `sync=false`（编排引用，不级联；防级联 BFS 穿 Event 中继）。Section 的 `status=0` 创建即写。
 
-**status 写入**：Chapter 无 status。Section 创建即 `status=0`（编排就绪待定稿——定稿审在下游：dialoguer 产出置 `10` → dashboard 批准置 `11`）。结构段完成即可进入各节的 `chapter-novelist`。
+**status 写入**：Chapter 无 status。Section 创建即 `status=0`（编排就绪待定稿——定稿审在下游：dialoguer 产出置 `10` → dashboard 批准置 `11`）。结构段完成即可进入各节的跑团创作（`tabletop-dialoguer` 按事件产草稿）。
 
 最后汇总：分节列表（section_no/title/所含事件+order 及各事件 anchored Scene）、K 个 Section（编排容器 + status=0）。**零文件产出**。
 
