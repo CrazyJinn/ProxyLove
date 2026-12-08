@@ -1,0 +1,474 @@
+[
+  {
+    "check": "I1_placeholder_entity",
+    "priority": "high",
+    "source": "event-ideator",
+    "content": "新建占位 Location「高档餐厅」（priority=P3）",
+    "reason": "〔实查〕Location 名录无餐厅类既有节点；〔推断〕家宴场景需专属地点。严检改写 description：剥离视觉词与剧情语境「低奢安静，父亲的主场——客气体面，滴水不漏」，保留地理/功能定位。",
+    "cypher": "MERGE (l:Location {id:'0564d4eda7c00000'}) ON CREATE SET l.name='高档餐厅', l.description='商务区顶楼的高档商务餐厅，设有多间私密独立包间', l.priority='P3';"
+  },
+  {
+    "check": "I1_placeholder_entity",
+    "priority": "high",
+    "source": "event-ideator",
+    "content": "新建占位 Character「林梦爸爸」（priority=P3）",
+    "reason": "〔实查〕图上无林梦父母节点；〔推断〕需实体出演回家问钱、高档餐厅家宴、回家摊牌三场戏；entity-refiner 判级 P3。",
+    "cypher": "MERGE (c:Character {id:'0564d4eda7c00001'}) ON CREATE SET c.name='林梦爸爸', c.vibe='话少、务实、直接；关心永远折算成「钱够不够」——不是不爱，是不会别的表达', c.priority='P3';"
+  },
+  {
+    "check": "R1_anchor_at",
+    "priority": "medium",
+    "source": "entity-refiner",
+    "content": "林梦爸爸常驻地双占位（居住/工作）+ at 边",
+    "reason": "〔实查·文档内〕林梦爸爸常驻外地/本市未定，依 entity-refiner 规范建带宿主 id 后缀的保留名双占位（恒 P3）并挂居住/工作 at 边（开篇前→至今）。",
+    "cypher": "MERGE (l:Location {id:'0564d4eda7c00002'}) ON CREATE SET l.name='居住地点占位·0564d4eda7c00001', l.priority='P3';\nMATCH (c:Character {id:'0564d4eda7c00001'}) MATCH (l:Location {id:'0564d4eda7c00002'}) MERGE (c)-[r:at {type:'居住'}]->(l) ON CREATE SET r.start_time='开篇前', r.end_time='至今', r.sync=false;\nMERGE (l:Location {id:'0564d4eda7c00003'}) ON CREATE SET l.name='工作地点占位·0564d4eda7c00001', l.priority='P3';\nMATCH (c:Character {id:'0564d4eda7c00001'}) MATCH (l:Location {id:'0564d4eda7c00003'}) MERGE (c)-[r:at {type:'工作'}]->(l) ON CREATE SET r.start_time='开篇前', r.end_time='至今', r.sync=false;"
+  },
+  {
+    "check": "R2_char_info",
+    "priority": "low",
+    "source": "entity-refiner",
+    "content": "林梦爸爸基础固有 Info：经营家族生意，常年在外地打理（kl=1）",
+    "reason": "〔推断〕entity-refiner 细化基础固有 Info：开篇前已为真的身份事实，描述性无宿主名，kl=1。",
+    "cypher": "MERGE (f:Info {id:'0564d4eda7c00004'}) ON CREATE SET f.title='经营家族生意，常年在外地打理', f.knowledge_level=1;\nMATCH (c:Character {id:'0564d4eda7c00001'}) MATCH (f:Info {id:'0564d4eda7c00004'}) MERGE (c)-[r:has_info]->(f) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "R2_char_info",
+    "priority": "low",
+    "source": "entity-refiner",
+    "content": "林梦爸爸基础固有 Info：待客讲究体面与排场（kl=1）",
+    "reason": "〔推断〕entity-refiner 细化基础固有 Info：开篇前已为真的身份事实，描述性无宿主名，kl=1。",
+    "cypher": "MERGE (f:Info {id:'0564d4eda7c00005'}) ON CREATE SET f.title='待客讲究体面与排场', f.knowledge_level=1;\nMATCH (c:Character {id:'0564d4eda7c00001'}) MATCH (f:Info {id:'0564d4eda7c00005'}) MERGE (c)-[r:has_info]->(f) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "S1_placeholder_node",
+    "priority": "high",
+    "source": "event-stager",
+    "content": "新建着装占位「深色商务夹克」（林梦爸爸）+ IllusDesign + 锚点立绘占位",
+    "reason": "〔推断〕林梦爸爸为新占位 Character，三场演出共用一套着装；全图无重名。严检改写 vibe：由人物人设句改写为装束自身调性。随建 IllusDesign 与 static=1 锚点占位。",
+    "cypher": "MERGE (cs:CostumeStyle {id:'0564d4eda7c00006'}) ON CREATE SET cs.name='深色商务夹克', cs.vibe='体面克制、带疏离感的沉稳商务装束', cs.status=0;\nMATCH (ch:Character {id:'0564d4eda7c00001'}) MATCH (cs:CostumeStyle {id:'0564d4eda7c00006'}) MERGE (ch)-[r:has_costume]->(cs) ON CREATE SET r.sync=true;\nMERGE (idn:IllusDesign {id:'0564d4eda7c00007'}) ON CREATE SET idn.status=0;\nMATCH (cs:CostumeStyle {id:'0564d4eda7c00006'}) MATCH (idn:IllusDesign {id:'0564d4eda7c00007'}) MERGE (cs)-[r:outfit_for]->(idn) ON CREATE SET r.sync=true;\nMERGE (an:StandingIllustration {id:'0564d4eda7c00008'}) ON CREATE SET an.variant_label='平静', an.static=1, an.status=0;\nMATCH (idn:IllusDesign {id:'0564d4eda7c00007'}) MATCH (an:StandingIllustration {id:'0564d4eda7c00008'}) MERGE (idn)-[r:expands_to]->(an) ON CREATE SET r.sync=true;"
+  },
+  {
+    "check": "S1_placeholder_node",
+    "priority": "high",
+    "source": "event-stager",
+    "content": "新建着装占位「深炭灰修身西装」（陈默）+ IllusDesign + 锚点立绘占位",
+    "reason": "〔实查〕陈默既有 6 套着装无正装，买西装成装与家宴共用；全图无重名。严检改写 vibe：收敛用途口吻为装束调性。随建 IllusDesign 与 static=1 锚点占位。",
+    "cypher": "MERGE (cs:CostumeStyle {id:'0564d4eda7c00009'}) ON CREATE SET cs.name='深炭灰修身西装', cs.vibe='剪裁合身、克制体面的入门正装质感', cs.status=0;\nMATCH (ch:Character {id:'047e85bdc4000002'}) MATCH (cs:CostumeStyle {id:'0564d4eda7c00009'}) MERGE (ch)-[r:has_costume]->(cs) ON CREATE SET r.sync=true;\nMERGE (idn:IllusDesign {id:'0564d4eda7c0000a'}) ON CREATE SET idn.status=0;\nMATCH (cs:CostumeStyle {id:'0564d4eda7c00009'}) MATCH (idn:IllusDesign {id:'0564d4eda7c0000a'}) MERGE (cs)-[r:outfit_for]->(idn) ON CREATE SET r.sync=true;\nMERGE (an:StandingIllustration {id:'0564d4eda7c0000b'}) ON CREATE SET an.variant_label='平静', an.static=1, an.status=0;\nMATCH (idn:IllusDesign {id:'0564d4eda7c0000a'}) MATCH (an:StandingIllustration {id:'0564d4eda7c0000b'}) MERGE (idn)-[r:expands_to]->(an) ON CREATE SET r.sync=true;"
+  },
+  {
+    "check": "S1_placeholder_node",
+    "priority": "high",
+    "source": "event-stager",
+    "content": "新建着装占位「哑光黑小礼服」（林梦）+ IllusDesign + 锚点立绘占位",
+    "reason": "〔用户口径〕2026-12-08 复审拍板家宴新建正装/小礼服占位；〔实查〕林梦既有 4 套着装无正式宴会款、全图无重名。严检改写 vibe：去除「家宴」剧情语境词。随建 IllusDesign 与 static=1 锚点占位。",
+    "cypher": "MERGE (cs:CostumeStyle {id:'0564d4eda7c0000c'}) ON CREATE SET cs.name='哑光黑小礼服', cs.vibe='冷飒克制的哑光黑礼服质感，利落剪裁里透着锋芒', cs.status=0;\nMATCH (ch:Character {id:'047e85bdc4000005'}) MATCH (cs:CostumeStyle {id:'0564d4eda7c0000c'}) MERGE (ch)-[r:has_costume]->(cs) ON CREATE SET r.sync=true;\nMERGE (idn:IllusDesign {id:'0564d4eda7c0000d'}) ON CREATE SET idn.status=0;\nMATCH (cs:CostumeStyle {id:'0564d4eda7c0000c'}) MATCH (idn:IllusDesign {id:'0564d4eda7c0000d'}) MERGE (cs)-[r:outfit_for]->(idn) ON CREATE SET r.sync=true;\nMERGE (an:StandingIllustration {id:'0564d4eda7c0000e'}) ON CREATE SET an.variant_label='平静', an.static=1, an.status=0;\nMATCH (idn:IllusDesign {id:'0564d4eda7c0000d'}) MATCH (an:StandingIllustration {id:'0564d4eda7c0000e'}) MERGE (idn)-[r:expands_to]->(an) ON CREATE SET r.sync=true;"
+  },
+  {
+    "check": "S1_placeholder_node",
+    "priority": "high",
+    "source": "event-stager",
+    "content": "新建 Spot 占位「高档餐厅-包间」（归属高档餐厅）",
+    "reason": "〔实查〕高档餐厅为本轮 I1 占位 Location；全图无重名。严检改写 description：剥离视觉词与剧情语境，保留空间描述。",
+    "cypher": "MERGE (sp:Spot {id:'0564d4eda7c0000f'}) ON CREATE SET sp.name='高档餐厅-包间', sp.kind='zone', sp.description='商务区顶楼高级餐厅内的独立私密包间';\nMATCH (l:Location {id:'0564d4eda7c00000'}) MATCH (sp:Spot {id:'0564d4eda7c0000f'}) MERGE (l)-[r:part_of]->(sp) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "S1_placeholder_node",
+    "priority": "high",
+    "source": "event-stager",
+    "content": "新建 Scene 占位「高档餐厅-包间」（dialogue, status=0）",
+    "reason": "〔实查〕家宴全程包间单机位，scene_type 默认 dialogue。",
+    "cypher": "MERGE (sc:Scene {id:'0564d4eda7c00010'}) ON CREATE SET sc.name='高档餐厅-包间', sc.scene_type='dialogue', sc.status=0;\nMATCH (sp:Spot {id:'0564d4eda7c0000f'}) MATCH (sc:Scene {id:'0564d4eda7c00010'}) MERGE (sp)-[r:realizes]->(sc) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "I2_new_event",
+    "priority": "medium",
+    "source": "event-ideator",
+    "content": "新建事件「剧场版散场后散步林梦说漏家里的事」（2024-06-22 22:10:00）并挂林梦线",
+    "reason": "〔用户口径〕看电影后散步说家里事；〔实查〕06-22 晚 [2] 支线无冲突，补齐林梦家 occurs_at 对齐院门口机位。严检改写 description：去跨事件时序词「散场后」与认知解读末句（由陆择 KNOWS 承接）。",
+    "cypher": "MERGE (e:Event {id:'0564d4eda7c00011'}) ON CREATE SET e.title='剧场版散场后散步林梦说漏家里的事', e.start_time='2024-06-22 22:10:00', e.end_time='2024-06-22 22:45:00', e.type='交流', e.condition='choice:0520c86e42400050[2]', e.description='两人沿影院外街道缓步走回林梦家院门口，陈默顺着「眼睛进灰」的说法给台阶没戳破；林梦随口提起十二岁生日独自看完动画第一季，父母只给了一张银行卡作为补偿——「比陪我看场电影便宜」，语气依旧带着刺。';\nMATCH (e:Event {id:'0564d4eda7c00011'}) MATCH (l:Location {id:'047e85bdc4000025'}) MERGE (e)-[r:occurs_at]->(l) ON CREATE SET r.sync=false;\nMATCH (e:Event {id:'0564d4eda7c00011'}) MATCH (l:Location {id:'04f5d8ae3e80000a'}) MERGE (e)-[r:occurs_at]->(l) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000002'}) MATCH (e:Event {id:'0564d4eda7c00011'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000005'}) MATCH (e:Event {id:'0564d4eda7c00011'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (a:StoryArc {id:'053a685442800001'}) MATCH (e:Event {id:'0564d4eda7c00011'}) MERGE (a)-[r:comprises]->(e) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "I2_new_event",
+    "priority": "medium",
+    "source": "event-ideator",
+    "content": "新建事件「林梦发布漫展vlog小圈出圈」（2024-06-23 20:00:00）并挂林梦线",
+    "reason": "〔用户口径〕四轮链条第一拍 + 微信聊花絮双锚；〔实查〕06-23 [2] 支线空洞日零冲突。",
+    "cypher": "MERGE (e:Event {id:'0564d4eda7c00012'}) ON CREATE SET e.title='林梦发布漫展vlog小圈出圈', e.start_time='2024-06-23 20:00:00', e.end_time='2024-06-23 20:40:00', e.type='行动', e.condition='choice:0520c86e42400050[2]', e.description='林梦把漫展素材剪成 vlog 发布并微信发给陈默；陈默看完后两人隔着微信聊起漫展花絮；视频在小圈层转发发酵，评论区刷起「cos 的小姐姐好飒」「拎包小哥是谁」。';\nMATCH (e:Event {id:'0564d4eda7c00012'}) MATCH (l:Location {id:'04f5d8ae3e80000a'}) MERGE (e)-[r:occurs_at]->(l) ON CREATE SET r.sync=false;\nMATCH (e:Event {id:'0564d4eda7c00012'}) MATCH (l:Location {id:'04f5d8ae3e800001'}) MERGE (e)-[r:occurs_at]->(l) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000005'}) MATCH (e:Event {id:'0564d4eda7c00012'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000002'}) MATCH (e:Event {id:'0564d4eda7c00012'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (a:StoryArc {id:'053a685442800001'}) MATCH (e:Event {id:'0564d4eda7c00012'}) MERGE (a)-[r:comprises]->(e) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "I2_new_event",
+    "priority": "medium",
+    "source": "event-ideator",
+    "content": "新建事件「漫展vlog被爸爸看到回家问钱并吩咐带陈默吃饭」（2024-06-25 20:30:00）并挂林梦线",
+    "reason": "〔用户口径〕四轮链条第二拍，爸爸有钥匙开门全程屋内；〔实查〕06-25 [2] 支线零冲突。严检改写 description：剥离时间措辞「当晚」。",
+    "cypher": "MERGE (e:Event {id:'0564d4eda7c00013'}) ON CREATE SET e.title='漫展vlog被爸爸看到回家问钱并吩咐带陈默吃饭', e.start_time='2024-06-25 20:30:00', e.end_time='2024-06-25 21:00:00', e.type='交流', e.condition='choice:0520c86e42400050[2]', e.description='亲戚把漫展 vlog 转给父亲，父亲拿钥匙直接开门进屋——先点了两下头说「剪得不错」，话头随即落到「卡里钱还够不够」；起身离开前问起视频里一直帮忙拎包的男孩，撂下一句「下回带他来，爸请你们吃饭」；门关上后林梦愣了一会儿，笑了下。';\nMATCH (e:Event {id:'0564d4eda7c00013'}) MATCH (l:Location {id:'04f5d8ae3e80000a'}) MERGE (e)-[r:occurs_at]->(l) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000005'}) MATCH (e:Event {id:'0564d4eda7c00013'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'0564d4eda7c00001'}) MATCH (e:Event {id:'0564d4eda7c00013'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (a:StoryArc {id:'053a685442800001'}) MATCH (e:Event {id:'0564d4eda7c00013'}) MERGE (a)-[r:comprises]->(e) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "I2_new_event",
+    "priority": "medium",
+    "source": "event-ideator",
+    "content": "新建事件「林梦转达父亲饭局邀请陈默犯怵」（2024-06-26 12:00:00）并挂林梦线",
+    "reason": "〔用户口径〕四轮链条第三拍；〔实查〕06-26 [2] 支线零冲突，微信单锚接听人侧。严检改写 description：去除相对时间措辞「明儿下午」。",
+    "cypher": "MERGE (e:Event {id:'0564d4eda7c00014'}) ON CREATE SET e.title='林梦转达父亲饭局邀请陈默犯怵', e.start_time='2024-06-26 12:00:00', e.end_time='2024-06-26 12:15:00', e.type='交流', e.condition='choice:0520c86e42400050[2]', e.description='林梦把父亲点名请吃饭的消息转给陈默；陈默对着「高档餐厅」四个字犯怵，翻遍行头只有两件电竞队服；林梦直接甩来服装店定位，约他去买正装并叮嘱不许迟到。';\nMATCH (e:Event {id:'0564d4eda7c00014'}) MATCH (l:Location {id:'04f5d8ae3e800001'}) MERGE (e)-[r:occurs_at]->(l) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000002'}) MATCH (e:Event {id:'0564d4eda7c00014'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000005'}) MATCH (e:Event {id:'0564d4eda7c00014'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (a:StoryArc {id:'053a685442800001'}) MATCH (e:Event {id:'0564d4eda7c00014'}) MERGE (a)-[r:comprises]->(e) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "I2_new_event",
+    "priority": "medium",
+    "source": "event-ideator",
+    "content": "新建事件「林梦甩给陈默我爸使用说明书」（2024-06-26 21:00:00）并挂林梦线",
+    "reason": "〔用户口径〕五发散轮 Q6 收录，随爸爸全局修订；〔实查〕06-26 晚 [2] 支线零冲突。严检改写 description：剥离时间措辞「半夜」。",
+    "cypher": "MERGE (e:Event {id:'0564d4eda7c00015'}) ON CREATE SET e.title='林梦甩给陈默我爸使用说明书', e.start_time='2024-06-26 21:00:00', e.end_time='2024-06-26 23:30:00', e.type='交流', e.condition='choice:0520c86e42400050[2]', e.description='林梦发给陈默一份「我爸使用说明」文档，列明忌聊游戏、别提钱、夸他生意做得好、说话别打断等禁忌；陈默逐条默背记牢，回复「收到，保证不翻车」。';\nMATCH (e:Event {id:'0564d4eda7c00015'}) MATCH (l:Location {id:'04f5d8ae3e800001'}) MERGE (e)-[r:occurs_at]->(l) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000002'}) MATCH (e:Event {id:'0564d4eda7c00015'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000005'}) MATCH (e:Event {id:'0564d4eda7c00015'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (a:StoryArc {id:'053a685442800001'}) MATCH (e:Event {id:'0564d4eda7c00015'}) MERGE (a)-[r:comprises]->(e) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "I2_new_event",
+    "priority": "medium",
+    "source": "event-ideator",
+    "content": "新建事件「陈念送饭撞见林梦剪切片」（2024-06-27 12:00:00）并挂林梦线",
+    "reason": "〔用户口径〕三轮 F2 收录，两个家的注视对照；〔实查〕06-27 午间 [2] 支线无冲突、陈念该支线首次出场。严检改写 description：收束心理注释为行为细节。",
+    "cypher": "MERGE (e:Event {id:'0564d4eda7c00016'}) ON CREATE SET e.title='陈念送饭撞见林梦剪切片', e.start_time='2024-06-27 12:00:00', e.end_time='2024-06-27 12:30:00', e.type='交流', e.condition='choice:0520c86e42400050[2]', e.description='陈念拎着保温桶到出租屋给陈默送饭，开门撞见林梦盘腿坐在电脑前帮剪直播切片；一番尴尬介绍后，陈念离开前郑重对林梦道谢「多谢你照顾我弟」，林梦握着鼠标愣在原地。';\nMATCH (e:Event {id:'0564d4eda7c00016'}) MATCH (l:Location {id:'04f5d8ae3e800001'}) MERGE (e)-[r:occurs_at]->(l) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000002'}) MATCH (e:Event {id:'0564d4eda7c00016'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000005'}) MATCH (e:Event {id:'0564d4eda7c00016'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'04f5d8ae3e800057'}) MATCH (e:Event {id:'0564d4eda7c00016'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (a:StoryArc {id:'053a685442800001'}) MATCH (e:Event {id:'0564d4eda7c00016'}) MERGE (a)-[r:comprises]->(e) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "I2_new_event",
+    "priority": "medium",
+    "source": "event-ideator",
+    "content": "新建事件「林梦拉着陈默买西装」（2024-06-27 15:00:00）并挂林梦线",
+    "reason": "〔用户口径〕四轮链条第四拍；2026-12-08 复审拍定陈默坚持自付；〔实查〕服装店既有，06-27 15:00 与午间送饭兼容。",
+    "cypher": "MERGE (e:Event {id:'0564d4eda7c00017'}) ON CREATE SET e.title='林梦拉着陈默买西装', e.start_time='2024-06-27 15:00:00', e.end_time='2024-06-27 16:00:00', e.type='行动', e.condition='choice:0520c86e42400050[2]', e.description='林梦把陈默按在试衣镜前一件件过，锁死深炭灰修身款，边挑边毒舌点评「投资人的门面也是资产」；结账时陈默坚持用自己直播刚赚的钱自付，不让她再掏钱，她嘴上毒舌吐槽却愣了一下。';\nMATCH (e:Event {id:'0564d4eda7c00017'}) MATCH (l:Location {id:'0507e713eac00000'}) MERGE (e)-[r:occurs_at]->(l) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000002'}) MATCH (e:Event {id:'0564d4eda7c00017'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000005'}) MATCH (e:Event {id:'0564d4eda7c00017'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (a:StoryArc {id:'053a685442800001'}) MATCH (e:Event {id:'0564d4eda7c00017'}) MERGE (a)-[r:comprises]->(e) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "I2_new_event",
+    "priority": "medium",
+    "source": "event-ideator",
+    "content": "新建事件「林梦父亲高档餐厅宴请陈默」（2024-06-28 19:00:00）并挂林梦线",
+    "reason": "〔用户口径〕四轮链条第五拍，移去递卡改礼节性握手（客气不等于认可）；〔实查〕06-28 [2] 支线零冲突。",
+    "cypher": "MERGE (e:Event {id:'0564d4eda7c00018'}) ON CREATE SET e.title='林梦父亲高档餐厅宴请陈默', e.start_time='2024-06-28 19:00:00', e.end_time='2024-06-28 20:45:00', e.type='交流', e.condition='choice:0520c86e42400050[2]', e.description='林梦父亲在包间设宴，话不多却句句切中要害，追问「家里做什么的」「以后什么打算」，林梦全程抢答护短；散席时父亲与陈默礼节性握手告别，客气标准，握完即松转身离开。';\nMATCH (e:Event {id:'0564d4eda7c00018'}) MATCH (l:Location {id:'0564d4eda7c00000'}) MERGE (e)-[r:occurs_at]->(l) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000002'}) MATCH (e:Event {id:'0564d4eda7c00018'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000005'}) MATCH (e:Event {id:'0564d4eda7c00018'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'0564d4eda7c00001'}) MATCH (e:Event {id:'0564d4eda7c00018'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (a:StoryArc {id:'053a685442800001'}) MATCH (e:Event {id:'0564d4eda7c00018'}) MERGE (a)-[r:comprises]->(e) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "I2_new_event",
+    "priority": "medium",
+    "source": "event-ideator",
+    "content": "新建事件「林梦爸爸回家摊牌反对来往」（2024-06-29 15:00:00）并挂林梦线",
+    "reason": "〔用户口径〕七轮口述失联原因；〔实查〕06-29 [2] 支线整日空，零冲突。",
+    "cypher": "MERGE (e:Event {id:'0564d4eda7c00019'}) ON CREATE SET e.title='林梦爸爸回家摊牌反对来往', e.start_time='2024-06-29 15:00:00', e.end_time='2024-06-29 15:30:00', e.type='交流', e.condition='choice:0520c86e42400050[2]', e.description='林梦父亲径直摊牌，指陈默做代练直播不体面、家境不般配，表态「我不同意你们继续来往」，说完便转身离开；林梦没有顶嘴也没有服软，回房反锁房门，不再回复任何消息。';\nMATCH (e:Event {id:'0564d4eda7c00019'}) MATCH (l:Location {id:'04f5d8ae3e80000a'}) MERGE (e)-[r:occurs_at]->(l) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000005'}) MATCH (e:Event {id:'0564d4eda7c00019'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'0564d4eda7c00001'}) MATCH (e:Event {id:'0564d4eda7c00019'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (a:StoryArc {id:'053a685442800001'}) MATCH (e:Event {id:'0564d4eda7c00019'}) MERGE (a)-[r:comprises]->(e) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "I2_new_event",
+    "priority": "medium",
+    "source": "event-ideator",
+    "content": "新建事件「陈默联系不上林梦楼下等到深夜」（2024-06-29 21:00:00）并挂林梦线",
+    "reason": "〔用户口径〕七轮口述失联恐慌；〔实查〕involved 只挂陈默（门后零互动）。严检改写 description：剥离时间措辞「一整天」「晚上」「深夜」。",
+    "cypher": "MERGE (e:Event {id:'0564d4eda7c0001a'}) ON CREATE SET e.title='陈默联系不上林梦楼下等到深夜', e.start_time='2024-06-29 21:00:00', e.end_time='2024-06-29 23:00:00', e.type='行动', e.condition='choice:0520c86e42400050[2]', e.description='林梦对消息已读不回、电话被挂断；陈默拎着水果来到林梦家院门外，见屋里灯亮着却按门铃无人应答，在门外台阶下独自久站后才离开。';\nMATCH (e:Event {id:'0564d4eda7c0001a'}) MATCH (l:Location {id:'04f5d8ae3e80000a'}) MERGE (e)-[r:occurs_at]->(l) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000002'}) MATCH (e:Event {id:'0564d4eda7c0001a'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (a:StoryArc {id:'053a685442800001'}) MATCH (e:Event {id:'0564d4eda7c0001a'}) MERGE (a)-[r:comprises]->(e) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "I2_new_event",
+    "priority": "high",
+    "source": "event-ideator",
+    "content": "新建事件「南滨路夜散摊牌后两人在一起」（2024-06-30 22:00:00）并挂林梦线",
+    "reason": "〔用户口径〕七轮口述收束 + 2026-12-08 复审拍定 ending_kind=HE 且林梦退回 8600 转账；〔实查〕南滨路既有，06-30 [2] 支线零冲突。",
+    "cypher": "MERGE (e:Event {id:'0564d4eda7c0001b'}) ON CREATE SET e.title='南滨路夜散摊牌后两人在一起', e.start_time='2024-06-30 22:00:00', e.end_time='2024-06-30 22:50:00', e.type='交流', e.condition='choice:0520c86e42400050[2]', e.description='林梦发来一句「南滨路，老地方」约见；见面后她道出父亲反对来往的事，陈默没有劝她对抗，只把手机递过去——直播简介的剪辑署名已挂上「林梦」，另附凑整的 8600 转账与备注「十倍的部分，用别的方式慢慢还」；林梦直接退回转账，毒舌呛声不稀罕用钱两清，陈默接过话头说「还不完，就一辈子慢慢还」，两人在江风里把话说开、牵手在一起。', e.ending_kind='HE';\nMATCH (e:Event {id:'0564d4eda7c0001b'}) MATCH (l:Location {id:'04f5d8ae3e800002'}) MERGE (e)-[r:occurs_at]->(l) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000002'}) MATCH (e:Event {id:'0564d4eda7c0001b'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000005'}) MATCH (e:Event {id:'0564d4eda7c0001b'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (a:StoryArc {id:'053a685442800001'}) MATCH (e:Event {id:'0564d4eda7c0001b'}) MERGE (a)-[r:comprises]->(e) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "I3_new_info",
+    "priority": "low",
+    "source": "event-ideator",
+    "content": "新建固有 Info「父母长期缺席，以给钱代替陪伴」（宿主林梦，kl=2）",
+    "reason": "〔用户口径〕家庭根因设定；〔实查〕与林梦既有固有 Info「家境优渥」(kl=1) 为不同侧面，无重名。严检改写：按 Info.md 契约省略 title 扩写式 content。",
+    "cypher": "MERGE (f:Info {id:'0564d4eda7c0001c'}) ON CREATE SET f.title='父母长期缺席，以给钱代替陪伴', f.knowledge_level=2;\nMATCH (h:Character {id:'047e85bdc4000005'}) MATCH (f:Info {id:'0564d4eda7c0001c'}) MERGE (h)-[r:has_info]->(f) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "I3_new_info",
+    "priority": "low",
+    "source": "event-ideator",
+    "content": "新建事件 Info「林梦在陈默直播间拥有公开剪辑署名」（kl=1）",
+    "reason": "〔用户口径〕主旨「署名」兑现；〔实查〕全图无重名。严检改写：按 Info.md 省略 title 扩写式 content。",
+    "cypher": "MERGE (f:Info {id:'0564d4eda7c0001d'}) ON CREATE SET f.title='林梦在陈默直播间拥有公开剪辑署名', f.knowledge_level=1;\nMATCH (ev:Event {id:'0564d4eda7c0001b'}) MATCH (f:Info {id:'0564d4eda7c0001d'}) MERGE (ev)-[r:establishes]->(f) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "I3_new_info",
+    "priority": "low",
+    "source": "event-ideator",
+    "content": "新建事件 Info「林梦的爸爸不满意陈默」（kl=1）",
+    "reason": "〔用户口径〕失联根因与关系阻力；〔实查〕全图无重名。严检改写：具体理由已由摊牌事件 description 承载，按 Info.md 省略 content 防漂移。",
+    "cypher": "MERGE (f:Info {id:'0564d4eda7c0001e'}) ON CREATE SET f.title='林梦的爸爸不满意陈默', f.knowledge_level=1;\nMATCH (ev:Event {id:'0564d4eda7c00019'}) MATCH (f:Info {id:'0564d4eda7c0001e'}) MERGE (ev)-[r:establishes]->(f) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "I3_new_info",
+    "priority": "low",
+    "source": "event-ideator",
+    "content": "新建事件 Info「陈默与林梦确立了恋爱关系」（kl=1）",
+    "reason": "〔用户口径〕06-30 关系里程碑；〔实查〕全图无重名。严检改写：按 Info.md 省略 title 扩写式 content。",
+    "cypher": "MERGE (f:Info {id:'0564d4eda7c0001f'}) ON CREATE SET f.title='陈默与林梦确立了恋爱关系', f.knowledge_level=1;\nMATCH (ev:Event {id:'0564d4eda7c0001b'}) MATCH (f:Info {id:'0564d4eda7c0001f'}) MERGE (ev)-[r:establishes]->(f) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "I3_new_info",
+    "priority": "low",
+    "source": "event-ideator",
+    "content": "新建事件 Info「林梦在帮陈默做直播剪辑」（kl=1）",
+    "reason": "〔用户口径〕复审保留以承载陈念撞见知情；〔实查〕承载事件 0526dee7b9000000 当前无 establishes Info，与既有「林梦出资资助陈默开播」为不同侧面（剪辑分工非资金赞助）。严检改写：省略扩写式 content。",
+    "cypher": "MERGE (f:Info {id:'0564d4eda7c00020'}) ON CREATE SET f.title='林梦在帮陈默做直播剪辑', f.knowledge_level=1;\nMATCH (ev:Event {id:'0526dee7b9000000'}) MATCH (f:Info {id:'0564d4eda7c00020'}) MERGE (ev)-[r:establishes]->(f) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "medium",
+    "source": "event-ideator",
+    "content": "新建认知：陆择 KNOWS ← 父母长期缺席，以给钱代替陪伴",
+    "reason": "穿越后知情主语记陆择；forms 锚 06-22 散步披露。",
+    "cypher": "MERGE (c:Cognition {id:'0564d4eda7c00021'}) ON CREATE SET c.type='KNOWS';\nMATCH (ch:Character {id:'047e85bdc4000000'}) MATCH (c:Cognition {id:'0564d4eda7c00021'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'0564d4eda7c00021'}) MATCH (i:Info {id:'0564d4eda7c0001c'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'0564d4eda7c00011'}) MATCH (c:Cognition {id:'0564d4eda7c00021'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "low",
+    "source": "event-ideator",
+    "content": "新建认知：陆择 KNOWS ← 林梦在陈默直播间拥有公开剪辑署名",
+    "reason": "穿越后主语记陆择；forms 锚 06-30 南滨路收束。",
+    "cypher": "MERGE (c:Cognition {id:'0564d4eda7c00022'}) ON CREATE SET c.type='KNOWS';\nMATCH (ch:Character {id:'047e85bdc4000000'}) MATCH (c:Cognition {id:'0564d4eda7c00022'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'0564d4eda7c00022'}) MATCH (i:Info {id:'0564d4eda7c0001d'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'0564d4eda7c0001b'}) MATCH (c:Cognition {id:'0564d4eda7c00022'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "low",
+    "source": "event-ideator",
+    "content": "新建认知：林梦 KNOWS ← 林梦在陈默直播间拥有公开剪辑署名",
+    "reason": "林梦当场见署名；forms 锚 06-30 南滨路收束。",
+    "cypher": "MERGE (c:Cognition {id:'0564d4eda7c00023'}) ON CREATE SET c.type='KNOWS';\nMATCH (ch:Character {id:'047e85bdc4000005'}) MATCH (c:Cognition {id:'0564d4eda7c00023'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'0564d4eda7c00023'}) MATCH (i:Info {id:'0564d4eda7c0001d'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'0564d4eda7c0001b'}) MATCH (c:Cognition {id:'0564d4eda7c00023'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "medium",
+    "source": "event-ideator",
+    "content": "新建认知：林梦 KNOWS ← 林梦的爸爸不满意陈默",
+    "reason": "爸爸当面摊牌；forms 锚 06-29 回家摊牌。",
+    "cypher": "MERGE (c:Cognition {id:'0564d4eda7c00024'}) ON CREATE SET c.type='KNOWS';\nMATCH (ch:Character {id:'047e85bdc4000005'}) MATCH (c:Cognition {id:'0564d4eda7c00024'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'0564d4eda7c00024'}) MATCH (i:Info {id:'0564d4eda7c0001e'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'0564d4eda7c00019'}) MATCH (c:Cognition {id:'0564d4eda7c00024'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "medium",
+    "source": "event-ideator",
+    "content": "新建认知：林梦爸爸 KNOWS ← 林梦的爸爸不满意陈默",
+    "reason": "〔用户口径〕2026-12-08 复审补齐爸爸认知（封闭世界防跑团缺前置）；forms 锚 06-29 回家摊牌。",
+    "cypher": "MERGE (c:Cognition {id:'0564d4eda7c00025'}) ON CREATE SET c.type='KNOWS';\nMATCH (ch:Character {id:'0564d4eda7c00001'}) MATCH (c:Cognition {id:'0564d4eda7c00025'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'0564d4eda7c00025'}) MATCH (i:Info {id:'0564d4eda7c0001e'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'0564d4eda7c00019'}) MATCH (c:Cognition {id:'0564d4eda7c00025'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "medium",
+    "source": "event-ideator",
+    "content": "新建认知：陆择 BELIEVES「林梦不想再见他」 ← 林梦的爸爸不满意陈默",
+    "reason": "认知编年史偏差态（06-29 失联误信）；与 06-30 揭底态并存。",
+    "cypher": "MERGE (c:Cognition {id:'0564d4eda7c00026'}) ON CREATE SET c.type='BELIEVES', c.title='林梦不想再见他';\nMATCH (ch:Character {id:'047e85bdc4000000'}) MATCH (c:Cognition {id:'0564d4eda7c00026'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'0564d4eda7c00026'}) MATCH (i:Info {id:'0564d4eda7c0001e'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'0564d4eda7c0001a'}) MATCH (c:Cognition {id:'0564d4eda7c00026'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "medium",
+    "source": "event-ideator",
+    "content": "新建认知：陆择 KNOWS ← 林梦的爸爸不满意陈默",
+    "reason": "认知编年史揭底态（06-30 摊牌得知真相）；与 06-29 偏差态并存。",
+    "cypher": "MERGE (c:Cognition {id:'0564d4eda7c00027'}) ON CREATE SET c.type='KNOWS';\nMATCH (ch:Character {id:'047e85bdc4000000'}) MATCH (c:Cognition {id:'0564d4eda7c00027'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'0564d4eda7c00027'}) MATCH (i:Info {id:'0564d4eda7c0001e'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'0564d4eda7c0001b'}) MATCH (c:Cognition {id:'0564d4eda7c00027'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "medium",
+    "source": "event-ideator",
+    "content": "新建认知：陆择 KNOWS ← 陈默与林梦确立了恋爱关系",
+    "reason": "关系里程碑知情；穿越后主语记陆择，forms 锚 06-30。",
+    "cypher": "MERGE (c:Cognition {id:'0564d4eda7c00028'}) ON CREATE SET c.type='KNOWS';\nMATCH (ch:Character {id:'047e85bdc4000000'}) MATCH (c:Cognition {id:'0564d4eda7c00028'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'0564d4eda7c00028'}) MATCH (i:Info {id:'0564d4eda7c0001f'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'0564d4eda7c0001b'}) MATCH (c:Cognition {id:'0564d4eda7c00028'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "medium",
+    "source": "event-ideator",
+    "content": "新建认知：林梦 KNOWS ← 陈默与林梦确立了恋爱关系",
+    "reason": "关系里程碑知情；forms 锚 06-30。",
+    "cypher": "MERGE (c:Cognition {id:'0564d4eda7c00029'}) ON CREATE SET c.type='KNOWS';\nMATCH (ch:Character {id:'047e85bdc4000005'}) MATCH (c:Cognition {id:'0564d4eda7c00029'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'0564d4eda7c00029'}) MATCH (i:Info {id:'0564d4eda7c0001f'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'0564d4eda7c0001b'}) MATCH (c:Cognition {id:'0564d4eda7c00029'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "low",
+    "source": "event-ideator",
+    "content": "新建认知：陆择 KNOWS ← 林梦在帮陈默做直播剪辑",
+    "reason": "成立即知情；穿越后主语记陆择，forms 锚既有 06-16 切片方案。",
+    "cypher": "MERGE (c:Cognition {id:'0564d4eda7c0002a'}) ON CREATE SET c.type='KNOWS';\nMATCH (ch:Character {id:'047e85bdc4000000'}) MATCH (c:Cognition {id:'0564d4eda7c0002a'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'0564d4eda7c0002a'}) MATCH (i:Info {id:'0564d4eda7c00020'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'0526dee7b9000000'}) MATCH (c:Cognition {id:'0564d4eda7c0002a'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "low",
+    "source": "event-ideator",
+    "content": "新建认知：林梦 KNOWS ← 林梦在帮陈默做直播剪辑",
+    "reason": "当事人知情；forms 锚既有 06-16 切片方案。",
+    "cypher": "MERGE (c:Cognition {id:'0564d4eda7c0002b'}) ON CREATE SET c.type='KNOWS';\nMATCH (ch:Character {id:'047e85bdc4000005'}) MATCH (c:Cognition {id:'0564d4eda7c0002b'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'0564d4eda7c0002b'}) MATCH (i:Info {id:'0564d4eda7c00020'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'0526dee7b9000000'}) MATCH (c:Cognition {id:'0564d4eda7c0002b'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "low",
+    "source": "event-ideator",
+    "content": "新建认知：陈念 KNOWS ← 林梦在帮陈默做直播剪辑",
+    "reason": "送饭上门撞见得知；forms 锚 06-27 陈念送饭。",
+    "cypher": "MERGE (c:Cognition {id:'0564d4eda7c0002c'}) ON CREATE SET c.type='KNOWS';\nMATCH (ch:Character {id:'04f5d8ae3e800057'}) MATCH (c:Cognition {id:'0564d4eda7c0002c'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'0564d4eda7c0002c'}) MATCH (i:Info {id:'0564d4eda7c00020'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'0564d4eda7c00016'}) MATCH (c:Cognition {id:'0564d4eda7c0002c'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;"
+  },
+  {
+    "check": "I4_new_story_arc",
+    "priority": "medium",
+    "source": "event-ideator",
+    "content": "扩线挂边：林梦线纳入既有事件「林梦拉陈默看动画剧场版首映」(0549954dfc400002)",
+    "reason": "〔实查〕0549954dfc400002 当前游离未挂线，系 06-22 散步披露直接前场与情绪节点；扩线仅挂 comprises 边。",
+    "cypher": "MATCH (a:StoryArc {id:'053a685442800001'}) MATCH (e:Event {id:'0549954dfc400002'}) MERGE (a)-[r:comprises]->(e) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "I5_story_arc_update",
+    "priority": "low",
+    "source": "event-ideator",
+    "content": "重写林梦线(053a685442800001) 主旨与氛围 description",
+    "reason": "〔实查+用户口径〕旧主旨主语混乱且未落地家庭根因；新文案对齐主旨+氛围两段式与 \\n 转义契约。",
+    "cypher": "MATCH (a:StoryArc {id:'053a685442800001'}) SET a.description='主旨：最好的流量嗅觉，长在一个父母用钱代替注视的家庭里——富养长大，没人看她。于是她把「被看见」误当成能投资出来的东西：8600 押别人站进光里，等于把父母对她做的事再做一遍——给钱，不给注视。这条线写代偿的清算：热度成全了他，悬空了她；泡沫退净那天，她要拿回的不是钱，是署名——不用钱买来的、被一个人看见。\\n氛围：屏幕里的峰值一万二与屏幕外的出租屋。喧嚣与回落，泡沫与底色。电光粉亮紫在哑光黑里点睛，毒舌是壳，渴望是底。';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "content": "新建 SubEvent「剧场版散场后散步林梦说漏家里的事 · 沿街说漏」",
+    "reason": "〔实查〕马路仅路口一机位。严检改写 description：剥离「散场后」时序词与具体岁数数字，按 SubEvent.md 节拍契约落位。",
+    "cypher": "MATCH (e:Event {id:'0564d4eda7c00011'})\nMERGE (sub:SubEvent {id:'0564d4eda7c0002d'})\nON CREATE SET sub.title='剧场版散场后散步林梦说漏家里的事 · 沿街说漏', sub.start_time='2024-06-22 22:10:00', sub.end_time='2024-06-22 22:35:00', sub.description='两人沿街并肩缓行，陈默顺着台阶不戳破；林梦主动提起幼时独自过生日、父母只给银行卡的往事；她语气依旧带刺，陈默安静倾听不插话规劝'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0564d4eda7c0002d'}) MATCH (scn:Scene {id:'04a4d6069f800000'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='散场后沿街散步谈心';\nMATCH (sub:SubEvent {id:'0564d4eda7c0002d'}) MATCH (il:IllusDesign {id:'053cbe6bd9800002'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='观影外出装';\nMATCH (sub:SubEvent {id:'0564d4eda7c0002d'}) MATCH (il:IllusDesign {id:'0507fd5da9400000'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='观影外出装';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "content": "新建 SubEvent「剧场版散场后散步林梦说漏家里的事 · 家门口道别」",
+    "reason": "〔用户口径+实查〕换场景硬信号（马路→院门口）。严检改写 description：剥离机位名「院门口」。",
+    "cypher": "MATCH (e:Event {id:'0564d4eda7c00011'})\nMERGE (sub:SubEvent {id:'0564d4eda7c0002e'})\nON CREATE SET sub.title='剧场版散场后散步林梦说漏家里的事 · 家门口道别', sub.start_time='2024-06-22 22:35:00', sub.end_time='2024-06-22 22:45:00', sub.description='行至门前陈默主动止步不再相送；林梦上台阶前略顿回身示意他先走；她推门入内后，陈默仍留在原地目送片刻'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0564d4eda7c0002e'}) MATCH (scn:Scene {id:'053cfff4b3c00001'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='送到林梦家门前道别';\nMATCH (sub:SubEvent {id:'0564d4eda7c0002e'}) MATCH (il:IllusDesign {id:'053cbe6bd9800002'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：同晚同装';\nMATCH (sub:SubEvent {id:'0564d4eda7c0002e'}) MATCH (il:IllusDesign {id:'0507fd5da9400000'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：同晚同装';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "content": "新建 SubEvent「林梦发布漫展vlog小圈出圈 · 发布与转发」",
+    "reason": "〔实查〕电竞房为林梦剪辑工作机位。严检改写 description：补明主语并剥离「隔几分钟」时长词。",
+    "cypher": "MATCH (e:Event {id:'0564d4eda7c00012'})\nMERGE (sub:SubEvent {id:'0564d4eda7c0002f'})\nON CREATE SET sub.title='林梦发布漫展vlog小圈出圈 · 发布与转发', sub.start_time='2024-06-23 20:00:00', sub.end_time='2024-06-23 20:10:00', sub.description='林梦上传剪好的漫展视频并配好标题；她第一时间微信发给陈默催看；随后她反复刷新后台，看着转发与评论逐步攀升'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0564d4eda7c0002f'}) MATCH (scn:Scene {id:'052302c5b9800001'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='电竞房剪辑上传并刷后台';\nMATCH (sub:SubEvent {id:'0564d4eda7c0002f'}) MATCH (il:IllusDesign {id:'04f8bb8c43800002'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='居家剪辑装';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "content": "新建 SubEvent「林梦发布漫展vlog小圈出圈 · 跟班的观后感」",
+    "reason": "〔实查〕跨地点远程互动对端；居家装 0507db1d86400000 确认为剪发后新版。严检改写 description：剥离直接台词引用。",
+    "cypher": "MATCH (e:Event {id:'0564d4eda7c00012'})\nMERGE (sub:SubEvent {id:'0564d4eda7c00030'})\nON CREATE SET sub.title='林梦发布漫展vlog小圈出圈 · 跟班的观后感', sub.start_time='2024-06-23 20:15:00', sub.end_time='2024-06-23 20:40:00', sub.description='陈默点开视频看完后给林梦回发调侃观后感；两人通过微信一来一回聊起漫展花絮；他扫见评论区追问拎包男生身份，刻意跳过不提'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0564d4eda7c00030'}) MATCH (scn:Scene {id:'05141b8c24c00000'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='出租屋电脑桌前看视频并微信聊';\nMATCH (sub:SubEvent {id:'0564d4eda7c00030'}) MATCH (il:IllusDesign {id:'0507db1d86400000'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='居家看视频装（剪发后新版）';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "content": "新建 SubEvent「漫展vlog被爸爸看到回家问钱并吩咐带陈默吃饭 · 进门与问钱」",
+    "reason": "〔用户口径+实查〕爸爸有钥匙直接进屋全程客厅。严检改写 description：去除语气词「嗯嗯」。",
+    "cypher": "MATCH (e:Event {id:'0564d4eda7c00013'})\nMERGE (sub:SubEvent {id:'0564d4eda7c00031'})\nON CREATE SET sub.title='漫展vlog被爸爸看到回家问钱并吩咐带陈默吃饭 · 进门与问钱', sub.start_time='2024-06-25 20:30:00', sub.end_time='2024-06-25 20:50:00', sub.description='父亲用钥匙直接开门进屋落座，林梦闻声出来愣住片刻才开口叫人；父亲先简短肯定视频剪得不错，随即话锋转向询问卡里生活费是否够用；林梦低头捏着手机敷衍应答'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0564d4eda7c00031'}) MATCH (scn:Scene {id:'053bc9e51bc00003'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='客厅父女照面与问钱';\nMATCH (sub:SubEvent {id:'0564d4eda7c00031'}) MATCH (il:IllusDesign {id:'04f8bb8c43800002'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='居家装';\nMATCH (sub:SubEvent {id:'0564d4eda7c00031'}) MATCH (il:IllusDesign {id:'0564d4eda7c00007'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='占位：深色商务夹克待消化';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "content": "新建 SubEvent「漫展vlog被爸爸看到回家问钱并吩咐带陈默吃饭 · 临走的吩咐」",
+    "reason": "〔用户口径〕吩咐拍独立成拍、走后愣笑为释放环。",
+    "cypher": "MATCH (e:Event {id:'0564d4eda7c00013'})\nMERGE (sub:SubEvent {id:'0564d4eda7c00032'})\nON CREATE SET sub.title='漫展vlog被爸爸看到回家问钱并吩咐带陈默吃饭 · 临走的吩咐', sub.start_time='2024-06-25 20:50:00', sub.end_time='2024-06-25 21:00:00', sub.description='父亲起身准备离开，顺口追问视频里帮忙拎包的男生身份并吩咐下次带去一起吃饭；父亲关门离开后屋内恢复安静；林梦盯着紧闭的房门发怔片刻，轻笑出声'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0564d4eda7c00032'}) MATCH (scn:Scene {id:'053bc9e51bc00003'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='客厅起身离开前吩咐饭局';\nMATCH (sub:SubEvent {id:'0564d4eda7c00032'}) MATCH (il:IllusDesign {id:'04f8bb8c43800002'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：同事件同装';\nMATCH (sub:SubEvent {id:'0564d4eda7c00032'}) MATCH (il:IllusDesign {id:'0564d4eda7c00007'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：同事件同装';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "content": "新建 SubEvent「林梦转达父亲饭局邀请陈默犯怵 · 高档餐厅四个字」",
+    "reason": "〔实查〕微信单锚陈默侧。严检改写 description：剥离直接台词与具体数字「两件」。",
+    "cypher": "MATCH (e:Event {id:'0564d4eda7c00014'})\nMERGE (sub:SubEvent {id:'0564d4eda7c00033'})\nON CREATE SET sub.title='林梦转达父亲饭局邀请陈默犯怵 · 高档餐厅四个字', sub.start_time='2024-06-26 12:00:00', sub.end_time='2024-06-26 12:15:00', sub.description='陈默收到林梦转达父亲请吃饭的消息，对着高档餐厅的排场犯怵；他翻遍衣柜发现没有拿得出手的正装；不等他斟酌好回复，林梦直接发来服装店定位约他置装'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0564d4eda7c00033'}) MATCH (scn:Scene {id:'05141b8c24c00000'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='出租屋电脑桌前收微信并翻行头';\nMATCH (sub:SubEvent {id:'0564d4eda7c00033'}) MATCH (il:IllusDesign {id:'0507db1d86400000'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='居家装';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "content": "新建 SubEvent「林梦甩给陈默我爸使用说明书 · 逐条默背文档」",
+    "reason": "〔实查〕床铺区机位，EA3 同日同装一致。严检改写 title 短名与 description：剥离时间词「半夜」与直接台词。",
+    "cypher": "MATCH (e:Event {id:'0564d4eda7c00015'})\nMERGE (sub:SubEvent {id:'0564d4eda7c00034'})\nON CREATE SET sub.title='林梦甩给陈默我爸使用说明书 · 逐条默背文档', sub.start_time='2024-06-26 21:00:00', sub.end_time='2024-06-26 23:30:00', sub.description='陈默点开林梦发来的应对父亲注意事项文档，逐条反复默背禁忌与要点；确认记熟后，他给林梦回复表态保证赴宴不出错'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0564d4eda7c00034'}) MATCH (scn:Scene {id:'04fb56fa62800002'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='出租屋床铺区晚间默背文档';\nMATCH (sub:SubEvent {id:'0564d4eda7c00034'}) MATCH (il:IllusDesign {id:'0507db1d86400000'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：同日居家装';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "content": "新建 SubEvent「陈念送饭撞见林梦剪切片 · 开门撞见」",
+    "reason": "〔实查〕到场硬信号。严检改写 description：剥离机位词「电脑桌前」。",
+    "cypher": "MATCH (e:Event {id:'0564d4eda7c00016'})\nMERGE (sub:SubEvent {id:'0564d4eda7c00035'})\nON CREATE SET sub.title='陈念送饭撞见林梦剪切片 · 开门撞见', sub.start_time='2024-06-27 12:00:00', sub.end_time='2024-06-27 12:05:00', sub.description='陈念拎着保温桶上门送饭，陈默开门相迎；陈念越过陈默望见屋内正在剪片的林梦而愣住；三人一时面面相觑、气氛僵滞'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0564d4eda7c00035'}) MATCH (scn:Scene {id:'04fb56fa62800003'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='进门处开门撞见';\nMATCH (sub:SubEvent {id:'0564d4eda7c00035'}) MATCH (il:IllusDesign {id:'0507db1d86400000'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='居家装';\nMATCH (sub:SubEvent {id:'0564d4eda7c00035'}) MATCH (il:IllusDesign {id:'053cbe6bd9800002'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='外出帮忙装';\nMATCH (sub:SubEvent {id:'0564d4eda7c00035'}) MATCH (il:IllusDesign {id:'050183207d400000'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='探望休闲着装';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "content": "新建 SubEvent「陈念送饭撞见林梦剪切片 · 保温桶与道谢」",
+    "reason": "〔实查〕换区硬信号（进门处→电脑桌位），道谢释放环。",
+    "cypher": "MATCH (e:Event {id:'0564d4eda7c00016'})\nMERGE (sub:SubEvent {id:'0564d4eda7c00036'})\nON CREATE SET sub.title='陈念送饭撞见林梦剪切片 · 保温桶与道谢', sub.start_time='2024-06-27 12:05:00', sub.end_time='2024-06-27 12:30:00', sub.description='陈念放下保温桶，林梦主动大方介绍自己在帮陈默剪辑直播素材；陈念叮嘱几句后离开前郑重向林梦致谢照顾弟弟；林梦停下手中动作愣在原地'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0564d4eda7c00036'}) MATCH (scn:Scene {id:'05141b8c24c00000'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='屋内桌前放饭并道谢';\nMATCH (sub:SubEvent {id:'0564d4eda7c00036'}) MATCH (il:IllusDesign {id:'0507db1d86400000'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：同事件同装';\nMATCH (sub:SubEvent {id:'0564d4eda7c00036'}) MATCH (il:IllusDesign {id:'053cbe6bd9800002'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：同事件同装';\nMATCH (sub:SubEvent {id:'0564d4eda7c00036'}) MATCH (il:IllusDesign {id:'050183207d400000'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：同事件同装';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "content": "新建 SubEvent「林梦拉着陈默买西装 · 一件件过」",
+    "reason": "〔实查〕服装店单机位，挑选铺垫环。",
+    "cypher": "MATCH (e:Event {id:'0564d4eda7c00017'})\nMERGE (sub:SubEvent {id:'0564d4eda7c00037'})\nON CREATE SET sub.title='林梦拉着陈默买西装 · 一件件过', sub.start_time='2024-06-27 15:00:00', sub.end_time='2024-06-27 15:40:00', sub.description='林梦拉着陈默在试衣镜前逐套试穿挑选；她一边挑剔点评一边拿投资人门面打趣；陈默全程任她摆布，几乎插不上话'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0564d4eda7c00037'}) MATCH (scn:Scene {id:'0507e713eac00001'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='服装店试衣挑选';\nMATCH (sub:SubEvent {id:'0564d4eda7c00037'}) MATCH (il:IllusDesign {id:'0507fd5da9400000'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='出门便装';\nMATCH (sub:SubEvent {id:'0564d4eda7c00037'}) MATCH (il:IllusDesign {id:'053cbe6bd9800002'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：同日外出装';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "content": "新建 SubEvent「林梦拉着陈默买西装 · 成装与结账」",
+    "reason": "〔用户口径+依据〕换装硬信号（便装→西装）；2026-12-08 复审补全陈默坚持自付结账。",
+    "cypher": "MATCH (e:Event {id:'0564d4eda7c00017'})\nMERGE (sub:SubEvent {id:'0564d4eda7c00038'})\nON CREATE SET sub.title='林梦拉着陈默买西装 · 成装与结账', sub.start_time='2024-06-27 15:40:00', sub.end_time='2024-06-27 16:00:00', sub.description='林梦敲定修身西装款式，陈默换好成套正装亮相、略显局促地整理衣领；结账时陈默坚持用自己直播收入买单、拦下她掏钱的动作；林梦嘴上嫌弃吐槽却难得一怔'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0564d4eda7c00038'}) MATCH (scn:Scene {id:'0507e713eac00001'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='服装店换上成装与自付结账';\nMATCH (sub:SubEvent {id:'0564d4eda7c00038'}) MATCH (il:IllusDesign {id:'0564d4eda7c0000a'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='占位：深炭灰修身西装待消化';\nMATCH (sub:SubEvent {id:'0564d4eda7c00038'}) MATCH (il:IllusDesign {id:'053cbe6bd9800002'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：同事件同装';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "content": "新建 SubEvent「林梦父亲高档餐厅宴请陈默 · 入座与问话」",
+    "reason": "〔用户口径+实查〕包间单机位；林梦换用复审新增「哑光黑小礼服」占位。严检改写 description：剥离机位词「包间」。",
+    "cypher": "MATCH (e:Event {id:'0564d4eda7c00018'})\nMERGE (sub:SubEvent {id:'0564d4eda7c00039'})\nON CREATE SET sub.title='林梦父亲高档餐厅宴请陈默 · 入座与问话', sub.start_time='2024-06-28 19:00:00', sub.end_time='2024-06-28 20:30:00', sub.description='三人落座开席后，父亲言简意赅地接连盘问陈默的家境与未来打算；林梦察觉压力频频抢先替陈默接话护短；陈默绷直坐姿礼貌应对'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0564d4eda7c00039'}) MATCH (scn:Scene {id:'0564d4eda7c00010'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='高档餐厅包间落座问话';\nMATCH (sub:SubEvent {id:'0564d4eda7c00039'}) MATCH (il:IllusDesign {id:'0564d4eda7c0000a'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='占位：深炭灰修身西装待消化';\nMATCH (sub:SubEvent {id:'0564d4eda7c00039'}) MATCH (il:IllusDesign {id:'0564d4eda7c0000d'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='占位：哑光黑小礼服待消化';\nMATCH (sub:SubEvent {id:'0564d4eda7c00039'}) MATCH (il:IllusDesign {id:'0564d4eda7c00007'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='占位：深色商务夹克待消化';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "content": "新建 SubEvent「林梦父亲高档餐厅宴请陈默 · 临走握手」",
+    "reason": "〔用户口径〕礼节性握手独立成拍（客气不等于认可），铺垫次日摊牌。",
+    "cypher": "MATCH (e:Event {id:'0564d4eda7c00018'})\nMERGE (sub:SubEvent {id:'0564d4eda7c0003a'})\nON CREATE SET sub.title='林梦父亲高档餐厅宴请陈默 · 临走握手', sub.start_time='2024-06-28 20:30:00', sub.end_time='2024-06-28 20:45:00', sub.description='父亲起身结账准备离席，与陈默礼节性握手告别；握手客套克制、一触即松后父亲转身径直离开；林梦盯着两人松开的手沉默未语'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0564d4eda7c0003a'}) MATCH (scn:Scene {id:'0564d4eda7c00010'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='高档餐厅包间散席礼节握手';\nMATCH (sub:SubEvent {id:'0564d4eda7c0003a'}) MATCH (il:IllusDesign {id:'0564d4eda7c0000a'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：同事件同装';\nMATCH (sub:SubEvent {id:'0564d4eda7c0003a'}) MATCH (il:IllusDesign {id:'0564d4eda7c0000d'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：同事件同装';\nMATCH (sub:SubEvent {id:'0564d4eda7c0003a'}) MATCH (il:IllusDesign {id:'0564d4eda7c00007'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：同事件同装';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "content": "新建 SubEvent「林梦爸爸回家摊牌反对来往 · 把话摊开」",
+    "reason": "〔依据〕对峙高密度单拍不稀释。",
+    "cypher": "MATCH (e:Event {id:'0564d4eda7c00019'})\nMERGE (sub:SubEvent {id:'0564d4eda7c0003b'})\nON CREATE SET sub.title='林梦爸爸回家摊牌反对来往 · 把话摊开', sub.start_time='2024-06-29 15:00:00', sub.end_time='2024-06-29 15:15:00', sub.description='父亲直接摊牌否定陈默的职业与家境，明确表态反对两人继续来往；林梦罕见地既未顶嘴反驳也未低头服软；父亲撂下表态后随即离开'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0564d4eda7c0003b'}) MATCH (scn:Scene {id:'053bc9e51bc00003'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='客厅父女摊牌对峙';\nMATCH (sub:SubEvent {id:'0564d4eda7c0003b'}) MATCH (il:IllusDesign {id:'04f8bb8c43800002'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='居家装';\nMATCH (sub:SubEvent {id:'0564d4eda7c0003b'}) MATCH (il:IllusDesign {id:'0564d4eda7c00007'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='占位：深色商务夹克待消化';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "content": "新建 SubEvent「林梦爸爸回家摊牌反对来往 · 反锁与静音」",
+    "reason": "〔实查〕换区硬信号（客厅→卧室），承载失联实体状态变化。",
+    "cypher": "MATCH (e:Event {id:'0564d4eda7c00019'})\nMERGE (sub:SubEvent {id:'0564d4eda7c0003c'})\nON CREATE SET sub.title='林梦爸爸回家摊牌反对来往 · 反锁与静音', sub.start_time='2024-06-29 15:15:00', sub.end_time='2024-06-29 15:30:00', sub.description='林梦走进房间反锁房门，随手将手机调成静音反扣桌面；屏幕不断亮起新消息提示，她始终置之不理'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0564d4eda7c0003c'}) MATCH (scn:Scene {id:'053bc9e51bc00002'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='回卧室反锁静音失联';\nMATCH (sub:SubEvent {id:'0564d4eda7c0003c'}) MATCH (il:IllusDesign {id:'04f8bb8c43800002'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：同事件同装';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "content": "新建 SubEvent「陈默联系不上林梦楼下等到深夜 · 门外久等」",
+    "reason": "〔实查〕独处等待单段即足，林梦零上场。严检改写 title 短名与 description：剥离时间词「深夜」与机位名「院门外」。",
+    "cypher": "MATCH (e:Event {id:'0564d4eda7c0001a'})\nMERGE (sub:SubEvent {id:'0564d4eda7c0003d'})\nON CREATE SET sub.title='陈默联系不上林梦楼下等到深夜 · 门外久等', sub.start_time='2024-06-29 21:00:00', sub.end_time='2024-06-29 23:00:00', sub.description='陈默拎着水果来到门外按响门铃，屋里虽亮着灯却始终无人应答；他在门外独自久站守候，良久仍无回应后黯然离开'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0564d4eda7c0003d'}) MATCH (scn:Scene {id:'053cfff4b3c00001'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='林梦家门外按铃久等';\nMATCH (sub:SubEvent {id:'0564d4eda7c0003d'}) MATCH (il:IllusDesign {id:'0507fd5da9400000'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='晚间外出装';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "content": "新建 SubEvent「南滨路夜散摊牌后两人在一起 · 摊牌与递手机」",
+    "reason": "〔用户口径+实查〕2026-12-08 复审拍定退回 8600 转账。严检改写 description：剥离直接台词与具体数字。",
+    "cypher": "MATCH (e:Event {id:'0564d4eda7c0001b'})\nMERGE (sub:SubEvent {id:'0564d4eda7c0003e'})\nON CREATE SET sub.title='南滨路夜散摊牌后两人在一起 · 摊牌与递手机', sub.start_time='2024-06-30 22:00:00', sub.end_time='2024-06-30 22:20:00', sub.description='林梦赴约后先开口道出父亲反对两人来往的事；陈默没有劝她对抗，而是把手机递过去展示已改好的直播间剪辑署名与还款转账；林梦直接退回转账，嘴硬反呛不稀罕用钱两清'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0564d4eda7c0003e'}) MATCH (scn:Scene {id:'04fb5737eb800000'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='南滨路滨江步道摊牌与退回转账';\nMATCH (sub:SubEvent {id:'0564d4eda7c0003e'}) MATCH (il:IllusDesign {id:'0507fd5da9400000'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='外出装';\nMATCH (sub:SubEvent {id:'0564d4eda7c0003e'}) MATCH (il:IllusDesign {id:'053cbe6bd9800002'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='赴约外出装';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "content": "新建 SubEvent「南滨路夜散摊牌后两人在一起 · 把话说开」",
+    "reason": "〔用户口径〕宣言拍独立成拍，手牵到一起留白收束（HE）。",
+    "cypher": "MATCH (e:Event {id:'0564d4eda7c0001b'})\nMERGE (sub:SubEvent {id:'0564d4eda7c0003f'})\nON CREATE SET sub.title='南滨路夜散摊牌后两人在一起 · 把话说开', sub.start_time='2024-06-30 22:20:00', sub.end_time='2024-06-30 22:50:00', sub.description='陈默顺着她的反呛表态用余生慢慢偿还；两人在江风中把心结与态度彻底说开，彼此靠近牵起手'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0564d4eda7c0003f'}) MATCH (scn:Scene {id:'04fb5737eb800000'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='南滨路滨江步道告白牵手收束';\nMATCH (sub:SubEvent {id:'0564d4eda7c0003f'}) MATCH (il:IllusDesign {id:'0507fd5da9400000'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：同事件同装';\nMATCH (sub:SubEvent {id:'0564d4eda7c0003f'}) MATCH (il:IllusDesign {id:'053cbe6bd9800002'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：同事件同装';"
+  }
+]

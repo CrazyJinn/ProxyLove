@@ -1,0 +1,26 @@
+[
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "content": "新建 SubEvent「林梦拉陈默看动画剧场版首映 · 递票拉人入场」",
+    "reason": "〔实查〕对齐电影院既有先例 0549954dfc400001；到场与换区（门口→影厅）为结构硬信号；着装严格对齐同晚 22:10 散步事件。",
+    "cypher": "MATCH (e:Event {id:'0549954dfc400002'})\nMERGE (sub:SubEvent {id:'0564dcf6b8400000'})\nON CREATE SET sub.title='林梦拉陈默看动画剧场版首映 · 递票拉人入场', sub.start_time='2024-06-22 20:00:00', sub.end_time='2024-06-22 20:10:00', sub.description='林梦晃着抢到的首映票催促迟步的陈默；陈默嘴上嘀咕不懂动画仍被她拽着检票入场'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0564dcf6b8400000'}) MATCH (scn:Scene {id:'0556573b8d800000'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='影院门口递票拉人检票入场';\nMATCH (sub:SubEvent {id:'0564dcf6b8400000'}) MATCH (il:IllusDesign {id:'053cbe6bd9800002'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：同晚散步外出装';\nMATCH (sub:SubEvent {id:'0564dcf6b8400000'}) MATCH (il:IllusDesign {id:'0507fd5da9400000'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：同晚散步外出装';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "content": "新建 SubEvent「林梦拉陈默看动画剧场版首映 · 暗里安静与别脸」",
+    "reason": "〔实查〕影厅观影与情绪反转主拍，22:05 收尾自然衔接 22:10 散步披露事件。",
+    "cypher": "MATCH (e:Event {id:'0549954dfc400002'})\nMERGE (sub:SubEvent {id:'0564dcf6b8400001'})\nON CREATE SET sub.title='林梦拉陈默看动画剧场版首映 · 暗里安静与别脸', sub.start_time='2024-06-22 20:10:00', sub.end_time='2024-06-22 22:05:00', sub.description='开场后林梦一路低声毒舌吐槽，陈默顺着搭腔附和；临近尾声林梦在暗处渐渐安静下来，陈默侧目察觉异样没有出声；亮灯前林梦迅速别过脸掩饰眼眶泛红，借口眼角进灰起身离场'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0564dcf6b8400001'}) MATCH (scn:Scene {id:'0549f03e11000001'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='影厅内观影毒舌转安静并别脸离场';\nMATCH (sub:SubEvent {id:'0564dcf6b8400001'}) MATCH (il:IllusDesign {id:'053cbe6bd9800002'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：同事件同装';\nMATCH (sub:SubEvent {id:'0564dcf6b8400001'}) MATCH (il:IllusDesign {id:'0507fd5da9400000'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：同事件同装';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "content": "新建 SubEvent「公会私信挖人陈默截图问林梦 · 拆穿对赌并回绝」",
+    "reason": "〔用户口径+实查〕对齐父 Event 单 occurs_at（八楼出租屋）与 06-26 微信单锚惯例；同一机位完成犹豫→截图求助→拆穿→回绝的连续决策，单段高密度不稀释。",
+    "cypher": "MATCH (e:Event {id:'0014e2ef129405bd'})\nMERGE (sub:SubEvent {id:'0564dcf6b8400002'})\nON CREATE SET sub.title='公会私信挖人陈默截图问林梦 · 拆穿对赌并回绝', sub.start_time='2024-06-24 22:30:00', sub.end_time='2024-06-24 22:55:00', sub.description='陈默下播后收到公会签约私信，看着保底与分成条款拿不准，随手截图发给林梦求助；林梦逐条点破对赌陷阱并毒舌数落陈默犯糊涂；陈默听完彻底打消念头，当场回复私信回绝公会'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0564dcf6b8400002'}) MATCH (scn:Scene {id:'05141b8c24c00000'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='出租屋电脑桌位看私信截图求助并回绝';\nMATCH (sub:SubEvent {id:'0564dcf6b8400002'}) MATCH (il:IllusDesign {id:'0507db1d86400000'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='居家看私信装（剪发后新版）';"
+  }
+]
