@@ -12,6 +12,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 子项目 [99_game/README.md](99_game/README.md)（Godot 工程）有自己的指南。人工治理后台不在本仓库——已外迁为独立项目 **dailian-dashboard**（gitee `crazyjinn/dailian-dashboard`，本地克隆 `D:\project\ProxyLove\Dashboard\`，与本仓库同处一个工作区，指南见该仓库 CLAUDE.md）。
 
+## 协作纪律(用户裁定)
+
+1. **记忆写入先征得同意**:写入任何长期记忆(自动记忆目录、MEMORY.md 索引等)之前,必须先征得用户明确同意,不自行存档。
+2. **不写更新日志**:文档、SKILL.md、代码注释等一切文件里不写更新日志、变更记录(「某日新增/修改了…」类内容)——本仓库有 git 管理,历史由 git 追溯。
+3. **名词解释进字典,不散落正文**:不要在名词后面跟一长串括号式解释;需要解释的术语集中写进专门的字典文档,正文只保留名词本身。
+4. **不擅自 commit / push**:除非用户明确表示,否则不 commit、不 push;汇报时也**不必**每次声明「未 commit」。
+
 ## 三大子系统
 
 | 子系统 | 位置 | 职责 |

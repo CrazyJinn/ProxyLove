@@ -1,22 +1,20 @@
 """fetch_candidates.py — 角色参考图候选池抓取与定稿工具（char-ref-finder skill 专用）。
 
-只读外网图库与本地磁盘操作；零图数据库写入、不触碰正式目录 `06_角色美术/`。
+唯一取材源头 = Naver 影视演员新闻照（imgnews 原图直链）；只读外网与本地磁盘操作，
+零图数据库写入、不触碰正式目录 `06_角色美术/`。
 暂存池：`Asset/.tmp/ref-finder/<char_hexid>/`（finalize 后默认清理）
 定稿池：`Asset/.cache/ref-image-candidates/<char_hexid>/`（01.jpg~10.jpg + candidates.json + 审阅单.md）
 
 子命令：
-  pakutaso  按关键词从 pakutaso.com 抓取真人棚拍/人像高清候选到暂存池
-  pexels    按 WebSearch 检出的 Pexels 照片页 URL/ID 从 images.pexels.com CDN 下载高清图到暂存池
+  news      按韩文/中文检索词从 Naver 搜索页提取 imgnews 新闻原图直链，下载影视演员候选到暂存池（短边下限 600px）
   finalize  按人工/vision 目检后的选片清单固化到 .cache/ref-image-candidates/<hexid>/
 """
 
 from __future__ import annotations
 
 import argparse
-from collections import defaultdict
 from datetime import datetime
 import hashlib
-import html
 import io
 import json
 from pathlib import Path
@@ -40,22 +38,13 @@ USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
-DEFAULT_MIN_EDGE = 800
+NEWS_MIN_EDGE = 600  # 新闻照渠道短边下限（通稿原图实测 600~1400px）
 MAX_FINAL_ITEMS = 10
+NAVER_SEARCH_BASE = "https://search.naver.com/search.naver?query="
+NAVER_REFERER = "https://search.naver.com/"
 
-_AI_KEYWORDS = ("ai画像", "ai素材", "ai生成", "生成ai", "type=ai", "/ai/")
-_PAKUTASO_ARTICLE_RE = re.compile(
-    r"<article[^>]*class=\"[^\"]*photoEntries[^\"]*\"[^>]*>(.*?)</article>",
-    re.S | re.I,
-)
-_HREF_RE = re.compile(r'href="(https://www\.pakutaso\.com/[^"]+post-\d+\.html)"')
-_IMG_SRC_RE = re.compile(r'<img[^>]+src="([^"]+)"')
-_IMG_ALT_RE = re.compile(r'<img[^>]+alt="([^"]*)"')
-_OG_IMAGE_RE = re.compile(r'property="og:image"[^>]+content="([^"]+)"')
-_PEXELS_ID_RE = re.compile(
-    r"(?:pexels\.com/photo/[^/?#]*?(\d+)(?:/|\?|$)|"
-    r"images\.pexels\.com/photos/(\d+)/|"
-    r"^(\d{4,12})$)"
+_IMGINEWS_RE = re.compile(
+    r"(https?://imgnews\.naver\.net/image/[^\"'\\ &<>]+(?:jpg|jpeg|png))"
 )
 
 
@@ -67,115 +56,24 @@ def _cache_dir(char_hexid: str, asset_root: Path = ASSET_ROOT) -> Path:
     return asset_root / ".cache" / "ref-image-candidates" / char_hexid
 
 
-def http_get(url: str, timeout: int = 12) -> bytes:
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": USER_AGENT,
-            "Accept-Language": "ja,zh-CN;q=0.9,en;q=0.8",
-        },
-    )
+def http_get(url: str, timeout: int = 12, referer: str = "") -> bytes:
+    headers = {
+        "User-Agent": USER_AGENT,
+        "Accept-Language": "ko,zh-CN;q=0.9,en;q=0.8",
+    }
+    if referer:
+        headers["Referer"] = referer
+    req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return resp.read()
 
 
-def extract_series_hint(img_url: str) -> str:
-    """从 pakutaso 缩略图文件名提取摄影师/系列前缀，用于跨模特轮询去重。"""
-    path = urllib.parse.urlparse(img_url).path
-    stem = Path(path).stem
-    stem = re.sub(r"_TP_V\d*$", "", stem, flags=re.I)
-    # 取首个纯字母段或连字符前段作为系列提示
-    m = re.match(r"^([A-Za-z]+)", stem)
-    if m and len(m.group(1)) >= 2:
-        return m.group(1).lower()
-    m2 = re.match(r"^([^_-]+)", stem)
-    return (m2.group(1) if m2 else stem)[:16].lower()
+def naver_http_get(url: str) -> bytes:
+    """Naver 搜索页与 imgnews 原图统一 fetcher（UA + Referer，超时 15s）。"""
+    return http_get(url, timeout=15, referer=NAVER_REFERER)
 
 
-def is_ai_entry(url: str, alt: str, raw_block: str = "") -> bool:
-    blob = f"{url} {alt} {raw_block}".lower()
-    return any(k in blob for k in _AI_KEYWORDS)
-
-
-def parse_pakutaso_search_html(page_html: str) -> list[dict]:
-    """解析 pakutaso 搜索结果页 HTML，返回排除 AI 图后的条目列表。"""
-    entries: list[dict] = []
-    seen_urls: set[str] = set()
-    for m in _PAKUTASO_ARTICLE_RE.finditer(page_html):
-        block = m.group(1)
-        hm = _HREF_RE.search(block)
-        sm = _IMG_SRC_RE.search(block)
-        if not hm or not sm:
-            continue
-        detail_url = hm.group(1)
-        if detail_url in seen_urls:
-            continue
-        thumb_url = html.unescape(sm.group(1))
-        am = _IMG_ALT_RE.search(block)
-        alt = html.unescape(am.group(1)).strip() if am else ""
-        if is_ai_entry(detail_url, alt, block):
-            continue
-        seen_urls.add(detail_url)
-        entries.append(
-            {
-                "source": "pakutaso",
-                "source_url": detail_url,
-                "thumb_url": thumb_url,
-                "title": alt,
-                "series_hint": extract_series_hint(thumb_url),
-            }
-        )
-    return entries
-
-
-def upgrade_pakutaso_thumb(thumb_url: str) -> str:
-    """把缩略图 URL（cdn.pakutaso.com/..._TP_V4.jpg?width=500）升级为高清图（www.pakutaso.com/..._TP_V.jpg）。"""
-    clean = thumb_url.split("?", 1)[0]
-    clean = clean.replace("https://cdn.pakutaso.com/", "https://www.pakutaso.com/")
-    if re.search(r"_TP_V\d+\.jpg$", clean, flags=re.I):
-        return re.sub(r"_TP_V\d+\.jpg$", "_TP_V.jpg", clean, flags=re.I)
-    return clean
-
-
-def round_robin_by_series(entries: list[dict]) -> list[dict]:
-    """按 series_hint 轮询交错排布，避免同一组/同模特霸占前排。"""
-    buckets: dict[str, list[dict]] = defaultdict(list)
-    order: list[str] = []
-    for e in entries:
-        key = e.get("series_hint") or e["source_url"]
-        if key not in buckets:
-            order.append(key)
-        buckets[key].append(e)
-    out: list[dict] = []
-    while True:
-        progressed = False
-        for key in order:
-            if buckets[key]:
-                out.append(buckets[key].pop(0))
-                progressed = True
-        if not progressed:
-            break
-    return out
-
-
-def extract_pexels_id(raw: str) -> str | None:
-    s = (raw or "").strip()
-    if not s:
-        return None
-    m = _PEXELS_ID_RE.search(s)
-    if not m:
-        return None
-    return next(g for g in m.groups() if g)
-
-
-def pexels_cdn_url(photo_id: str, width: int = 1600) -> str:
-    return (
-        f"https://images.pexels.com/photos/{photo_id}/"
-        f"pexels-photo-{photo_id}.jpeg?auto=compress&cs=tinysrgb&w={width}"
-    )
-
-
-def inspect_image_bytes(data: bytes, min_edge: int = DEFAULT_MIN_EDGE) -> tuple[int, int, str]:
+def inspect_image_bytes(data: bytes, min_edge: int = NEWS_MIN_EDGE) -> tuple[int, int, str]:
     """校验图片有效性与最小短边，返回 (width, height, sha1)。不合格抛 ValueError。"""
     try:
         im = Image.open(io.BytesIO(data))
@@ -269,116 +167,108 @@ def _next_pool_id(pool: dict, prefix: str, floor: int = 0) -> str:
     return f"{prefix}_{n:02d}"
 
 
-def fetch_pakutaso_candidates(
+def parse_naver_news_html(page_html: str) -> list[str]:
+    """提取 Naver 搜索结果页里的 imgnews 原图直链（保序、去重）。
+
+    只认 imgnews.naver.net 域；一切 *.pstatic.net 图床代理（本机全超时、缩略图仅
+    120×150）丢弃。imgnews 原图无查询串，`&` 截断天然安全，不对 \\u0026 转义形态
+    二次拼接。"""
+    out: list[str] = []
+    seen: set[str] = set()
+    for m in _IMGINEWS_RE.finditer(page_html):
+        url = m.group(1)
+        if "pstatic.net" in url or url in seen:
+            continue
+        seen.add(url)
+        out.append(url)
+    return out
+
+
+def fetch_naver_news_candidates(
     char_id: str,
     queries: list[str],
     *,
-    limit: int = 20,
-    min_edge: int = DEFAULT_MIN_EDGE,
-    max_per_series: int = 2,
+    limit: int = 30,
+    min_edge: int = NEWS_MIN_EDGE,
     asset_root: Path = ASSET_ROOT,
-    fetcher=http_get,
+    fetcher=naver_http_get,
 ) -> dict:
+    """Naver 影视演员新闻照渠道：逐检索词搜页 → 提取 imgnews 直链 → 下载入池。
+
+    每页直链约 4~17 条，量不足换检索词补。短边下限 NEWS_MIN_EDGE=600（通稿原图
+    够用，图库渠道 800px 不变）；pool_id 前缀 nv_，与 pk_/px_ 共池不重号。"""
     char_hexid = to_hexid(char_id)
     pool_root = _pool_dir(char_hexid, asset_root)
     img_dir = pool_root / "pool"
     img_dir.mkdir(parents=True, exist_ok=True)
     pool = _load_pool(pool_root)
-    pk_floor = _pool_floor(char_hexid, "pk", asset_root)
+    nv_floor = _pool_floor(char_hexid, "nv", asset_root)
     existing_urls = {it["source_url"] for it in pool["items"]}
     existing_sha1s = {it["sha1"] for it in pool["items"]}
 
-    raw_entries: list[dict] = []
-    seen_in_run: set[str] = set()
+    # 1) 各检索词请求搜索页，直链去重合并（首见归属其 query，供溯源）
+    all_urls: list[str] = []
+    url_query: dict[str, str] = {}
     query_stats: list[dict] = []
-
     for q in queries:
         q = q.strip()
         if not q:
             continue
-        url = "https://www.pakutaso.com/search.html?search=" + urllib.parse.quote(q)
+        url = NAVER_SEARCH_BASE + urllib.parse.quote(q)
         try:
             body = fetcher(url).decode("utf-8", "ignore")
         except Exception as exc:  # noqa: BLE001
             query_stats.append({"query": q, "found": 0, "error": str(exc)})
             continue
-        found = parse_pakutaso_search_html(body)
-        added_q = 0
-        for item in found:
-            if item["source_url"] in seen_in_run or item["source_url"] in existing_urls:
-                continue
-            seen_in_run.add(item["source_url"])
-            item["query"] = q
-            raw_entries.append(item)
-            added_q += 1
-        query_stats.append({"query": q, "found": len(found), "new": added_q})
+        found = parse_naver_news_html(body)
+        added = 0
+        for u in found:
+            if u not in url_query:
+                url_query[u] = q
+                all_urls.append(u)
+                added += 1
+        query_stats.append({"query": q, "found": len(found), "new": added})
 
-    ordered = round_robin_by_series(raw_entries)
-    series_count: dict[str, int] = defaultdict(int)
+    # 2) 截取 limit，逐条下载校验入池
     downloaded: list[dict] = []
     skipped: list[dict] = []
-
-    for item in ordered:
-        if len(downloaded) >= limit:
-            break
-        sh = item["series_hint"]
-        if max_per_series > 0 and series_count[sh] >= max_per_series:
-            skipped.append({"source_url": item["source_url"], "reason": f"同系列已达上限({sh})"})
+    for img_url in all_urls[: max(0, limit)]:
+        if img_url in existing_urls:
+            skipped.append({"source_url": img_url, "reason": "已在暂存池中"})
             continue
-
-        img_url = upgrade_pakutaso_thumb(item["thumb_url"])
-        data = None
         try:
             data = fetcher(img_url)
-        except Exception:  # noqa: BLE001
-            # 回退读详情页 og:image
-            try:
-                det_html = fetcher(item["source_url"]).decode("utf-8", "ignore")
-                if is_ai_entry(item["source_url"], item["title"], det_html[:4000]):
-                    skipped.append({"source_url": item["source_url"], "reason": "详情页标为 AI 素材"})
-                    continue
-                og = _OG_IMAGE_RE.search(det_html)
-                if og:
-                    img_url = html.unescape(og.group(1))
-                    data = fetcher(img_url)
-            except Exception as exc2:  # noqa: BLE001
-                skipped.append({"source_url": item["source_url"], "reason": f"下载失败: {exc2}"})
-                continue
-
-        if not data:
-            skipped.append({"source_url": item["source_url"], "reason": "未取得高清图链接"})
+        except Exception as exc:  # noqa: BLE001
+            skipped.append({"source_url": img_url, "reason": f"下载失败: {exc}"})
             continue
-
         try:
             w, h, sha1 = inspect_image_bytes(data, min_edge=min_edge)
         except ValueError as exc:
-            skipped.append({"source_url": item["source_url"], "reason": str(exc)})
+            skipped.append({"source_url": img_url, "reason": str(exc)})
             continue
-
         if sha1 in existing_sha1s:
-            skipped.append({"source_url": item["source_url"], "reason": "内容重复"})
+            skipped.append({"source_url": img_url, "reason": "内容重复"})
             continue
 
-        pid = _next_pool_id(pool, "pk", pk_floor)
+        pid = _next_pool_id(pool, "nv", nv_floor)
         dst = img_dir / f"{pid}.jpg"
         dst.write_bytes(data)
         record = {
             "pool_id": pid,
-            "source": "pakutaso",
-            "source_url": item["source_url"],
+            "source": "naver_news",
+            "source_url": img_url,
             "image_url": img_url,
-            "title": item["title"],
-            "series_hint": sh,
-            "query": item.get("query", ""),
+            "title": Path(urllib.parse.urlparse(img_url).path).stem,
+            "series_hint": "",
+            "query": url_query.get(img_url, ""),
             "width": w,
             "height": h,
             "sha1": sha1,
             "local_path": str(dst),
         }
         pool["items"].append(record)
-        existing_urls.add(item["source_url"])
+        existing_urls.add(img_url)
         existing_sha1s.add(sha1)
-        series_count[sh] += 1
         downloaded.append(record)
 
     _save_pool(pool_root, pool)
@@ -395,100 +285,13 @@ def fetch_pakutaso_candidates(
     }
 
 
-def fetch_pexels_candidates(
-    char_id: str,
-    urls: list[str],
-    *,
-    min_edge: int = DEFAULT_MIN_EDGE,
-    asset_root: Path = ASSET_ROOT,
-    fetcher=http_get,
-) -> dict:
-    char_hexid = to_hexid(char_id)
-    pool_root = _pool_dir(char_hexid, asset_root)
-    img_dir = pool_root / "pool"
-    img_dir.mkdir(parents=True, exist_ok=True)
-    pool = _load_pool(pool_root)
-    px_floor = _pool_floor(char_hexid, "px", asset_root)
-    existing_urls = {it["source_url"] for it in pool["items"]}
-    existing_sha1s = {it["sha1"] for it in pool["items"]}
-
-    downloaded: list[dict] = []
-    skipped: list[dict] = []
-    seen_ids: set[str] = set()
-
-    for raw in urls:
-        raw = raw.strip()
-        if not raw:
-            continue
-        photo_id = extract_pexels_id(raw)
-        if not photo_id:
-            skipped.append({"input": raw, "reason": "无法提取 Pexels photo ID"})
-            continue
-        if photo_id in seen_ids:
-            continue
-        seen_ids.add(photo_id)
-        source_url = raw if raw.startswith("http") else f"https://www.pexels.com/photo/{photo_id}/"
-        if source_url in existing_urls:
-            skipped.append({"input": raw, "reason": "已在暂存池中"})
-            continue
-
-        cdn_url = pexels_cdn_url(photo_id, width=1600)
-        try:
-            data = fetcher(cdn_url)
-        except Exception as exc:  # noqa: BLE001
-            skipped.append({"input": raw, "reason": f"CDN 下载失败: {exc}"})
-            continue
-
-        try:
-            w, h, sha1 = inspect_image_bytes(data, min_edge=min_edge)
-        except ValueError as exc:
-            skipped.append({"input": raw, "reason": str(exc)})
-            continue
-
-        if sha1 in existing_sha1s:
-            skipped.append({"input": raw, "reason": "内容重复"})
-            continue
-
-        pid = _next_pool_id(pool, "px", px_floor)
-        dst = img_dir / f"{pid}.jpg"
-        dst.write_bytes(data)
-        record = {
-            "pool_id": pid,
-            "source": "pexels",
-            "source_url": source_url,
-            "image_url": cdn_url,
-            "title": f"pexels-{photo_id}",
-            "series_hint": f"px_{photo_id}",
-            "width": w,
-            "height": h,
-            "sha1": sha1,
-            "local_path": str(dst),
-        }
-        pool["items"].append(record)
-        existing_urls.add(source_url)
-        existing_sha1s.add(sha1)
-        downloaded.append(record)
-
-    _save_pool(pool_root, pool)
-    return {
-        "char_id": char_id,
-        "char_hexid": char_hexid,
-        "pool_dir": str(pool_root),
-        "downloaded": len(downloaded),
-        "skipped": len(skipped),
-        "total_in_pool": len(pool["items"]),
-        "new_items": downloaded,
-        "skipped_samples": skipped[:10],
-    }
-
-
 def _render_review_md(meta: dict) -> str:
     lines = [
         f"# 角色参考图候选审阅单：{meta['char_name']}（`{meta['char_hexid']}`）",
         "",
         f"- 生成时间：{meta['generated_at']}",
         f"- 检索口径：{meta.get('query_note') or '—'}",
-        f"- 候选数量：{len(meta['items'])} 张（10 个不同人上限，剩余 9 张留档备胎）",
+        f"- 候选数量：{len(meta['items'])} 张（上限 10，未选用的留档备胎）",
     ]
     if meta.get("shortfall"):
         lines.append(f"- ⚠️ 缺口说明：{meta['shortfall']}")
@@ -681,18 +484,11 @@ def _cli() -> None:
     parser = argparse.ArgumentParser(description="角色参考图候选池抓取与定稿工具")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p_pk = sub.add_parser("pakutaso", help="从 pakutaso 抓取人像候选到暂存池")
-    p_pk.add_argument("--char-id", required=True)
-    p_pk.add_argument("--queries", nargs="+", required=True)
-    p_pk.add_argument("--limit", type=int, default=20)
-    p_pk.add_argument("--min-edge", type=int, default=DEFAULT_MIN_EDGE)
-    p_pk.add_argument("--max-per-series", type=int, default=2)
-
-    p_px = sub.add_parser("pexels", help="按 Pexels URL/ID 从 CDN 下载候选到暂存池")
-    p_px.add_argument("--char-id", required=True)
-    p_px.add_argument("--urls", nargs="*", default=[])
-    p_px.add_argument("--urls-file", default="")
-    p_px.add_argument("--min-edge", type=int, default=DEFAULT_MIN_EDGE)
+    p_nv = sub.add_parser("news", help="从 Naver 搜索页提取 imgnews 新闻原图直链抓候选到暂存池")
+    p_nv.add_argument("--char-id", required=True)
+    p_nv.add_argument("--queries", nargs="+", required=True)
+    p_nv.add_argument("--limit", type=int, default=30)
+    p_nv.add_argument("--min-edge", type=int, default=NEWS_MIN_EDGE)
 
     p_fin = sub.add_parser("finalize", help="固化目检后的选片到 .cache/ref-image-candidates/")
     p_fin.add_argument("--char-id", required=True)
@@ -701,23 +497,10 @@ def _cli() -> None:
     p_fin.add_argument("--keep-pool", action="store_true")
 
     args = parser.parse_args()
-    if args.cmd == "pakutaso":
-        res = fetch_pakutaso_candidates(
-            args.char_id,
-            args.queries,
-            limit=args.limit,
-            min_edge=args.min_edge,
-            max_per_series=args.max_per_series,
+    if args.cmd == "news":
+        res = fetch_naver_news_candidates(
+            args.char_id, args.queries, limit=args.limit, min_edge=args.min_edge
         )
-    elif args.cmd == "pexels":
-        urls = list(args.urls)
-        if args.urls_file:
-            urls.extend(
-                line.strip()
-                for line in Path(args.urls_file).read_text(encoding="utf-8").splitlines()
-                if line.strip() and not line.strip().startswith("#")
-            )
-        res = fetch_pexels_candidates(args.char_id, urls, min_edge=args.min_edge)
     else:
         spec = json.loads(Path(args.spec).read_text(encoding="utf-8"))
         res = finalize_candidates(
