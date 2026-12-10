@@ -1,0 +1,92 @@
+# Room DSL v3 —— 苏晓禾家·门厅
+# 真源文件：改这里，图节点字段是编译投影（不一致=图落后，重新编译落图）
+# 坐标：米；原点=房间地面中心；X右 Y上 Z朝入口(+Z)；rot单位度
+# 粒度：只建不移动的固定大件；可移动小物不建几何，其表现写入图 Scene.deco
+# 文字归图：deco/vibe/time_of_day 等 Scene 文字字段在图节点（本文件 scene 条目只留 camera/lights/objects_delta）
+location:
+  id: 0549441f52800000
+  name: 苏晓禾家
+  description: 苏晓禾独居的公寓，干净整洁
+room:
+  floor:
+  - 2.2
+  - 2.4
+  height: 2.8
+  wall_color: '#e8e4dc'
+  floor_color: '#c9a87c'
+  door:
+    side: z+
+    pos:
+    - 0.35
+    - 0
+    - 1.19
+    size:
+    - 0.95
+    - 2.05
+    name: 入户门
+    desc: 米白色入户门，哑光金属门锁
+  deco: 独居公寓的进门门厅,入户门旁贴墙矮鞋柜,收拾得干净利落
+  floor_material: 原木
+  wall_material: 乳胶漆
+objects:
+- id: shoe_cabinet
+  spot: 苏晓禾家-门厅
+  name: 鞋柜
+  type: box
+  pos:
+  - -0.91
+  - 0.4
+  - 0.6
+  size:
+  - 0.38
+  - 0.8
+  - 0.9
+  rot:
+  - 0
+  - 0
+  - 0
+  color: '#a08668'
+  desc: 入户门旁贴西墙的矮鞋柜
+  material: 原木
+scenes:
+- id: entry_door_view
+  scene_id: 0556573b81400000
+  scene_name: 苏晓禾家-进门处
+  spot: 苏晓禾家-门厅
+  camera:
+    pos:
+    - -0.55
+    - 1.55
+    - -0.75
+    look_at:
+    - 0.5
+    - 1.12
+    - 1.2
+    fov: 58
+  lights:
+  - type: point
+    pos:
+    - 0
+    - 2.45
+    - 0.1
+    color: '#fff4e0'
+    intensity: 1.6
+  - type: point
+    pos:
+    - -0.1
+    - 1.8
+    - -1.0
+    color: '#eaf4ff'
+    intensity: 1.4
+  - type: ambient
+    pos:
+    - 0
+    - 2.0
+    - 0
+    color: '#57534d'
+    intensity: 0.3
+  objects_delta:
+    add: []
+    remove: []
+    replace: []
+  text_passthrough: []

@@ -1,0 +1,173 @@
+# Room DSL v3 —— 菜市场·水产蔬菜摊区
+# 坐标:米;原点=空间地面中心;X右 Y上 Z朝入口(+Z);rot单位度
+# 粒度:只建不移动的固定大件;可移动小物不建几何,其表现写入图 Scene.deco
+# 文字归图:deco/vibe/time_of_day 等 Scene 文字字段在图节点(本文件 scene 条目只留 camera/lights/objects_delta)
+location:
+  id: 05482f6d76c00000
+  name: 菜市场
+  description: ''
+room:
+  shell: open
+  floor:
+  - 16.0
+  - 12.0
+  height: 6.0
+  floor_color: '#8d9189'
+  floor_material: 混凝土
+  ground:
+    y: -2.5
+    color: '#a4aaa6'
+    desc: 摊区外更远处的市场通道与邻排摊位，清晨天光下淡成一片
+  sky:
+    color: '#cfe0ec'
+    desc: 初夏清晨的淡蓝天空，清透的冷白天光斜洒下来
+objects:
+- id: seafood_stall
+  spot: 菜市场-水产蔬菜摊区
+  name: 水产摊台
+  type: box
+  pos:
+  - -3.2
+  - 0.42
+  - -3.8
+  size:
+  - 3.6
+  - 0.84
+  - 1.3
+  rot:
+  - 0
+  - 0
+  - 0
+  color: '#7f8a90'
+  cname: 青灰不锈钢台面
+  desc: 水产摊不锈钢摊台，台面湿漉漉泛着水光
+  material: 金属
+- id: veg_stall
+  spot: 菜市场-水产蔬菜摊区
+  name: 蔬菜摊台
+  type: box
+  pos:
+  - 3.2
+  - 0.42
+  - -3.8
+  size:
+  - 3.6
+  - 0.84
+  - 1.3
+  rot:
+  - 0
+  - 0
+  - 0
+  color: '#8b7b64'
+  cname: 旧木台面的黄褐
+  desc: 蔬菜摊旧木摊台，台沿垫着竹筐与麻袋
+  material: 原木
+- id: neighbor_stalls_left
+  spot: 菜市场-水产蔬菜摊区
+  name: 对排邻摊-左
+  type: box
+  pos:
+  - -4.9
+  - 0.95
+  - -5.5
+  size:
+  - 6.0
+  - 1.9
+  - 0.9
+  rot:
+  - 0
+  - 0
+  - 0
+  color: '#6f8272'
+  cname: 青菜与彩色篷布的杂色
+  desc: 摊台后方对排的邻摊立面，货架与篷布连成一片
+  material: 原木
+- id: neighbor_stalls_right
+  spot: 菜市场-水产蔬菜摊区
+  name: 对排邻摊-右
+  type: box
+  pos:
+  - 4.9
+  - 0.95
+  - -5.5
+  size:
+  - 6.0
+  - 1.9
+  - 0.9
+  rot:
+  - 0
+  - 0
+  - 0
+  color: '#6f8272'
+  cname: 青菜与彩色篷布的杂色
+  desc: 摊台后方对排的邻摊立面，货架与篷布连成一片
+  material: 原木
+scenes:
+- id: seafood_stall_front
+  scene_id: 0553f0cdb4c00001
+  scene_name: 菜市场-水产摊前
+  spot: 菜市场-水产蔬菜摊区
+  camera:
+    pos:
+    - -1.4
+    - 1.5
+    - 3.4
+    look_at:
+    - -3.2
+    - 0.95
+    - -3.6
+    fov: 60
+  lights:
+  - type: point
+    pos:
+    - 0
+    - 6.5
+    - -1.0
+    color: '#eef4fa'
+    intensity: 2.4
+  - type: ambient
+    pos:
+    - 0
+    - 6.0
+    - 0
+    color: '#c9d6e2'
+    intensity: 0.5
+  objects_delta:
+    add: []
+    remove: []
+    replace: []
+  text_passthrough: []
+- id: veg_stall_front
+  scene_id: 0553f0cdb4c00002
+  scene_name: 菜市场-蔬菜摊前
+  spot: 菜市场-水产蔬菜摊区
+  camera:
+    pos:
+    - 1.4
+    - 1.5
+    - 3.4
+    look_at:
+    - 3.2
+    - 0.95
+    - -3.6
+    fov: 60
+  lights:
+  - type: point
+    pos:
+    - 0
+    - 6.5
+    - -1.0
+    color: '#eef4fa'
+    intensity: 2.4
+  - type: ambient
+    pos:
+    - 0
+    - 6.0
+    - 0
+    color: '#c9d6e2'
+    intensity: 0.5
+  objects_delta:
+    add: []
+    remove: []
+    replace: []
+  text_passthrough: []
