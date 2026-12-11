@@ -93,14 +93,16 @@ def judgeable_lines(section_id: str) -> list:
 
 
 def _section_pos(section_id: str):
-    """Section 叙事位置 = chapter_no*1000+section_no；缺 Chapter/编号 → None（降级不过滤）。"""
+    """Section 叙事位置 = 节成员事件的最早 start_time（与 DesignSheet.active_from 同为
+    datetime 字符串，直接字符串序比较）；节无成员或缺 Chapter → None（降级不过滤）。"""
     if section_id not in _POS_CACHE:
         rows = _run_cypher(
             "MATCH (sec:Section {id:" + _q(section_id) + "})<-[:has_section]-(ch:Chapter) "
-            "RETURN ch.chapter_no AS cn, sec.section_no AS sn LIMIT 1"
+            "OPTIONAL MATCH (sec)-[:includes]->(e:Event) "
+            "RETURN min(e.start_time) AS anchor LIMIT 1"
         )
-        _POS_CACHE[section_id] = (int(rows[0]["cn"]) * 1000 + int(rows[0].get("sn") or 0)
-                                  if rows and rows[0].get("cn") is not None else None)
+        _POS_CACHE[section_id] = (rows[0].get("anchor")
+                                  if rows and rows[0].get("anchor") else None)
     return _POS_CACHE[section_id]
 
 
@@ -118,19 +120,19 @@ def _effective_ds(section_id: str, who: str, warnings: list):
     eff = None
     pos = _section_pos(section_id)
     if pos is None:
-        warnings.append(f"{section_id}：缺 Chapter/section_no，形象版本时间线过滤跳过（旧行为）")
+        warnings.append(f"{section_id}：节无成员事件或缺 Chapter，形象版本时间线过滤跳过（旧行为）")
     else:
         _base = ("MATCH (c:Character {name:" + _q(who) + "})-[:has_appearance]->()"
                  "-[:produces]->(ds:DesignSheet) ")
         rows = _run_cypher(
-            _base + "WHERE ds.active_from IS NULL OR ds.active_from <= " + str(pos) + " "
-            "WITH coalesce(ds.active_from, -1) AS af, ds ORDER BY af DESC, ds.id ASC "
+            _base + "WHERE ds.active_from IS NULL OR ds.active_from <= " + _q(pos) + " "
+            "WITH coalesce(ds.active_from, '') AS af, ds ORDER BY af DESC, ds.id ASC "
             "WITH af, collect({id: ds.id, notes: ds.delta_notes}) AS cands "
             "ORDER BY af DESC LIMIT 1 RETURN cands"
         )
         if not rows:  # 病态兜底：全部版本 active_from 在未来 → 取最早版
             rows = _run_cypher(
-                _base + "WITH coalesce(ds.active_from, -1) AS af, ds ORDER BY af ASC, ds.id ASC "
+                _base + "WITH coalesce(ds.active_from, '') AS af, ds ORDER BY af ASC, ds.id ASC "
                 "WITH af, collect({id: ds.id, notes: ds.delta_notes}) AS cands "
                 "ORDER BY af ASC LIMIT 1 RETURN cands"
             )

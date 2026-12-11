@@ -18,8 +18,12 @@
             着装/空间链必然全新占位（预期态，非缺口报错）
   assets    演出资源现状（§2 探索步的 facts；共识模式只查既有 id 实体）：
     chars    每 involved Character 的立绘链：Character→AppearanceStyle→DesignSheet→IllusDesign←outfit_for← CostumeStyle
-    costumes 每 involved Character 的着装（has_costume 直查，含 stager 占位 status=0——防同缺口重复建占位）
+    costumes 每 involved Character 的着装（has_costume 直查，含 stager 占位 status=0——防同缺口重复建占位）；
+             每行带 IllusDesign 的版本信息（ds_id/active_from/外貌摘要/既有引用区间）
     scenes   每 occurs_at Location 的空间链：Spot →realizes→ Scene
+    illus_versions  多版本 (角色×着装) 的 per-event 选版判定（单版本不着墨）：
+             auto = 无歧义（生效点 ≤ 事件时间取最大，R6 同口径）→ 直接给 illus_id；
+             ambiguous = 位次推不出或生效点后跨版本引用并存（如眼镜型）→ 列候选待拍板
 
 共识解析：扫 `## [I2 事件] <title>` 头与其下 time/occurs_at/involved 行；
 occurs_at/involved 逐项识别「名称(id)」既有引用与「[占位:名称]」占位指称。
@@ -231,11 +235,12 @@ def preflight(ids, titles, window) -> dict:
             "verdict": "FAIL" if failures else "PASS",
             "scope": scope, "failures": failures, "batch": batch,
             "placeholders": {},
-            "assets": query_assets(char_ids, loc_ids)}
+            "assets": query_assets(char_ids, loc_ids, detail)}
 
 
-def query_assets(char_ids: set, loc_ids: set) -> dict:
-    """演出资源三查询（只读）：立绘链 / has_costume 直查（含占位防重）/ 空间链。"""
+def query_assets(char_ids: set, loc_ids: set, scope=None) -> dict:
+    """演出资源三查询（只读）：立绘链 / has_costume 直查（含占位防重）/ 空间链。
+    另出 illus_versions：多版本 (角色×着装) 的 per-event 选版判定（无歧义自动定，有歧义列候选）。"""
     chars = run_cypher(
         "MATCH (c:Character) WHERE c.id IN " + json.dumps(sorted(char_ids)) + " "
         "OPTIONAL MATCH (c)-[:has_appearance]->(a:AppearanceStyle) "
@@ -254,16 +259,92 @@ def query_assets(char_ids: set, loc_ids: set) -> dict:
         "sp.status AS spot_status, sc.id AS scene_id, sc.name AS scene, "
         "sc.status AS scene_status ORDER BY loc, spot") if loc_ids else []
     # 着装现状（has_costume 直查）：含 stager 占位（status=0，无 DesignSheet 链，
-    # 上方 chars 四段链查不到）——防同缺口重复建占位（占位与真身重名打架）
+    # 上方 chars 四段链查不到）——防同缺口重复建占位（占位与真身重名打架）；
+    # 每行带版本信息（ds_id/active_from/外貌摘要）与既有引用时间区间（并存信号用）
     costumes = run_cypher(
         "MATCH (c:Character) WHERE c.id IN " + json.dumps(sorted(char_ids)) + " "
         "OPTIONAL MATCH (c)-[:has_costume]->(cs:CostumeStyle) "
         "OPTIONAL MATCH (cs)-[:outfit_for]->(i:IllusDesign) "
+        "OPTIONAL MATCH (ds:DesignSheet)-[:produces]->(i) "
+        "OPTIONAL MATCH (sub:SubEvent)-[:appears_as]->(i) "
+        "OPTIONAL MATCH (ev:Event)-[:refines]->(sub) "
         "RETURN c.id AS char_id, c.name AS char, cs.id AS costume_id, "
         "cs.name AS costume, cs.status AS costume_status, "
-        "i.id AS illus_id, i.status AS illus_status "
+        "i.id AS illus_id, i.status AS illus_status, "
+        "ds.id AS ds_id, ds.active_from AS active_from, ds.title AS ds_title, "
+        "ds.delta_notes AS appearance, "
+        "count(DISTINCT sub) AS ref_total, "
+        "min(ev.start_time) AS first_ref, max(ev.start_time) AS last_ref "
         "ORDER BY char, costume") if char_ids else []
-    return {"chars": chars, "costumes": costumes, "scenes": scenes}
+    return {"chars": chars, "costumes": costumes, "scenes": scenes,
+            "illus_versions": _version_guidance(costumes, scope or [])}
+
+
+def _appearance_short(notes) -> str:
+    """外貌摘要：取 delta_notes 首个子句截 12 字；无 delta 记「原版外貌」。"""
+    if not notes:
+        return "原版外貌"
+    head = re.split(r"[：:，,；;（）()]", notes)[0]
+    return (head[:12] or "原版外貌")
+
+
+def _ver_display(v) -> str:
+    """版本显示名：优先 title（如「短发」「无眼镜」），退外貌摘要。"""
+    return v.get("title") or _appearance_short(v.get("appearance"))
+
+
+def _version_guidance(costumes: list, scope: list) -> list:
+    """多版本 (角色×着装) 的 per-event 选版判定（R6 同口径：生效时间 ≤ 事件时间取最新版）。
+    active_from 为 datetime 字符串（空 = 首版恒生效），与事件 start_time 直接字符串序比较，
+    未入节事件同样适用（无位次换算）。歧义二源：①多版本既有引用时间区间并存（如眼镜型）
+    ②事件时间缺失。无歧义给 auto（不停问）；有歧义列全部候选交拍板。"""
+    by_cc = {}
+    for r in costumes:
+        if r.get("illus_id"):
+            by_cc.setdefault((r["char"], r["costume"]), []).append(r)
+    multi = {k: sorted(v, key=lambda v: v.get("active_from") or "")
+             for k, v in by_cc.items() if len(v) > 1}
+    if not multi:
+        return []
+    out = []
+    for ev in scope:
+        names = {c["name"] for c in ev.get("chars", []) if c.get("name")}
+        for (char, costume), vers in sorted(multi.items()):
+            if char not in names:
+                continue
+            t = ev.get("start_time")
+            reasons = []
+            ivs = [(v["first_ref"], v["last_ref"]) for v in vers if v.get("first_ref")]
+            for i in range(len(ivs)):
+                for j in range(i + 1, len(ivs)):
+                    (a0, a1), (b0, b1) = ivs[i], ivs[j]
+                    if a0 <= b1 and b0 <= a1:
+                        reasons.append("多版本既有引用在时间上并存")
+            pick = None
+            if not reasons:
+                if not t:
+                    reasons.append("事件时间缺失")
+                else:
+                    elig = [v for v in vers
+                            if not v.get("active_from") or v["active_from"] <= t]
+                    if elig:
+                        pick = max(elig, key=lambda v: v.get("active_from") or "")
+                    else:
+                        reasons.append("事件早于一切版本生效时间")
+            out.append({
+                "event": ev.get("title"), "event_time": t,
+                "char": char, "costume": costume,
+                "verdict": "ambiguous" if reasons else "auto",
+                "pick": pick["illus_id"] if pick else None,
+                "pick_note": (f"{_ver_display(pick)}"
+                              f"（生效自 {pick.get('active_from') or '首版'}）") if pick else None,
+                "candidates": [
+                    {"illus_id": v["illus_id"], "active_from": v.get("active_from") or "",
+                     "appearance": _ver_display(v),
+                     "status": v.get("illus_status")} for v in vers],
+                "reasons": reasons,
+            })
+    return out
 
 
 def preflight_consensus(path: str) -> dict:
@@ -343,7 +424,7 @@ def preflight_consensus(path: str) -> dict:
             "scope": scope, "failures": failures, "batch": batch,
             "placeholders": {"characters": sorted(set(ph_chars)),
                              "locations": sorted(set(ph_locs))},
-            "assets": query_assets(char_ids, loc_ids)}
+            "assets": query_assets(char_ids, loc_ids, detail)}
 
 
 def main() -> int:
@@ -424,8 +505,22 @@ def main() -> int:
         print(f"\n== 着装现状（has_costume 直查，含占位——同缺口勿重复建占位） ==")
         for cs in a["costumes"]:
             ph = " <占位待消化>" if cs["costume_status"] == 0 else ""
-            il = f" → IllusDesign {cs['illus_id']} (status={cs['illus_status']})" if cs["illus_id"] else ""
+            il = (f" → IllusDesign {cs['illus_id']} (status={cs['illus_status']}"
+                  f", 版本 {cs.get('ds_title') or cs.get('ds_id') or '首版'}"
+                  f" 生效自 {cs.get('active_from') or '首版'}"
+                  + (f", 引用 {cs.get('ref_total') or 0}" if cs.get("illus_id") else "") + ")") if cs["illus_id"] else ""
             print(f"  {cs['char']}: {cs['costume']}{ph}{il}")
+    gv = a.get("illus_versions") or []
+    if gv:
+        print(f"\n== 版本选版判定（多版本着装；无歧义自动定不停问，歧义列候选待拍板） ==")
+        for g in gv:
+            head = f"  {g['event_time']} {g['event']} · {g['char']}·{g['costume']}: "
+            if g["verdict"] == "auto":
+                print(head + f"自动 → {g['pick']}（{g['pick_note']}）")
+            else:
+                cand = " | ".join(f"{c['appearance']}(生效自 {c['active_from']}, {c['illus_id']})"
+                                  for c in g["candidates"])
+                print(head + f"歧义待拍板：{cand}（{'；'.join(g['reasons'])}）")
     if a.get("scenes"):
         print(f"\n== 空间链现状 ==")
         for s in a["scenes"]:

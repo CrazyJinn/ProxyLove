@@ -17,7 +17,7 @@ allowed-tools: Read, Bash, Write, Edit
 
 # 立绘设计图（IllusDesign）+ 锚点占位
 
-角色穿着特定着装的三视图设计图，由 DesignSheet（外貌基础）和 CostumeStyle（着装方案）共同决定。每组 (DesignSheet, CostumeStyle) 对应一个 IllusDesign——多版本设计图角色同着装会并存多版本 IllusDesign（如剪发前后各一），产物按所属设计图版本（ds_id）分目录隔离。
+角色穿着特定着装的三视图设计图，由 DesignSheet（外貌基础）和 CostumeStyle（着装方案）共同决定。每个 (DesignSheet, CostumeStyle) 组合**可以**一个 IllusDesign——多版本设计图角色同着装可并存多版本 IllusDesign（如剪发前后各一），产物按所属设计图版本（ds_id）分目录隔离。**多版本角色的裸组合（无节点、无占位可认领）不兜底新建**——按需物化，需求一律经 event-stager 占位通道（建议 JSON 确认门）表达；仅已有节点/占位可认领的组合推进。
 
 **锚点占位**是本 skill 对锚点唯一要做的事：每套着装一张「角色穿这套衣服、正面、安静看着镜头」的自然站姿全身立绘（立绘视频的首帧；站姿按角色性格写），它是图里的一个**普通立绘节点**——`(:StandingIllustration {variant_label:'平静', static:1})`，挂在 `IllusDesign ─expands_to→` 下。本 skill 在「保存结果」步之后用 `standing_anchor.py ensure` 把它建出来（通用调性与档位字段写进节点、伴生 motion.md 缺失时补写默认内容——出图组装时会按角色重写站姿），**不出锚点图**——出图和别的立绘一样归 `char-stand-designer`（站姿按 char-prompt-assembler 模板「锚点分支」组装），人在 dashboard 批准。设计图被重做（status 0 / -1 再出图）时锚点要跟着重出：出设计图之前先 `reset` 把锚点置 -1。
 
@@ -69,22 +69,13 @@ RETURN cos.id AS cos, collect(DISTINCT ph.id) AS phs LIMIT 50
 - **目标节点判定（每组）**：`illus_id` 非空 → `ILLUS_ID = illus_id`，按 status 决定推进起点。为空 → **先看占位认领**（见下），认领不到才生成新 snowflake id 作为 `ILLUS_ID` 新建。
 - **占位认领**：这个着装（cos）恰有一个占位时：
   - 传了 `design_sheet` → 只在本组 ds 就是它时认领（`ILLUS_ID = phs[0]`）；同 cos 的其他 ds 组跳过并说明「已归版本 X」。
-  - 没传 → **按出场时间自动选版**（2026-12-06 起，不再要人拍板）：已批准（11）的设计图版本恰一个就直接认领它；多于一个时按下面的查询算这个占位的**出场位次 p**，在已批准版本里取 `coalesce(active_from, 0) ≤ p` 中 `active_from` 最大的一版认领，汇报写明选了哪版与依据；已批准版本为零 → 本组跳过（先出设计图）：
+  - 没传 → **按出场时间自动选版**（2026-12-06 起，不再要人拍板；2026-12-11 起 active_from 为 datetime 字符串，与事件时间直接比较，无位次换算）：已批准（11）的设计图版本恰一个就直接认领它；多于一个时先查这个占位的**出场时间**（引用它的演出节拍的父事件最早 start_time），在已批准版本里取「`active_from` 为空（首版恒生效）或 ≤ 出场时间」中 `active_from` 最大的一版认领，汇报写明选了哪版与依据；已批准版本为零 → 本组跳过（先出设计图）；全部版本的 active_from 都晚于出场时间 → 取 `active_from` 最小（最早）的一版并在汇报标注：
 
     ```cypher
-    // 出场位次 p：引用该占位的演出节拍，其父事件所在节的位次（章号×1000+节号，取最小）
-    MATCH (sec:Section)-[:includes]->(ev:Event)-[:refines]->(sub:SubEvent)-[:appears_as]->(ph:IllusDesign {id:'<占位id>'})
-    MATCH (ch:Chapter)-[:has_section]->(sec)
-    RETURN min(ch.chapter_no * 1000 + sec.section_no) AS p LIMIT 1
-    // p 查不到（引用事件都未入节）：取成员事件都不晚于它最早出场时间的最新一节
+    // 出场时间：引用该占位的演出节拍，其父事件的最早 start_time（未入节事件同样适用）
     MATCH (ev:Event)-[:refines]->(:SubEvent)-[:appears_as]->(:IllusDesign {id:'<占位id>'})
-    RETURN min(ev.start_time) AS first_t LIMIT 1
-    MATCH (ch:Chapter)-[:has_section]->(sec:Section)-[:includes]->(e:Event)
-    WITH ch, sec, max(e.start_time) AS last_t WHERE last_t <= '<first_t>'
-    RETURN ch.chapter_no * 1000 + sec.section_no AS p ORDER BY p DESC LIMIT 1
+    RETURN min(ev.start_time) AS t LIMIT 1
     ```
-
-    连一节都推不出（故事里还没有任何节）→ 归原始版本（`active_from` 最小，null 视为 0）并在汇报里标注。
   - 占位多于一个 → 这个着装的各组都跳过并报告（重复占位要人工处理）。
   - 认领不需要改「保存结果」的语句——那条 MERGE 会自然给占位补上 `produces` 边；保存后读回它恰有一条设计图入边。
 - 记录 `ds.image_path`（图生图参考图——**该版本设计图**，短发等形象特征随参考图自动进入）与 `cos.id`（产物路径各段用第 1 步查回的 hexid）。
@@ -92,7 +83,8 @@ RETURN cos.id AS cos, collect(DISTINCT ph.id) AS phs LIMIT 50
 
 | IllusDesign | 锚点节点 | 设计图 | 锚点占位（ensure / reset 只写图节点，不花钱） |
 |---|---|---|---|
-| 还没有节点（也没占位可认领） | — | 出 → 新建节点、写 10 | 保存结果后 `ensure` 建占位 |
+| 还没有节点（也没占位可认领）；**单版本角色**（DS =1） | — | 出 → 新建节点、写 10 | 保存结果后 `ensure` 建占位 |
+| 还没有节点（也没占位可认领）；**多版本角色**（DS ≥2，即 `has_appearance→produces→DesignSheet` 计数 >1） | — | **不新建**——裸组合无法判定版本归属，归入汇报「跳过（多版本裸组合，待占位）」，需求走 event-stager 占位通道 | — |
 | 0 / -1（含认领的占位） | 任意 | 出（覆盖）→ 写 10 | 出设计图之前先 `reset`（锚点置 -1，旧图作废）→ 保存后 `ensure` |
 | 10（待审）/ 11（已批准） | 10 / 11 | 不动 | 不动 |
 | 10 / 11 | 无占位 / 待出图 / 待重出，且这套着装**没有立绘视频** | 不动 | 保存结果后 `ensure`（占位 / 补固定姿势；已出过图被驳回的由 `char-stand-designer` 重出） |
@@ -165,12 +157,12 @@ SET illus.prompt_path = '<PROMPT_PATH>',
 3. 认领占位的组：读回 `MATCH (:DesignSheet)-[:produces]->(i:IllusDesign {id:'<ILLUS_ID>'}) RETURN count(*)` 必须是 1。
 4. 读回本批每组的 `display_scale`：上游 `height_cm` 有值而它为 null 的（漏写了），立即按同公式补写——`MATCH (il:IllusDesign {id:'<ILLUS_ID>'}) SET il.display_scale = round(<height_cm>/200, 4)`——再读回一次；身高本来就为空的保持 null。
 
-汇报必须逐组交代：设计图的 status、`display_scale` 的取值（身高为空的写 null、按满高显示，逐套点名）、锚点占位的状态（新建 / 已在 / 因已有立绘视频而未动 / reset 待重出）。
+汇报必须逐组交代：设计图的 status、`display_scale` 的取值（身高为空的写 null、按满高显示，逐套点名）、锚点占位的状态（新建 / 已在 / 因已有立绘视频而未动 / reset 待重出）、多版本角色跳过的裸组合逐组列出（着装名 × 未建版本——若某跳过组合确实该建，正路是 stager 占位或 dashboard 人工，不是本 skill）。
 
 ## 要点
 
 - **锚点占位只建节点不出图**：图由 `char-stand-designer` 出（站姿按 char-prompt-assembler 模板「锚点分支」按角色组装）、dashboard 批准。判据与状态在项目根 `.claude/scripts/standing_anchor.py`。
-- 多版本设计图的角色，每套 (ds, cos) 各一个 IllusDesign、各一个锚点占位，目录按 ds 分开，不会串。
+- 多版本设计图的角色，**只有已有节点/占位可认领的组合**各一个 IllusDesign、各一个锚点占位，目录按 ds 分开，不会串；裸组合不兜底新建（需求经 stager 占位通道），汇报逐组列跳过。
 - 设计图被重出（status 0 / -1 再出图）时锚点必须跟着重出，出设计图之前先 `reset`。
 - stager 建的着装占位（`appears_as` 被剧情引用的那个）要认领消化，不要再建重复节点——判定见第 1 步。
 - 多版本设计图角色的占位归属按出场时间自动选版（见第 1 步「占位认领」），不停下问人。

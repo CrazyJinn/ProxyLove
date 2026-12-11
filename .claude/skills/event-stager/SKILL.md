@@ -104,8 +104,10 @@ Read [SubEvent.md](../../../00_init/Schema/剧情/SubEvent.md)「description 撰
 | 空间不存在（新房间/新位置） | Spot：name/kind='zone'/description + 归属 Location（必已存在，否则走入口核验报错） |
 | 机位不存在 | Scene：name/scene_type + 归属 Spot |
 | 服装套不存在 | CostumeStyle：name/vibe + 归属 Character（占位即指明归属角色） |
-| 形象版本不存在 | IllusDesign：裸节点 + 归属 CostumeStyle，**同时建它的锚点占位**（StandingIllustration：variant_label='平静'、static=1、status=0 + `expands_to` 挂边——每套着装恰一个锚点，立绘视频首帧；固定姿势由 char-illus-designer 出设计图时经 `standing_anchor.py ensure` 补齐） |
-| 着装可继承 | 不占位：appears_as 直接指明继承兄弟 sub 的既有 IllusDesign（id） |
+| 形象版本不存在 | IllusDesign：裸节点 + 归属 CostumeStyle，**同时建它的锚点占位**（StandingIllustration：variant_label='平静'、static=1、status=0 + `expands_to` 挂边——每套着装恰一个锚点，立绘视频首帧；固定姿势由 char-illus-designer 出设计图时经 `standing_anchor.py ensure` 补齐）；**归属版本按 preflight 选版判定**——无歧义自动定（标注「按生效点自动选版」），有歧义列「(外貌+着装)」候选交用户拍板，定稿条目标注归属 `<ds_id>` |
+| 着装可继承 | 不占位：appears_as 继承兄弟 sub 的既有 IllusDesign（id）——**继承前核对版本**：目标与 preflight 对本事件的选版判定一致才继承；有歧义（判定为「待拍板」）时按候选清单交用户选，不静默沿用兄弟的版本 |
+
+**版本选版判定（preflight `assets.illus_versions`，2026-12 按需物化配套）**：同一 (角色, 着装) 挂多个 IllusDesign 版本（如剪发前后、眼镜有无）时，preflight 按 `active_from` 生效点给出 per-event 判定——`auto`（无歧义：单版本，或多版本且 R6 口径可算、既有引用无跨版本并存信号）直接给 illus_id；`ambiguous`（位次推不出，或生效点后旧版引用仍并存）列全部候选（id + 外貌摘要 + 生效点）交拍板。**无歧义不停下来问，有歧义必问**。
 
 **着装优先级**：兄弟 sub 继承 > CostumeStyle 占位 > IllusDesign 占位。**空间/着装叙事决策（哪个房间、哪套衣服）在本层拍定**——占位节点的 name 即决策载体，命名对照 [references/占位命名规范.md](references/占位命名规范.md)（四类命名模式 + 查重自检——占位与真身重名 = 图上两节点打架）。
 

@@ -82,7 +82,8 @@ RETURN ch, app, ds
 
 **解析口述**（缺项停止询问，禁止猜）：
 - 变更描述：notes 正文（图生图 prompt 变更段唯一来源）
-- 生效点：形如 `ch01/sec02` → `active_from = chapter_no*1000 + section_no`（如 1002）
+- 版本标记名：`title`——简短标记（如「短发」「无眼镜」），供选版候选清单显示
+- 生效点：形如 `ch01/sec02` → 查该节成员事件的最早 start_time 写入 `active_from`（datetime 字符串，如 `2024-06-03 09:00:00`；查询：`MATCH (ch:Chapter {chapter_no:1})-[:has_section]->(s:Section {section_no:2}) OPTIONAL MATCH (s)-[:includes]->(e:Event) RETURN min(e.start_time)`）
 - 否定锚定 `negation`：对旧特征的显式否定，压制参考图惯性。旧特征的文字按序取：参考版自己也是增量版时取它 `delta_notes` 里该维度的描述 → AppearanceStyle 对应字段有值时取它 → 都没有（常态：外貌随参考照片）时只写从变更描述必然推出的对立面（「剪成极短发」→「不再是长发，无刘海」；「摘掉眼镜」→「不佩戴任何眼镜」），**不臆造照片里旧特征的具体样子**；推不出对立面就留空，提示词里否定锚定段整段省略。**只否定被变更的维度**，不得引入新否定
 
 **组装提示词**：Skill 工具调用 `char-prompt-assembler`，参数 `DesignSheetDelta '<data_json>'`：
@@ -121,7 +122,8 @@ MATCH (ds:DesignSheet {id: '<DESIGN_ID>'})
 SET ds.prompt_path = '<PROMPT_PATH>',
     ds.image_path  = '<IMAGE_PATH>',
     ds.delta_notes = '<增量模式：口述变更描述；常规模式：保持原值不动>',
-    ds.active_from = <增量模式：生效锚点 int；常规模式：保持原值不动>,
+    ds.title       = '<增量模式：版本标记名；常规模式：保持原值不动>',
+    ds.active_from = '<增量模式：生效时间 datetime 字符串；常规模式：保持原值不动>',
     // ← 按 Schema 字段表核对：缺一不可、表外不加
     ds.status = 10;     // 图片完成即待审（直写，不经 submit）
 ```

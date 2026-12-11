@@ -1,0 +1,50 @@
+[
+ {
+  "check": "S4_delete_subevent",
+  "priority": "medium",
+  "source": "event-stager",
+  "content": "删除 052e89c38d800009「陈默理发改造形象 · 剪个精神的」——重拆：原单 sub 把剪发前长发画面压进短发立绘段",
+  "reason": "孤儿预检（2026-12-11 实查）：入边仅 refines，出边仅 anchored_at→04fb57ec00c00000＋appears_as→0507db1d86400000/0510fcbc92c00000，无 Info 承接边，纯删除零孤儿",
+  "cypher": "MATCH (s:SubEvent {id:'052e89c38d800009'}) DETACH DELETE s;"
+ },
+ {
+  "check": "S4_delete_subevent",
+  "priority": "medium",
+  "source": "event-stager",
+  "content": "删除 052e89c38d80000a「陈默服装店置装六百八 · 人比衣服精神」——重拆：原单 sub 全程挂新装，选购段着装错位",
+  "reason": "孤儿预检（2026-12-11 实查）：入边仅 refines，出边仅 anchored_at→0507e713eac00001＋appears_as→0507db1d86400001/0510f67f61800000，纯删除零孤儿",
+  "cypher": "MATCH (s:SubEvent {id:'052e89c38d80000a'}) DETACH DELETE s;"
+ },
+ {
+  "check": "S2_subevent",
+  "priority": "medium",
+  "source": "event-stager",
+  "content": "新建 陈默理发改造形象 · 进店定调（08:55~09:00，挂旧版长发立绘）",
+  "reason": "到场/版本双硬信号；desc 已对照 25_剧本/ch01/sec02/台词.ink stitch 04fb57ec00c00000 补全（用户指定），契约自查通过；插值时间（到场在主活动前）",
+  "cypher": "MATCH (e:Event {id:'0520c86e42400008'})\nMERGE (sub:SubEvent {id:'0568851903800000'})\nON CREATE SET sub.title='陈默理发改造形象 · 进店定调', sub.start_time='2024-06-03 08:55:00', sub.end_time='2024-06-03 09:00:00',\n              sub.description='陈默进店落座，Tony 捏着他的发梢鉴定式打量并问起近况；得知许久未打理的缘由后以同行见闻打趣宽解；陈默拍板定调剪个精神的'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0568851903800000'}) MATCH (scn:Scene {id:'04fb57ec00c00000'})\nMERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false;\nMATCH (sub:SubEvent {id:'0568851903800000'}) MATCH (il:IllusDesign {id:'04fa188df6c00000'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='复用既有：剪发前旧版长发（短发生效点 06-03 09:00 之前，顺叙挂旧版）';\nMATCH (sub:SubEvent {id:'0568851903800000'}) MATCH (il:IllusDesign {id:'0510fcbc92c00000'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='复用既有：Tony 黑围裙工装裤';"
+ },
+ {
+  "check": "S2_subevent",
+  "priority": "medium",
+  "source": "event-stager",
+  "content": "新建 陈默理发改造形象 · 剪个精神的（09:00~09:20，挂短发版立绘）",
+  "reason": "过程＋释放＋余韵单段足量，铲青打盹纯过程不独立成段；desc 已对照 ink 同 stitch 补全；父为点事件 sub 越区间属图上惯例",
+  "cypher": "MATCH (e:Event {id:'0520c86e42400008'})\nMERGE (sub:SubEvent {id:'0568851903800001'})\nON CREATE SET sub.title='陈默理发改造形象 · 剪个精神的', sub.start_time='2024-06-03 09:00:00', sub.end_time='2024-06-03 09:20:00',\n              sub.description='铲青打薄间陈默困意上头差点睡着，被提醒坐直；镜中人随剪裁一点点精神起来，眉眼轮廓渐显；剪毕摘围布对镜短发利落；Tony 递名片相约下月免费造型，陈默打趣应承带新女友同来，斗嘴收场'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0568851903800001'}) MATCH (scn:Scene {id:'04fb57ec00c00000'})\nMERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false;\nMATCH (sub:SubEvent {id:'0568851903800001'}) MATCH (il:IllusDesign {id:'0507db1d86400000'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='复用既有：起球卫衣褪色长裤·短发版（active_from=2024-06-03 09:00:00）';\nMATCH (sub:SubEvent {id:'0568851903800001'}) MATCH (il:IllusDesign {id:'0510fcbc92c00000'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='复用既有：Tony 黑围裙工装裤';"
+ },
+ {
+  "check": "S2_subevent",
+  "priority": "medium",
+  "source": "event-stager",
+  "content": "新建 陈默服装店置装六百八 · 季棠配深色（10:30~10:45，选购段挂未换衣短发版起球卫衣）",
+  "reason": "换装硬信号前段；desc 已对照 25_剧本/ch01/sec02/台词.ink stitch 0507e713eac00001 补全（用户指定）；同锚既有服装店机位不另建占位",
+  "cypher": "MATCH (e:Event {id:'0520c86e42400009'})\nMERGE (sub:SubEvent {id:'0568851903800002'})\nON CREATE SET sub.title='陈默服装店置装六百八 · 季棠配深色', sub.start_time='2024-06-03 10:30:00', sub.end_time='2024-06-03 10:45:00',\n              sub.description='陈默在挂杆前发觉自己不知穿什么码，主动开口求显精神的休闲装；季棠上下打量问明自穿后抽选几件带过来；主张深色T恤打底配深色直筒，断言穿深色人比衣服精神；陈默暗自认可这姑娘懂行'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0568851903800002'}) MATCH (scn:Scene {id:'0507e713eac00001'})\nMERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false;\nMATCH (sub:SubEvent {id:'0568851903800002'}) MATCH (il:IllusDesign {id:'0507db1d86400000'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='复用既有：起球卫衣褪色长裤·短发版（试衣前未换衣）';\nMATCH (sub:SubEvent {id:'0568851903800002'}) MATCH (il:IllusDesign {id:'0510f67f61800000'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='复用既有：季棠 米白T恤卡其裤';"
+ },
+ {
+  "check": "S2_subevent",
+  "priority": "medium",
+  "source": "event-stager",
+  "content": "新建 陈默服装店置装六百八 · 人比衣服精神（10:45~10:55，试衣镜前挂新装灰衬衫）",
+  "reason": "换装硬信号后段，释放环＋结账收场同段（结账出门单薄不独立）；desc 已对照 ink 同 stitch 补全；新装灰衬衫即本事件置装产出",
+  "cypher": "MATCH (e:Event {id:'0520c86e42400009'})\nMERGE (sub:SubEvent {id:'0568851903800003'})\nON CREATE SET sub.title='陈默服装店置装六百八 · 人比衣服精神', sub.start_time='2024-06-03 10:45:00', sub.end_time='2024-06-03 10:55:00',\n              sub.description='试衣帘拉上又拉开，陈默换新装出场；季棠围着转半圈替他拽衣角翻领挽袖；镜前短发利落衣着合身，陈默恍惚于这具身体重新像个样子；拍板再加一套运动装后刷卡签字，两人斗嘴收场'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'0568851903800003'}) MATCH (scn:Scene {id:'0507e713eac00001'})\nMERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false;\nMATCH (sub:SubEvent {id:'0568851903800003'}) MATCH (il:IllusDesign {id:'0507db1d86400001'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='复用既有：灰衬衫T恤直筒裤（本事件新置装）';\nMATCH (sub:SubEvent {id:'0568851903800003'}) MATCH (il:IllusDesign {id:'0510f67f61800000'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='复用既有：季棠 米白T恤卡其裤';"
+ }
+]

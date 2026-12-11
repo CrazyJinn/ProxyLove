@@ -48,8 +48,8 @@
 - **LanguageStyle** — 角色说话方式、语气、口头禅
 - **AppearanceStyle** — 对参考照片的外貌覆盖项（默认除身高外全空；有值的字段压过参考照片，没值的维度随照片）
 - **CostumeStyle** — 角色着装（衣物、配饰）
-- **DesignSheet** — 角色三视图设计稿（版本链：剪发等永久变更图生图新增版本，active_from 时间线分流）
-- **IllusDesign** — 着装适配立绘设计图（每 (DesignSheet, CostumeStyle) 组合一个）
+- **DesignSheet** — 角色三视图设计稿（版本链：剪发等永久外貌变更与并存渲染变体（如眼镜有无）均图生图新增版本，`title` 简短标记 + `active_from` 生效时间分流）
+- **IllusDesign** — 着装适配立绘设计图（每 (DesignSheet, CostumeStyle) 可以组合一个）
 - **StandingIllustration** — 具体表情/动作的单张立绘（落定态姿势；orientation / motion_tier / frames 三字段 + 伴生 立绘/<id>.motion.md 动作规格，2026-12-01 双提示词方案）
 - **StandingVideo** — 立绘的视频（首帧 = 该着装的锚点立绘，末帧 = 该立绘；每立绘至多 1 个，立绘批准后推进）
 
@@ -98,7 +98,7 @@
 | has_voice_design | Character → VoiceDesign | 1:1 | ✅ | 角色基线音色设计（区别于 has_voice_style 的文字风格） |
 | produces | AppearanceStyle → DesignSheet | 1:N | ✅ | 外貌产出设计图（版本链：永久变更图生图新增版本） |
 | produces | DesignSheet → IllusDesign | 1:N | ✅ | 设计图→立绘设计图 |
-| outfit_for | CostumeStyle → IllusDesign | 1:N | ✅ | 着装→立绘设计图（每 (DesignSheet, CostumeStyle) 组合一个） |
+| outfit_for | CostumeStyle → IllusDesign | 1:N | ✅ | 着装→立绘设计图（每 (DesignSheet, CostumeStyle) 可以组合一个） |
 | appears_as | SubEvent → IllusDesign | N:N | ❌ | 演出段出场形象（直挂形象版本；写边时按 active_from 选版，读零推理；每 sub 每角色至多 1 条） |
 | expands_to | IllusDesign → StandingIllustration | 1:N | ✅ | 拓展表情/动作变体 |
 | produces | StandingIllustration → StandingVideo | 1:1 | ✅ | 立绘产出立绘视频（立绘更新级联作废重出） |
