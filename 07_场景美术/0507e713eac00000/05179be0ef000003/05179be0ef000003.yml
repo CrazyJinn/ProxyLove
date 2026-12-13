@@ -9,26 +9,26 @@ location:
   description: 理发店隔壁的小型平价服装店
 room:
   floor:
-  - 5.0
-  - 4.0
+  - 8.0
+  - 6.0
   height: 2.9
   wall_color: '#ded8ce'
   floor_color: '#8f8578'
   door:
     side: z+
     pos:
-    - 0.9
+    - 1.44
     - 0
-    - 1.99
+    - 2.99
     size:
     - 0.9
     - 2.0
   windows:
   - id: w1
     pos:
-    - -0.6
+    - -0.96
     - 1.6
-    - -1.99
+    - -3.0
     size:
     - 1.6
     - 1.8
@@ -45,9 +45,9 @@ objects:
   name: 中岛挂杆一
   type: box
   pos:
-  - -1.7
+  - -2.72
   - 0.9
-  - 0.1
+  - 0.15
   size:
   - 0.6
   - 1.8
@@ -64,9 +64,9 @@ objects:
   name: 靠墙货架一
   type: box
   pos:
-  - -2.3
+  - -3.8
   - 1.0
-  - 0
+  - 0.0
   size:
   - 0.4
   - 2.0
@@ -83,9 +83,9 @@ objects:
   name: 靠墙货架二
   type: box
   pos:
-  - 2.3
+  - 3.8
   - 1.0
-  - 0
+  - 0.0
   size:
   - 0.4
   - 2.0
@@ -102,9 +102,9 @@ objects:
   name: 试衣间隔间
   type: box
   pos:
-  - 1.6
+  - 3.2
   - 1.1
-  - -1.65
+  - -2.65
   size:
   - 1.6
   - 2.2
@@ -121,9 +121,9 @@ objects:
   name: 收银台
   type: box
   pos:
-  - -1.9
+  - -3.5
   - 0.5
-  - 1.65
+  - 2.65
   size:
   - 1.0
   - 1.0
@@ -140,9 +140,9 @@ objects:
   name: 全身镜
   type: plane
   pos:
-  - 2.2
+  - 3.52
   - 1.0
-  - 0.8
+  - 1.2
   size:
   - 0.6
   - 2.0
@@ -160,27 +160,27 @@ scenes:
   spot: 服装店
   camera:
     pos:
-    - 0
+    - 0.0
     - 1.55
-    - 1.6
+    - 2.4
     look_at:
-    - 0
-    - 1.25
-    - -1.2
+    - 0.0
+    - 0.95
+    - -1.8
     fov: 60
   lights:
   - type: point
     pos:
-    - 0
+    - 0.0
     - 2.6
-    - 0
+    - 0.0
     color: '#ffffff'
     intensity: 2.3
   - type: ambient
     pos:
-    - 0
+    - 0.0
     - 2.0
-    - 0
+    - 0.0
     color: '#57534d'
     intensity: 0.3
   objects_delta:

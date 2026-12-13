@@ -4,14 +4,15 @@
 Cypher 只在这个文件里出现，字段名以 00_init/Schema/角色美术/StandingVideo.md 与 边.md 为准。
 
 用法（都从项目根跑，解释器用系统 Python 的隔离模式）：
-  python -I graph.py show    --ids <立绘id|节id|视频id,...> [--plan <plan.json 路径>]   只读：列出要做的立绘与它们的视频节点
-  python -I graph.py create  --plan <plan.json>                                      给已批准且没有视频节点的立绘建节点（status=0）
+  python -I graph.py show    --ids <立绘id|节id|视频id,...> [--plan <plan.json 路径>]   只读：列出要做的立绘与它们的视频节点；
+                                                                                          角色不是 P0 / P1 的立绘摘出清单，记在 plan 的 excluded 键
+  python -I graph.py create  --plan <plan.json>                                      给已批准且没有视频节点的立绘建节点（status=0）；角色不是 P0 / P1 的不建
   python -I graph.py save    --stand <立绘id> --video <视频id> --out-dir <产物目录>     生成后的保存结果：写 prompt_path / video_path + status=10，
                                                                                           frames_path 置空（先核对文件都在；节点已是 11 时拒写）
   python -I graph.py frames  --video <视频id> --out-dir <产物目录>                    抠像后的保存结果：只写 frames_path，status 不动（须为 11）
   python -I graph.py list    [--json]                                                 全部 StandingVideo 对应的立绘 id（新 skill 不带 ids 时的全量范围）
   python -I graph.py approve --ids <视频id,...>                                       待审(10) → 批准(11)：备用，常规审批在 dashboard
-  python -I graph.py redo    --ids <视频id,...>                                       置回 -1 作废重做
+  python -I graph.py redo    --ids <视频id,...>                                       置回 -1 作废重做（只对 P0 / P1 角色的视频执行）
   python -I graph.py verify                                                             核对边数、sync、一立绘一视频、status 分布
 """
 import argparse
@@ -26,6 +27,53 @@ import standing_anchor  # noqa: E402  common 已把项目根的 .claude/scripts 
 STAND_FIELDS = ()   # 2026-12-01 双提示词方案：六字段退役，动作规格在伴生 motion.md，档位在 orientation/motion_tier/frames
 
 ANCHOR_STATE_TEXT = {11: "已批准", 10: "待审", 0: "待出图", -1: "待重出"}
+
+# 角色等级门：立绘动画只给这两个等级的角色出，未评级按 P2。门只管「生成」——已批准的照常由
+# standing-video-finish 抠像进游戏，待审的照常人审；fetch_clips 只带 prio 字段、不过滤（下游也要取到任何等级的段）
+VIDEO_PRIORITIES = ("P0", "P1")
+GATE_TEXT = "立绘动画只给 P0 / P1 的角色出，未评级按 P2"
+GATE_FIX = ("要给别的角色出，先把它的 priority 改成 P0 / P1——用项目根的 cypher_exec.py 直接 SET，"
+            "不要走 dashboard 的节点编辑卡（会级联作废整条美术链）")
+EXCLUDED_FIELDS = ("stand", "key", "who", "variant", "prio", "video", "v_status")   # 排除记录留在 plan 里的字段
+
+
+def video_allowed(prio):
+    """这个角色等级的立绘能不能出视频。None（未评级 / 查不到）不合格。"""
+    return prio in VIDEO_PRIORITIES
+
+
+def gate_reason(c):
+    """这一段为什么不生成。清单是改动前出的（clip 没有 prio 键）时提示重跑 show。"""
+    if "prio" not in c:
+        return "清单是旧的，没有角色优先级，重跑 graph.py show"
+    return "角色优先级 %s，%s" % (c.get("prio") or "未评级", GATE_TEXT)
+
+
+def gate_clips(clips):
+    """按角色等级把清单分成两组：(保留的 clip, 排除记录的摘要)。摘要的 prio 在旧清单上写「旧清单」，和逐行的跳过原因对得上。"""
+    keep = [c for c in clips if video_allowed(c.get("prio"))]
+    out = []
+    for c in clips:
+        if video_allowed(c.get("prio")):
+            continue
+        e = {k: c.get(k) for k in EXCLUDED_FIELDS}
+        if "prio" not in c:
+            e["prio"] = "旧清单"
+        out.append(e)
+    return keep, out
+
+
+def print_gate_summary(excluded):
+    """排除汇总：按角色（优先级）数段，并交代怎么才能出。"""
+    if not excluded:
+        return
+    by = {}
+    for e in excluded:
+        k = (e.get("who") or "?", e.get("prio") or "未评级")
+        by[k] = by.get(k, 0) + 1
+    print("\n已排除 %d 段（%s）：%s" % (len(excluded), GATE_TEXT, "、".join(
+        "%s（%s）%d 段" % (who, prio, n) for (who, prio), n in sorted(by.items(), key=lambda kv: (-kv[1], kv[0])))))
+    print("  已有的视频不受影响：已批的照常进游戏，待审的照常人审。%s。" % GATE_FIX)
 
 
 def _or_chain(ids):
@@ -98,7 +146,7 @@ def fetch_clips(stands, source, root):
         "st.vibe AS vibe, coalesce(st.static, 0) AS is_anchor, st.orientation AS orientation, "
         "st.motion_tier AS motion_tier, st.frames AS frames, il.id AS illus, il.image_path AS illus_image, "
         "il.display_scale AS display_scale, il.status AS illus_status, cos.id AS costume, ds.id AS ds, "
-        "ch.id AS char, ch.name AS who, ch.gender AS gender, "
+        "ch.id AS char, ch.name AS who, ch.gender AS gender, ch.priority AS prio, "
         "v.id AS video, v.status AS v_status, v.prompt_path AS v_prompt, v.video_path AS v_video, v.frames_path AS v_frames "
         "ORDER BY stand LIMIT 300" % " OR ".join("st.id = %s" % common.q(i) for i in stands), root)
     by_stand, anomalies = {}, []
@@ -122,6 +170,7 @@ def fetch_clips(stands, source, root):
             "orientation": r["orientation"], "motion_tier": r["motion_tier"], "frames": r["frames"],
             "motion_path": ("%s/立绘/%s.motion.md" % (cdir, sid)) if cdir else None,
             "char": r["char"], "char_hexid": common.to_hexid(r["char"]), "gender": r["gender"],
+            "prio": r["prio"],
             "ds": r["ds"], "ds_hexid": common.to_hexid(r["ds"]),
             "costume": r["costume"], "costume_hexid": common.to_hexid(r["costume"]) if r["costume"] else None,
             "illus": r["illus"], "illus_hexid": common.to_hexid(r["illus"]), "illus_image": r["illus_image"],
@@ -198,11 +247,14 @@ def cmd_show(args, root):
     clips, anomalies = fetch_clips(stands, source, root)
     for u in unknown:
         anomalies.append({"stand": u, "why": "既不是 Section 也不是 StandingIllustration（%s）" % source[u]["unknown"]})
-    plan = {"scope": ids, "clips": clips, "anomalies": anomalies}
+    clips, excluded = gate_clips(clips)
+    plan = {"scope": ids, "clips": clips, "excluded": excluded, "anomalies": anomalies}
     print_table(clips, anomalies, root)
+    print_gate_summary(excluded)
     if args.plan:
         common.save_json(args.plan, plan)
-        print("\n清单已写入 %s（%d 段）" % (args.plan, len(clips)))
+        print("\n清单已写入 %s（%d 段%s）" % (args.plan, len(clips),
+                                           "，另有 %d 段被角色等级门排除，记录在清单的 excluded 键" % len(excluded) if excluded else ""))
     if args.json:
         print(json.dumps(plan, ensure_ascii=False))
     return 0
@@ -212,8 +264,24 @@ def cmd_create(args, root):
     plan = common.load_json(args.plan)
     if not plan:
         raise SystemExit("读不到清单 %s" % args.plan)
-    need = [c for c in plan["clips"] if c["status"] == 11 and not c["video"]]
-    blocked = [c for c in plan["clips"] if c["status"] != 11]
+    # 角色等级门：不通过的段不建节点。清单可能是 show 之后角色的 priority 才变的，所以这里再筛一遍，
+    # 摘要并进 plan 的 excluded 键（show 已经摘掉的那批也在里面），并落盘——后面几步都读这份清单
+    allc = plan.get("clips") or []
+    clips = [c for c in allc if video_allowed(c.get("prio"))]
+    kept = {c["stand"] for c in clips}
+    for c in allc:
+        if c["stand"] not in kept:
+            print("跳过 %s %s：%s" % (c["who"], c["variant"], gate_reason(c)))
+    excluded = plan.get("excluded") or []
+    have = {e.get("stand") for e in excluded}
+    excluded += [{k: c.get(k) for k in EXCLUDED_FIELDS} for c in allc
+                 if c["stand"] not in kept and c["stand"] not in have]
+    plan["clips"], plan["excluded"] = clips, excluded
+    if len(clips) != len(allc):
+        print_gate_summary(gate_clips(allc)[1])
+        common.save_json(args.plan, plan)
+    need = [c for c in clips if c["status"] == 11 and not c["video"]]
+    blocked = [c for c in clips if c["status"] != 11]
     for c in blocked:
         print("跳过 %s %s：立绘 %s（立绘批准后才推进视频）" % (c["who"], c["variant"], common.STATUS_TEXT.get(c["status"], c["status"])))
     if not need:
@@ -231,19 +299,22 @@ def cmd_create(args, root):
     print("已建 %d 个 StandingVideo（status=0）与 produces 边，读回核对：" % len(need))
     total = common.cypher("MATCH (v:StandingVideo) WHERE %s RETURN count(v) AS n LIMIT 1"
                           % " OR ".join("v.id = %s" % common.q(i) for i in ids), root)[0]["n"]
-    stands = [c["stand"] for c in plan["clips"]]
-    clips, anomalies = fetch_clips(stands, {}, root)
-    made = [c for c in clips if c["video"]]
+    stands = [c["stand"] for c in clips]
+    fresh, anomalies = fetch_clips(stands, {}, root)
+    clips, _ = gate_clips(fresh)                 # 重取后按同一道门再筛：期间角色的 priority 可能变了
+    new_ids = set(ids)
+    made = [c for c in clips if c["video"] in new_ids]    # 只认本次新建的；清单里原有的视频（被驳回的段等）不算
     bad = [c for c in made if c["v_status"] != 0]
     for c in made:
         print("  %-6s %-8s 立绘 %s → 视频 %s（%s）%s" % (c["who"], c["variant"], c["stand"], c["video"],
                                                      common.STATUS_TEXT.get(c["v_status"], c["v_status"]), c["out_dir"]))
     plan["clips"], plan["anomalies"] = clips, anomalies
     common.save_json(args.plan, plan)
-    if len(made) != len(need) or bad or total != len(need) or anomalies:
+    anoms = [a for a in anomalies if a["stand"] in {c["stand"] for c in need}]
+    if len(made) != len(need) or bad or total != len(need) or anoms:
         raise SystemExit("读回不对：应有 %d 个节点（status=0、各连一条边），实际图里这些 id 共 %d 个、连上边的 %d 个%s%s"
                          % (len(need), total, len(made), "、状态异常 %d 个" % len(bad) if bad else "",
-                            "、" + "；".join(a["why"] for a in anomalies) if anomalies else ""))
+                            "、" + "；".join(a["why"] for a in anoms) if anoms else ""))
     print("清单已更新: %s" % args.plan)
     return 0
 
@@ -371,10 +442,24 @@ def cmd_redo(args, root):
     rows = _video_status(ids, root)
     if len(rows) != len(ids):
         raise SystemExit("有 id 查不到: %s" % sorted(set(ids) - {r["id"] for r in rows}))
-    todo = [r["id"] for r in rows if r["status"] in (10, 11)]
+    # 角色等级门：不出视频的角色，它的视频不置回 -1。置回了也不会再重出，只会让 standing-video-finish 把它从游戏里下架
+    stands, _ = resolve_ids(ids, root)
+    clips, _ = fetch_clips(stands, {}, root)
+    by_video = {c["video"]: c for c in clips}
+    todo, gated = [], []
     for r in rows:
+        c = by_video.get(r["id"])
         if r["status"] not in (10, 11):
             print("跳过 %s：status=%s" % (r["id"], r["status"]))
+        elif c is None or not video_allowed(c.get("prio")):
+            gated.append(r["id"])
+        else:
+            todo.append(r["id"])
+    for i in gated:
+        c = by_video.get(i)
+        print("拒绝 %s：%s" % (i, gate_reason(c) if c else "查不到它所属的角色"))
+    if gated:
+        print("  已有的视频不受影响，status 没动；要让某段下架，去 dashboard 驳回（10 → -1）。")
     if todo:
         common.cypher_multi(["MATCH (v:StandingVideo {id:%s}) SET v.status = -1;" % common.q(i) for i in todo], root)
     print("已置回 -1 的 %d 个: %s" % (len(todo), ", ".join(todo)))
@@ -450,7 +535,7 @@ def main():
     p.add_argument("--root", default=None)
     p.set_defaults(fn=cmd_list)
     for name, fn, h in (("approve", cmd_approve, "备用：待审 10 → 批准 11（常规审批在 dashboard）"),
-                        ("redo", cmd_redo, "置回 -1 重做")):
+                        ("redo", cmd_redo, "置回 -1 重做（只对 P0 / P1 角色的视频执行）")):
         p = sub.add_parser(name, help=h)
         p.add_argument("--ids", required=True, help="StandingVideo 的 id，逗号分隔")
         p.add_argument("--root", default=None)

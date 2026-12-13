@@ -9,26 +9,26 @@ location:
   description: 室内小酒馆，安静能聊天的吧台卡座（林梦线外食喝酒场所）
 room:
   floor:
+  - 8.0
   - 6.0
-  - 4.6
   height: 2.9
   wall_color: '#4a3b32'
   floor_color: '#5b4636'
   door:
     side: z+
     pos:
-    - 1.2
+    - 1.6
     - 0
-    - 2.28
+    - 2.99
     size:
     - 1.0
     - 2.1
   windows:
   - id: win_east
     pos:
-    - 2.99
+    - 4.0
     - 1.5
-    - 0.9
+    - 1.17
     size:
     - 1.2
     - 1.2
@@ -46,9 +46,9 @@ objects:
   name: 吧台酒架
   type: plane
   pos:
-  - 0
+  - 0.0
   - 1.8
-  - -2.29
+  - -2.99
   size:
   - 3.2
   - 1.6
@@ -64,9 +64,9 @@ objects:
   name: 酒标装饰画
   type: plane
   pos:
-  - 2.2
+  - 2.93
   - 1.5
-  - -2.29
+  - -2.99
   size:
   - 0.9
   - 0.9
@@ -82,9 +82,9 @@ objects:
   name: 卡座沙发
   type: box
   pos:
-  - -2.75
+  - -3.75
   - 0.45
-  - -1.7
+  - -2.4
   size:
   - 0.5
   - 0.9
@@ -101,9 +101,9 @@ objects:
   name: 卡座茶桌
   type: box
   pos:
-  - -2.75
+  - -3.75
   - 0.36
-  - -1.1
+  - -1.43
   size:
   - 0.5
   - 0.72
@@ -120,9 +120,9 @@ objects:
   name: 吧台台体
   type: box
   pos:
-  - 2.7
+  - 3.7
   - 0.55
-  - -1.7
+  - -2.4
   size:
   - 0.6
   - 1.1
@@ -141,34 +141,34 @@ scenes:
   spot: 吧台区
   camera:
     pos:
-    - 0
+    - 0.0
     - 1.55
-    - 2.1
+    - 2.74
     look_at:
-    - 0
+    - 0.0
     - 1.45
-    - -1.8
+    - -2.35
     fov: 50
   lights:
   - type: point
     pos:
-    - 0
+    - 0.0
     - 2.7
-    - 0
+    - 0.0
     color: '#ffd9a0'
     intensity: 2.3
   - type: point
     pos:
-    - 0
+    - 0.0
     - 2.3
-    - -1.9
+    - -2.48
     color: '#ffcf87'
     intensity: 1.2
   - type: ambient
     pos:
-    - 0
+    - 0.0
     - 2.0
-    - 0
+    - 0.0
     color: '#4a3b32'
     intensity: 0.3
   objects_delta:

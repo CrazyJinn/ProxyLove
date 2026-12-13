@@ -6,44 +6,41 @@ scene_name: 书店-二楼书区
 scene_id: 0549c2c86e800001
 canvas: 百分比布局（原点=画幅左上角，x 向右、y 向下；depth=距相机米数，列表由远及近=遮挡序）
 room_regions:
-  back_wall: [4, 5, 91, 73]
-  left_wall: [4, 5, 4, 73]
-  right_wall: [91, 5, 4, 73]
+  back_wall: [9, 24, 82, 42]
   floor_material: 原木
   wall_material: 乳胶漆
 lights:
 - name: 光源
-  pos: [50, -27]
+  pos: [50, 8]
   color: '#ffffff'
   intensity: 2.3
-  out_of_frame: true
 objects:
-- id: bench_low
-  name: 窗下矮书台
-  spot: 二楼书区
-  material: 原木
-  bbox: [26, 70, 48, 12]
-  depth: 3.46
-- id: w1
-  name: 窗
-  bbox: [28, 15, 43, 40]
-  depth: 3.34
-  kind: opening
-  desc: 临街木框大窗,窗外街景与斜阳
 - id: shelf_med
   name: 分类书架
   spot: 二楼书区
   material: 原木
-  bbox: [85, 0, 15, 100]
-  depth: 3.08
-  clipped: 右上下缘越出
+  bbox: [86, 25, 14, 60]
+  depth: 5.86
+  clipped: 右缘越出
 - id: shelf_main
   name: 分类书架墙
   spot: 二楼书区
   material: 原木
-  bbox: [0, 0, 14, 100]
-  depth: 3.03
-  clipped: 左上下缘越出
+  bbox: [0, 21, 14, 67]
+  depth: 5.8
+  clipped: 左缘越出
+- id: bench_low
+  name: 窗下矮书台
+  spot: 二楼书区
+  material: 原木
+  bbox: [36, 62, 27, 6]
+  depth: 5.74
+- id: w1
+  name: 窗
+  bbox: [38, 30, 25, 23]
+  depth: 5.74
+  kind: opening
+  desc: 临街木框大窗,窗外街景与斜阳
 deco: 架格里文学、社科、生活、科技类书按分类标牌密排；书架端头平台码放的新书与畅销推荐；翻开的样书斜插在书列间；架格端头分类索引牌；窗下矮台摞着新书样册；地板上待归架的书堆
 vibe: 斜阳暖光混着白亮顶灯，分类书架通道码到视线尽头，油墨味里透着规整的安静
 time_of_day: 黄昏

@@ -9,17 +9,17 @@ location:
   description: 自建战队日常训练的网吧，次级联赛报名提交地
 room:
   floor:
-  - 7.4
-  - 5.0
+  - 8.0
+  - 6.0
   height: 3.0
   wall_color: '#565b63'
   floor_color: '#3d4046'
   door:
     side: z+
     pos:
-    - 2.0
+    - 2.16
     - 0.0
-    - 2.48
+    - 2.99
     size:
     - 1.6
     - 2.1
@@ -34,7 +34,7 @@ objects:
   pos:
   - 0.0
   - 0.375
-  - -2.15
+  - -2.65
   size:
   - 6.6
   - 0.75
@@ -49,7 +49,7 @@ objects:
   pos:
   - 0.0
   - 1.05
-  - -2.46
+  - -2.96
   size:
   - 6.4
   - 0.55
@@ -62,7 +62,7 @@ objects:
   name: 隔断屏风
   type: box
   pos:
-  - 3.67
+  - 3.97
   - 0.9
   - 0.0
   size:
@@ -77,9 +77,9 @@ objects:
   name: 储物柜
   type: box
   pos:
-  - -3.4
+  - -3.7
   - 0.9
-  - -1.2
+  - -1.44
   size:
   - 0.6
   - 1.8
@@ -92,9 +92,9 @@ objects:
   name: 战术白板
   type: box
   pos:
-  - -3.68
+  - -3.98
   - 1.75
-  - 0.8
+  - 0.96
   size:
   - 0.04
   - 1.1
@@ -111,11 +111,11 @@ scenes:
     pos:
     - 0.0
     - 1.55
-    - 2.4
+    - 2.88
     look_at:
     - 0.0
     - 1.2
-    - -1.8
+    - -2.16
     fov: 60
   lights:
   - type: point
@@ -129,7 +129,7 @@ scenes:
     pos:
     - 0.0
     - 1.4
-    - -2.0
+    - -2.4
     color: '#7fb0d8'
     intensity: 0.9
   - type: ambient

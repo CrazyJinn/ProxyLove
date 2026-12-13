@@ -9,26 +9,26 @@ location:
   description: 星耀电竞战队训练基地,含训练馆与空场馆
 room:
   floor:
-  - 6.5
-  - 5.0
+  - 8.0
+  - 6.0
   height: 2.9
   wall_color: '#3a3d44'
   floor_color: '#4a463f'
   door:
     side: z+
     pos:
-    - -1.9
+    - -2.34
     - 0
-    - 2.48
+    - 2.99
     size:
     - 0.95
     - 2.05
   windows:
   - id: window_n
     pos:
-    - 0.6
+    - 0.74
     - 1.8
-    - -2.48
+    - -3.0
     size:
     - 2.6
     - 1.6
@@ -42,9 +42,9 @@ objects:
   name: 经理大班台
   type: box
   pos:
-  - 0.6
+  - 0.74
   - 0.36
-  - -2.05
+  - -2.55
   size:
   - 2.0
   - 0.72
@@ -61,9 +61,9 @@ objects:
   name: 书柜
   type: box
   pos:
-  - -3.07
+  - -3.82
   - 1.1
-  - 0.2
+  - 0.24
   size:
   - 0.36
   - 2.2
@@ -80,9 +80,9 @@ objects:
   name: 队标灯板画
   type: box
   pos:
-  - 3.22
+  - 3.97
   - 1.6
-  - -1.2
+  - -1.44
   size:
   - 0.06
   - 1.1
@@ -97,27 +97,27 @@ scenes:
   spot: 办公区
   camera:
     pos:
-    - 0
+    - 0.0
     - 1.55
-    - 2.3
+    - 2.76
     look_at:
-    - 0.5
+    - 0.62
     - 1.35
-    - -2.0
+    - -2.4
     fov: 75
   lights:
   - type: point
     pos:
-    - 0
+    - 0.0
     - 2.75
-    - 0
+    - 0.0
     color: '#f2ead8'
     intensity: 2.4
   - type: ambient
     pos:
-    - 0
+    - 0.0
     - 2.0
-    - 0
+    - 0.0
     color: '#57534d'
     intensity: 0.3
   objects_delta:

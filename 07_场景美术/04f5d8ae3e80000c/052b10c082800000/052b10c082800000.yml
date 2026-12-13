@@ -5,26 +5,26 @@ location:
   description: 苏晓禾工作的地方，运动康复
 room:
   floor:
-  - 7.0
-  - 5.0
+  - 12.0
+  - 8.0
   height: 3.0
   wall_color: '#e8eae6'
   floor_color: '#b4bcc0'
   door:
     side: z+
     pos:
-    - 1.2
+    - 2.06
     - 0
-    - 2.49
+    - 3.99
     size:
     - 1.0
     - 2.1
   windows:
   - id: w1
     pos:
-    - -0.8
+    - -1.37
     - 1.6
-    - -2.49
+    - -4.0
     size:
     - 2.0
     - 1.8
@@ -42,9 +42,9 @@ objects:
   name: 训练区整面镜
   type: plane
   pos:
-  - 0.3
+  - 0.51
   - 1.35
-  - -2.48
+  - -3.99
   size:
   - 4.2
   - 1.9
@@ -60,9 +60,9 @@ objects:
   name: PT治疗床
   type: box
   pos:
-  - -3.05
+  - -5.55
   - 0.45
-  - -0.9
+  - -1.44
   size:
   - 0.9
   - 0.9
@@ -79,9 +79,9 @@ objects:
   name: 器械重墙架
   type: box
   pos:
-  - 3.1
+  - 5.6
   - 1.05
-  - -0.9
+  - -1.44
   size:
   - 0.8
   - 2.1
@@ -98,9 +98,9 @@ objects:
   name: 治疗器械柜
   type: box
   pos:
-  - -3.15
+  - -5.65
   - 0.95
-  - 1.5
+  - 2.4
   size:
   - 0.7
   - 1.9
@@ -117,9 +117,9 @@ objects:
   name: 前台接待台
   type: box
   pos:
-  - 2.6
+  - 5.1
   - 0.5
-  - 2.05
+  - 3.55
   size:
   - 1.8
   - 1.0
@@ -136,9 +136,9 @@ objects:
   name: 候诊长凳
   type: box
   pos:
-  - -2.3
+  - -3.94
   - 0.45
-  - 2.2
+  - 3.7
   size:
   - 1.6
   - 0.9
@@ -157,27 +157,27 @@ scenes:
   spot: 训练大厅
   camera:
     pos:
-    - 0
+    - 0.0
     - 1.55
-    - 1.9
+    - 3.04
     look_at:
-    - 0
+    - 0.0
     - 1.2
-    - -1.5
+    - -2.4
     fov: 60
   lights:
   - type: point
     pos:
-    - 0
+    - 0.0
     - 2.7
-    - 0
+    - 0.0
     color: '#ffffff'
     intensity: 2.4
   - type: ambient
     pos:
-    - 0
+    - 0.0
     - 2.0
-    - 0
+    - 0.0
     color: '#57534d'
     intensity: 0.3
   objects_delta:

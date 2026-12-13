@@ -109,7 +109,7 @@ MERGE (l:Location {name: '<Location名>'})
 - **整点 zone（短名=Location 名）有归组事件** → 建整点 Scene（name=Location 名），realize 该 zone。
 - **时间窗版本**（更新设备前/后、有赛/空场等）→ 同一 Spot 下多个 Scene，版本语义写在 Scene 名与字段（时段/氛围），不另建 Spot。
 
-**2c. 机位决策**（新建 Scene 时显式决定）：为每个新建 Scene 定 `camera {pos, look_at, fov}`（室内对话机位自门口平视略高；机位即构图——「机位后退、家具沿墙、中下部留空」由 camera 数值保证；起步数值取 [references/room-yml-v3.md](references/room-yml-v3.md) §6 基线）。调机位先在 dashboard /room3d 相机预览看效果。
+**2c. 机位决策**（新建 Scene 时显式决定）：为每个新建 Scene 定 `camera {pos, look_at, fov}`（室内对话机位自门口平视略高；机位即构图——「机位后退、家具沿墙、中下部留空」由 camera 数值保证；起步数值按场所性质取 [references/room-yml-v3.md](references/room-yml-v3.md) §6 对应层的样例，机位深度不小于该层下限）。调机位先在 dashboard /room3d 相机预览看效果。
 
 对需**新建**的 Scene，生成 snowflake id 并填写内容——**先 Read [Scene.md](../../../00_init/Schema/场景美术/Scene.md)**：字段全集、类型与写法以该文件字段表为准，不凭记忆写字段（时段自 Event.start_time 推导；vibe/deco 撰写纪律已在字段表说明列）。
 
@@ -125,7 +125,7 @@ MERGE (l:Location {name: '<Location名>'})
 - **复用（文件已存在）**：只追加 scenes[] 条目（新 Scene=新机位），objects 除非有新事件证据不动。
 - **产（不存在时）三分支**：
   - ① 同 Location 其他 Spot 已有 yaml → 拷贝其房间壳与共享物件起步（显式复制，禁止跨文件引用），删与本 spot 无关物件、聚焦子空间；
-  - ② 全 Location 无 yaml → 按 v3 结构新建（location/room/objects/scenes 四块，模板见 references §1），objects 建模依据 = 本 spot 归组事件的 description（陈设证据）+ Spot.description + Location.description，**证据不足的物件不建几何、写进图 Scene.deco（禁止硬猜）**；机位/灯/尺寸起步数值取 references §6 基线；
+  - ② 全 Location 无 yaml → 按 v3 结构新建（location/room/objects/scenes 四块，模板见 references §1），objects 建模依据 = 本 spot 归组事件的 description（陈设证据）+ Spot.description + Location.description，**证据不足的物件不建几何、写进图 Scene.deco（禁止硬猜）**；房间尺寸按场所性质查 references §6 分层表——**营业场所的陈设证据只定物件，不定房间尺寸**，证据不足按表下限建；机位/灯取同层样例；
   - ③ 外景：`shell: open` + `ground/sky`，沿轴延伸物（护栏/长路）必须拆近/中/远段（整件投影退化成线；模板见 references §7）。
 - 粒度铁律：**只建不移动的固定大件**（床/桌/柜/门窗结构等，每房间 ≤8 件）；可移动小物与杂物堆（床头杂物/外卖盒/线缆）**不建几何**——其视觉表现写进图 Scene.deco；光源（lights）保留数值。**大件贴墙布置，房间正中不放挡视线大件**（中岛/中央桌类至多一件且须偏侧贴边；安全区阈值见 references §5）。**长 YAML 禁止手打全文**：Python dict 构造 + `yaml.safe_dump` 落盘。
 - **新 Scene（机位）**：`scenes[]` 追加条目（id/scene_id/scene_name/spot/camera{pos,look_at,fov}/lights/objects_delta）——**纯几何/数值，不存文字**；机位来自 2c 的决策。

@@ -34,6 +34,7 @@
 #     节点是 0 / 没有 status（落盘成功、写图失败的那一次）→ 不重新生成，只补写图；
 #     节点是 -1（被驳回 / 被级联作废）→ 照常重新生成并覆盖，上一版直接删（D2–D5：不留底、不记作废来源）；
 #   - adopt 之前再查一次 status：是 11 就不覆盖节点目录（防长版重出时人刚好批了短版）。
+# 角色等级门：立绘动画只给 P0 / P1 的角色出（未评级按 P2）——开跑时按图里此刻的 priority 再筛一遍，试做模式同样受管。
 # 锚点（首帧，平静立绘 static=1）的图归 char-stand-designer 出，本 skill 不出任何图：着装档案里 anchor_ok 不是真的段在这里直接拦下（先跑 anchor.py check --plan），
 # 且开跑前按锚点节点重查一次 status——档案是快照，中间锚点被驳回就过期了。
 # 已有同一运行名完整产物的自动跳过；服务端队列不空或存在 logs/STOP_BATCH 就停。循环里的子进程一律不读标准输入。
@@ -546,6 +547,11 @@ def cmd_run(args, root):
         f = by_stand.get(c["stand"])
         if f:
             c.update(f)                          # gender / frames / motion_path / 视频 id 等都以图里此刻的为准（试做模式也要刷新）
+        if not graph.video_allowed(c.get("prio")):
+            # 角色等级门（立绘动画只给 P0 / P1 的角色出，未评级按 P2）：按图里此刻的 priority 再筛一遍，不信清单。
+            # 放在试做模式分支之前——--no-graph 的产物不进图，但不是一个绕过的口子
+            log("跳过 %s %s：%s" % (c["who"], c["variant"], graph.gate_reason(c)))
+            continue
         if not args.no_graph:
             if c.get("v_status") == 11:
                 log("跳过 %s %s：视频已批准（11），不重做；要重做先 graph.py redo --ids %s" % (c["who"], c["variant"], c["video"]))

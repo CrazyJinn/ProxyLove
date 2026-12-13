@@ -4,26 +4,26 @@ location:
   description: 陈念以「家庭聚餐」为名安排的相亲饭局地点
 room:
   floor:
-  - 5.5
-  - 4.0
+  - 8.0
+  - 6.0
   height: 2.9
   wall_color: '#a89684'
   floor_color: '#5c554c'
   door:
     side: z+
     pos:
-    - 1.6
+    - 2.33
     - 0
-    - 1.99
+    - 2.99
     size:
     - 1.0
     - 2.0
   windows:
   - id: w1
     pos:
-    - 0.6
+    - 0.87
     - 1.7
-    - -1.99
+    - -3.0
     size:
     - 2.4
     - 1.6
@@ -41,9 +41,9 @@ objects:
   name: 火锅卡座桌
   type: cylinder
   pos:
-  - -1.5
-  - 0.375
-  - -1.0
+  - -2.18
+  - 0.38
+  - -1.75
   size:
   - 1.2
   - 0.75
@@ -61,9 +61,9 @@ objects:
   name: 卡座沙发北位
   type: box
   pos:
-  - -1.5
+  - -2.18
   - 0.425
-  - -1.7
+  - -2.7
   size:
   - 2.2
   - 0.85
@@ -81,9 +81,9 @@ objects:
   name: 卡座沙发南位
   type: box
   pos:
-  - -1.5
-  - 0.425
-  - -0.4
+  - -2.18
+  - 0.42
+  - -0.85
   size:
   - 2.2
   - 0.85
@@ -101,9 +101,9 @@ objects:
   name: 自助调料台
   type: box
   pos:
-  - 2.4
+  - 3.65
   - 0.45
-  - -1.2
+  - -2.2
   size:
   - 0.7
   - 0.9
@@ -121,9 +121,9 @@ objects:
   name: 饮料展示柜
   type: box
   pos:
-  - 2.35
+  - 3.6
   - 0.9
-  - 0.3
+  - 0.45
   size:
   - 0.8
   - 1.8
@@ -141,9 +141,9 @@ objects:
   name: 临窗小方桌
   type: box
   pos:
-  - 0.4
+  - 0.58
   - 0.375
-  - -1.7
+  - -2.7
   size:
   - 0.7
   - 0.75
@@ -163,27 +163,27 @@ scenes:
   spot: 火锅店
   camera:
     pos:
-    - 1.7
+    - 2.47
     - 1.55
-    - 1.85
+    - 2.78
     look_at:
-    - -0.5
+    - -0.73
     - 1.15
-    - -0.75
+    - -1.12
     fov: 60
   lights:
   - type: point
     pos:
-    - 0
+    - 0.0
     - 2.3
-    - 0
+    - 0.0
     color: '#ffd9a0'
     intensity: 2.4
   - type: ambient
     pos:
-    - 0
+    - 0.0
     - 2.0
-    - 0
+    - 0.0
     color: '#57534d'
     intensity: 0.3
   objects_delta:

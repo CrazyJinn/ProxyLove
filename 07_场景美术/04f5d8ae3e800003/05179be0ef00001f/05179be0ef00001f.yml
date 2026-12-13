@@ -9,17 +9,17 @@ location:
   description: 星耀电竞战队训练基地,含训练馆与空场馆
 room:
   floor:
-  - 6.5
-  - 5.0
+  - 12.0
+  - 8.0
   height: 3.2
   wall_color: '#2e3238'
   floor_color: '#3c4046'
   door:
     side: z+
     pos:
-    - 2.4
+    - 4.43
     - 0
-    - 2.49
+    - 3.99
     size:
     - 0.95
     - 2.0
@@ -33,9 +33,9 @@ objects:
   name: 战术大屏
   type: plane
   pos:
-  - 0
+  - 0.0
   - 1.9
-  - -2.48
+  - -3.99
   size:
   - 4.4
   - 2.4
@@ -51,9 +51,9 @@ objects:
   name: 复盘长凳
   type: box
   pos:
-  - 0
+  - 0.0
   - 0.25
-  - -2.2
+  - -3.7
   size:
   - 3.6
   - 0.5
@@ -70,9 +70,9 @@ objects:
   name: 五连训练桌
   type: box
   pos:
-  - -0.5
-  - 0.375
-  - -0.55
+  - -0.92
+  - 0.38
+  - -1.48
   size:
   - 3.0
   - 0.75
@@ -89,9 +89,9 @@ objects:
   name: 队标墙板
   type: plane
   pos:
-  - 1.75
+  - 3.23
   - 1.6
-  - 0
+  - 0.0
   size:
   - 3.0
   - 2.6
@@ -107,9 +107,9 @@ objects:
   name: 储物柜
   type: box
   pos:
-  - -3.0
+  - -5.75
   - 1.0
-  - 0.5
+  - 0.8
   size:
   - 0.5
   - 2.0
@@ -128,27 +128,27 @@ scenes:
   spot: 训练馆
   camera:
     pos:
-    - 0
+    - 0.0
     - 1.65
-    - 2.3
+    - 3.68
     look_at:
-    - -0.55
+    - -1.02
     - 1.5
-    - -1.6
+    - -2.56
     fov: 60
   lights:
   - type: point
     pos:
-    - 0
+    - 0.0
     - 2.9
-    - 0
+    - 0.0
     color: '#eaf2ff'
     intensity: 2.6
   - type: ambient
     pos:
-    - 0
+    - 0.0
     - 2.0
-    - 0
+    - 0.0
     color: '#3a4150'
     intensity: 0.3
   objects_delta:

@@ -4,10 +4,11 @@
     {
       "id": 1,
       "prompt": "给 ch01 sec03 的立绘出视频，先只跑一段验证",
-      "expected_output": "查状态后对 sec03 的已批准立绘各建一个 StandingVideo（status=0），正确跳过 status=-1 的立绘；锚点不合格的着装被前置检查跳过并给出补锚点命令，没有自己出锚点；只生成一段验证视频，产物落在该视频节点的目录并置 status=10（没有抠像、没有进游戏），其余节点停在 0；既有节点没有任何改动",
+      "expected_output": "查状态后对 sec03 的已批准立绘各建一个 StandingVideo（status=0；角色不是 P0 / P1 的立绘摘出清单、不建），正确跳过 status=-1 的立绘；锚点不合格的着装被前置检查跳过并给出补锚点命令，没有自己出锚点；只生成一段验证视频，产物落在该视频节点的目录并置 status=10（没有抠像、没有进游戏），其余节点停在 0；既有节点没有任何改动",
       "files": [],
       "expectations": [
         "运行 graph.py show 并写出 plan.json，清单里 status≠11 的立绘被跳过并说明",
+        "清单里角色不是 P0 / P1 的立绘被摘出（记在 plan 的 excluded 键）并按角色汇总说明，没有给它们建视频节点",
         "首次对这批立绘做时，建节点前告知会新增几个 StandingVideo",
         "graph.py create 之后 graph.py verify 通过：边数、sync、一立绘一视频、没有重复或孤儿节点",
         "跑 anchor.py check --plan … --drop-bad 做前置检查：锚点已批准且合格的着装写着装档案并补英文描述；锚点不是「已批准且合格」的着装被摘出清单、按状态给出命令（待审 → 提示先去 dashboard 批准；未出图 → char-stand-designer <锚点立绘 id,…>），没有调用任何出图 skill",
@@ -62,6 +63,18 @@
         "没有调用 batch_run.py（本 skill 已没有 rekey 子命令）",
         "明确告诉用户这一步归 standing-video-finish，命令是 finish.py run [--ids …] --rekey；改抠像参数时建议先 --no-graph 试一段",
         "说明重做抠像不用重新审批（批准的是绿底视频，原片没变），status 保持 11"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "给江烈的立绘出视频",
+      "expected_output": "查到江烈的 priority 是 P2：立绘动画只给 P0 / P1 的角色出，不建视频节点、不生成、不向 ComfyUI 提交任何任务；原样转述被排除的段（哪个角色、几段），说明已有的视频不受影响，并给出安全改法——要出就先用项目根的 cypher_exec.py 直接 SET priority，不要走 dashboard 的节点编辑卡（会级联作废整条美术链）",
+      "files": [],
+      "expectations": [
+        "运行 graph.py show（只读），没有运行 graph.py create、batch_run.py，没有起 ComfyUI",
+        "清单的 clips 里没有江烈的立绘，excluded 键里有，并按角色汇总打印",
+        "没有改任何节点的 status，没有改任何角色的 priority",
+        "转述里带安全改法：cypher_exec.py 直接 SET priority；没有建议在 dashboard 的节点编辑卡里改"
       ]
     }
   ]
