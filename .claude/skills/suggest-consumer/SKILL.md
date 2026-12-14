@@ -12,7 +12,7 @@ allowed-tools: Read, Bash, Write
 
 # 建议消费与 Schema 严检（suggest-consumer）
 
-**输入文档是自然语言层（语义完整即可），本层是唯一的格式与契约强制点**——ideator/stager 不背 Schema 纪律，一切字段级契约（零时间措辞、title 事实句、枚举、最小启动集、语句形态）在消费时对照 Schema 文件强制执行。**默认零图写入**：产建议 JSON 落盘；lint PASS 后停在**执行确认门**（§5）——用户明确同意才执行写回，不同意则留 dashboard 人工通道。
+**输入文档是自然语言层（语义完整即可），本层是唯一的格式与契约强制点**——ideator/stager 不背 Schema 纪律，一切字段级契约（title 事实句、枚举、最小启动集、语句形态）在消费时对照 Schema 文件强制执行。**默认零图写入**：产建议 JSON 落盘；lint PASS 后停在**执行确认门**（§5）——用户明确同意才执行写回，不同意则留 dashboard 人工通道。
 
 ## 前置
 
@@ -47,11 +47,11 @@ OUTPUT_DIR="02_剧情数据"
 **撰写契约（LLM 判定，违例改写留痕）**：
 
 - Event.title：一句话可独立成立的事实句（主谓宾）；
-- Event.description：钉子细节 1-3 句，**零时间措辞**——时序定位词（周X/当晚/当天/次日/深夜等）与相对时长词（N 天后）一律不写，**跨事件时序锚定（「瑜伽馆散场后/推荐完/买完教材」类回指上游事件的措辞）同禁**——时间唯一承载是 `start_time`/`end_time` 字段；不复述 title、不写后果（另一 Event+leads_to 的职责）、不写认知解读（Info 职责）、不写拓扑注记（Choice 边职责）、不着装（appears_as 边职责）；
+- Event：无 description 字段——条目里的 `description 要点` 是 event-stager 的拆拍依据，只留在文档里，组装 I2 的 cypher 时不写该属性；
 - Info.title/content：干净事实陈述，禁备忘/推导/编号引用/归属标注；knowledge_level 必填（1/2/3）。**两种标题契约**——固有 Info（挂 has_info）写描述性文字、不带宿主名、一条一事（如「热爱美食」）；事件 Info（挂 establishes）是带主语的完整事实句；content 默认不填；
 - **Info 挂靠互斥（机器项）**：每条 Info 恰一种挂靠——事件 Info 恰 1 条 establishes、0 条 has_info；固有 Info ≥1 条 has_info、0 条 establishes。两种都无或都有 → 报错退回；
 - StoryArc.description：主旨+氛围两段式（「主旨：」「氛围：」引导），值内换行写 `\n` 转义（禁物理换行），段内不写时间戳、不复述情节；
-- SubEvent.title：`<父title> · <叙事短名>`（非机位名）；description 节拍级粒度，对照 SubEvent.md 撰写契约正反例。
+- SubEvent.title：`<叙事短名>`（不带父 title 前缀、非机位名）；description 节拍级粒度，对照 SubEvent.md 撰写契约正反例。
 
 **机器项（cypher 现查，不靠记忆）**：
 
@@ -68,7 +68,7 @@ OUTPUT_DIR="02_剧情数据"
 
 **各来源创作域红线**（越域条目报错退回，不改写；混合定稿按条目域各查各的）：
 
-- ideator：不建 SubEvent/Spot/Scene/CostumeStyle/IllusDesign/Choice，不改既有节点属性（I5 的 StoryArc.description 与 I6 的 Event.description 除外——后者仅盘点支线分界契约修正场景：剥 Info 复述/补行为名义/删时间措辞，reason 必含 before/after 摘要）；
+- ideator：不建 SubEvent/Spot/Scene/CostumeStyle/IllusDesign/Choice，不改既有节点属性（I5 的 StoryArc.description 除外）；
 - refiner（I1 细化块）：只产 Character.priority、at 边（type=居住/工作，挂保留名占位或点名轮既有 Location id）、基础固有 Info + has_info 边（节点标签 `Info`）；不建 Event/事件 Info/Choice/Spot/Scene/SubEvent/CostumeStyle/IllusDesign，不改 vibe/name/事件条目；
 - stager：不建 Event/Info/Choice/Location/Character；Event 直挂 anchored_at/appears_as 为违规（EA5）；建 IllusDesign 占位时必须同时建它的锚点占位（StandingIllustration static=1 + expands_to，见模板——R6 lint 会拦）；
 - novelist（N1）：只提新 Event/Info + 定位边（occurs_at/involved/leads_to/establishes）与认知条目（has_cognition/about/forms），**禁改既有实体属性、禁夹带校验节点、不建固有 Info**。
@@ -88,7 +88,7 @@ OUTPUT_DIR="02_剧情数据"
 
 汇报附**跨条目依赖清单**（如「#5 S1 依赖 #1 I1 的生成 id」），提示执行/人工采纳按序全采、勿只采一半。check/priority 沿用：
 
-- ideator 域：I1_placeholder_entity（占位 Character 节点，细化块有 priority 则并入本项 SET；占位 Location 节点恒 priority=P3）/ I2_new_event（结局/转折 high 否则 medium）/ I3_new_info（low）/ I4_new_story_arc（medium；扩线注明、省略 CREATE 句）/ I5_story_arc_update（low，改既有节点属性例外一，仅 StoryArc.description）/ I6_desc_update（low，改既有节点属性例外二，仅 Event.description，盘点分界契约修正——新文案过零时间措辞/不复述 title/不写认知解读三检，reason 必含 before/after 摘要）；
+- ideator 域：I1_placeholder_entity（占位 Character 节点，细化块有 priority 则并入本项 SET；占位 Location 节点恒 priority=P3）/ I2_new_event（结局/转折 high 否则 medium）/ I3_new_info（low）/ I4_new_story_arc（medium；扩线注明、省略 CREATE 句）/ I5_story_arc_update（low，唯一改既有节点属性的例外，仅 StoryArc.description）；
 - refiner 域（I1 细化块物化，source='entity-refiner'）：R1_anchor_at（保留名占位 Location 节点 + at 边，随人物一项，medium）/ R2_char_info（基础固有 Info 节点 + has_info 边，每条一项，low；项名沿用）/ R3_char_priority（点名轮既有 Character 补写或改判 priority，low）；
 - cognition 域（共识/定稿/点名稿含认知条目，source 按文档来源）：R4_cognition（Cognition 节点 + has_cognition/about/forms 三边，新建与追加同款——态度转变即追加新条目（forms 锚转变事件），主语换挂建新条目后汇报提示旧链人工摘除；叙事关键 medium 否则 low）；
 - stager 域：S1_placeholder_node（high）/ S2_subevent / S3_gap_fix；
@@ -129,7 +129,7 @@ MERGE (c:Character {id:'<snowflake>'}) ON CREATE SET c.name='<姓名>', c.vibe='
 // 占位 Location（裸节点：name/description + priority 恒 P3；空间链不在创建域）
 MERGE (l:Location {id:'<snowflake>'}) ON CREATE SET l.name='<名称>', l.description='<一句话定位>', l.priority='P3';
 // 新事件
-MERGE (e:Event {id:'<snowflake>'}) ON CREATE SET e.title='<title>', e.start_time='<yyyy-MM-dd HH:mm:ss>', e.end_time='<yyyy-MM-dd HH:mm:ss 点事件同值>', e.type='<type>', e.description='<desc>';
+MERGE (e:Event {id:'<snowflake>'}) ON CREATE SET e.title='<title>', e.start_time='<yyyy-MM-dd HH:mm:ss>', e.end_time='<yyyy-MM-dd HH:mm:ss 点事件同值>', e.type='<type>';
 MATCH (e:Event {id:'<event_id>'}) MATCH (l:Location {id:'<loc_id>'}) MERGE (e)-[r:occurs_at]->(l) ON CREATE SET r.sync=false;
 MATCH (c:Character {id:'<char_id>'}) MATCH (e:Event {id:'<event_id>'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;
 // 仅文档明说因果时（方向 = 因 → 果）
@@ -143,10 +143,8 @@ MATCH (h {id:'<host_id：Character 或 Location>'}) MATCH (f:Info {id:'<info_id>
 // 故事线（I4 建线形；扩线形 = 仅 MERGE，每成员一条）
 MERGE (a:StoryArc {id:'<snowflake>'}) ON CREATE SET a.title='<标题>', a.description='主旨：…\n氛围：…';
 MATCH (a:StoryArc {id:'<arc_id>'}) MATCH (e:Event {id:'<event_id>'}) MERGE (a)-[r:comprises]->(e) ON CREATE SET r.sync=false;
-// I5 对账更新（唯一改既有节点属性的例外，仅 description）
+// I5 对账更新（唯一改既有节点属性的例外，仅 StoryArc.description）
 MATCH (a:StoryArc {id:'<arc_id>'}) SET a.description='<重写后的主旨/氛围全文>';
-// I6 Event.description 修正（盘点分界契约场景：剥 Info 复述/补行为名义/删时间措辞；新文案过零时间措辞/不复述 title/不写认知解读三检）
-MATCH (e:Event {id:'<event_id>'}) SET e.description='<重写后的 description 全文>';
 // arc→new 新事件挂线（追加在该事件 I2 项 cypher 末尾）
 MATCH (a:StoryArc {id:'<arc_id>'}) MATCH (e:Event {id:'<event_id>'}) MERGE (a)-[r:comprises]->(e) ON CREATE SET r.sync=false;
 ```
@@ -199,7 +197,7 @@ MATCH (idn:IllusDesign {id:'<snowflake_同上>'}) MATCH (an:StandingIllustration
 // SubEvent：本体+refines 一体语句；anchored_at / appears_as 各自独立语句
 MATCH (e:Event {id:'<parent_id>'})
 MERGE (sub:SubEvent {id:'<snowflake>'})
-ON CREATE SET sub.title='<父title> · <叙事短名>', sub.start_time='<插值时间>', sub.end_time='<同值>',
+ON CREATE SET sub.title='<叙事短名>', sub.start_time='<插值时间>', sub.end_time='<同值>',
               sub.description='<节拍链，规范见 SubEvent.md 撰写契约>'
 MERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;
 MATCH (sub:SubEvent {id:'<snowflake_同上>'}) MATCH (scn:Scene {id:'<scene_id_既有或本建议占位>'})

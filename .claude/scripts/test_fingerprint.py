@@ -1,6 +1,7 @@
 """test_fingerprint.py — fingerprint.py 单测(纯逻辑,不连图库不碰真实小说)。
 
-覆盖:gen 强度标记 / check 双形态 kind 容错·按 id 比对(kind 变化不 stale) / 两份副本字节一致 /
+覆盖:gen 强度标记 / check 双形态 kind 容错·按 id 比对(kind 变化不 stale) / sub 行指纹(改·删·增皆 stale) /
+两份副本字节一致 /
 freshness 指数衰减·S 重置·跨章·自由节·kl 非法·从未消费。
 fixture 在 tmp 目录构造小说树,不读 25_剧本 真实数据。用 dashboard venv 跑:uv run pytest / python -m pytest。
 """
@@ -33,9 +34,17 @@ def info(iid, kl=1, title="测试事实", content="内容"):
     return {"kind": "info", "id": iid, "title": title, "content": content, "knowledge_level": kl}
 
 
-def evt(iid, title="t"):
-    return {"kind": "event", "id": iid, "title": title, "start_time": "", "type": "",
-            "description": "", "ending_kind": "", "condition": ""}
+def evt(iid, title="t", **fields):
+    row = {"kind": "event", "id": iid, "title": title, "start_time": "", "type": "",
+           "ending_kind": "", "condition": ""}
+    row.update(fields)
+    return row
+
+
+def sub(iid, title="拍", **fields):
+    row = {"kind": "sub", "id": iid, "title": title, "start_time": "", "end_time": "", "description": "依据"}
+    row.update(fields)
+    return row
 
 
 def write_novel(root, rel, header_lines):
@@ -88,7 +97,45 @@ def test_gen_missing_id_rejected():
         fp.cmd_gen([fact("L1")], {"LX": "E"})
 
 
+def test_gen_lines_align_seven_columns():
+    rows = [evt("E1"), sub("SUB1", "晨间来电"), fact("L1")]
+    rc, out = capture(fp.cmd_gen, [dict(r) for r in rows], {"L1": "S", "E1": "E", "SUB1": "E"})
+    assert rc == 0
+    lines = {l.split()[1]: l for l in out.splitlines() if l[:4] in ("even", "sub ", "info")}
+    assert lines["E1"].startswith("event  E1 ") and lines["SUB1"].startswith("sub    SUB1 ")
+    assert lines["L1"].startswith("info   L1 ")
+    assert " S " in lines["L1"] and " E " not in lines["E1"] and " E " not in lines["SUB1"]   # sub 行与 event 行一样不记强度
+
+
 # ── check 双形态 kind 容错 ───────────────────────────────────────────
+
+def test_event_hash_ignores_description():
+    # 事件行没有 description 字段：素材里带着它也不进哈希
+    assert fp.fingerprint(evt("E1", description="旧描述")) == fp.fingerprint(evt("E1"))
+    for field in ("title", "start_time", "type", "ending_kind", "condition"):
+        assert fp.fingerprint(evt("E1")) != fp.fingerprint(evt("E1", **{field: "x"}))
+
+
+def test_sub_hash_covers_all_fields():
+    base = sub("SUB1")
+    assert fp.fingerprint(base) == fp.fingerprint(sub("SUB1"))
+    for field in ("title", "start_time", "end_time", "description"):
+        assert fp.fingerprint(base) != fp.fingerprint(sub("SUB1", **{field: field + "改"}))
+
+
+def test_check_sub_change_delete_add_are_stale(tmp_path):
+    path = write_novel(tmp_path, "ch00/sec00/小说.md",
+                       [f"event  E1 {fp.fingerprint(evt('E1'))} 事件一",
+                        f"sub    SUB1 {fp.fingerprint(sub('SUB1'))} 拍一"])
+    rows = [evt("E1"), sub("SUB1")]
+    rc, _ = capture(fp.cmd_check, rows, path)
+    assert rc == 0                                                    # 拍原样：新鲜
+    rc, out = capture(fp.cmd_check, [evt("E1"), sub("SUB1", description="改了拍的依据")], path)
+    assert rc == 1 and "变动  sub SUB1" in out                        # 改拍
+    rc, out = capture(fp.cmd_check, [evt("E1")], path)
+    assert rc == 1 and "已删  sub SUB1" in out                        # 删拍
+    rc, out = capture(fp.cmd_check, rows + [sub("SUB2", "新拆出的拍")], path)
+    assert rc == 1 and "新增  sub SUB2" in out                       # 多拍：图上有、头部无
 
 def test_check_kind_equivalence(tmp_path):
     # 头部写 hook(旧形态),素材给 info(新形态),同 id 同内容 → 不 stale
@@ -135,6 +182,11 @@ def _fresh(tree, rows, at):
     rc, out = capture(fp.cmd_freshness, rows, str(tree), at)
     assert rc == 0
     return json.loads(out)
+
+
+def test_freshness_ignores_event_and_sub_rows(tree):
+    # 新鲜度只管 info：事件行与拍行不进遗忘曲线
+    assert _fresh(tree, [evt("E1"), sub("SUB1")], "ch01/sec01") == {}
 
 
 def test_freshness_never_consumed(tree):

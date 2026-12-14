@@ -58,10 +58,10 @@ WITH sp.id AS spot_id, sp.name AS spot_name, sp.kind AS kind, sp.dsl_path AS dsl
      collect(DISTINCT coalesce(s.name, s.id)) AS scenes
 RETURN spot_id, spot_name, kind, dsl_path, scenes;
 
-// ② 未归组事件明细（归组判定证据 + objects 建模证据；scene-design 未推进过的 Location 此处=全部事件）
+// ② 未归组事件清单（归组对象；scene-design 未推进过的 Location 此处=全部事件。Event 无 description，事件内容不参与空间判断）
 MATCH (e:Event)-[:occurs_at]->(l:Location {id: '<loc_id>'})
 WHERE NOT EXISTS { MATCH (e)-[:refines]->(:SubEvent)-[:anchored_at]->(:Scene)<-[:realizes]-(:Spot)<-[:part_of]-(l) }
-RETURN e.id AS event_id, e.title AS title, e.description AS descr, e.start_time AS start_time
+RETURN e.id AS event_id, e.title AS title, e.start_time AS start_time
 ORDER BY e.start_time;
 
 // ③ 既有 zone Spot 归组分布（「既有 spot 够用性」的量化依据）
@@ -91,7 +91,7 @@ MERGE (l:Location {name: '<Location名>'})
 
 > **无人值守时跳过本步**（由 Harness 推进器以无头会话拉起、系统提示词注明「无人值守」时）：事件归组与 Spot / Scene 的创建归 `event-stager`——未归组 / 未细化的事件只在汇报里列出，不归组、不新建 Spot / Scene；本 skill 只消化**已经存在**的 Scene 占位（补字段、维护 room.yml、置 1）与既有的 SceneLayer / BgmTrack 节点。交互式直呼时下面的流程照旧。
 
-1. **子空间证据抽取**：从 u 的 title/description 找空间线索词（「电脑桌前」「点餐台」「床铺」「厨房」）。
+1. **子空间证据抽取**：从 Location.description、既有 Spot 的 name / description 与 u 的 title 找空间线索词（「电脑桌前」「点餐台」「床铺」「厨房」）。事件在图上没有 description，演出拍的 description 属叙事层——都不作空间证据。
 2. **证据明确命中唯一既有 zone**（线索词与该 zone 短名/`description` 语义同空间）→ **自动归组不打扰**，建 `anchored_at(u → 该 zone 拍定机位 Scene)`（归组即拍机位：优先复用既有 Scene，证据指向时段/版本差异才新建），detail 写证据词。判「命中」须引用三条旁证（汇报中列明）：① 语义重合；② 该 zone 已有 Scene（归组即达绿档，零出图成本）；③ 该 zone grouped_cnt 未过载（单 zone 事件叙事密度合理）。
 3. **歧义点 → 停下问（AskUserQuestion 多选，有歧义就问）**：
    - **触发面**：① 证据可命中**多个**既有 zone；② 粒度歧义——拆新 zone vs 同 Spot 多 Scene（机位/时间窗版本）均可行；③ 证据不足/笼统，需拆 zone。
@@ -125,7 +125,7 @@ MERGE (l:Location {name: '<Location名>'})
 - **复用（文件已存在）**：只追加 scenes[] 条目（新 Scene=新机位），objects 除非有新事件证据不动。
 - **产（不存在时）三分支**：
   - ① 同 Location 其他 Spot 已有 yaml → 拷贝其房间壳与共享物件起步（显式复制，禁止跨文件引用），删与本 spot 无关物件、聚焦子空间；
-  - ② 全 Location 无 yaml → 按 v3 结构新建（location/room/objects/scenes 四块，模板见 references §1），objects 建模依据 = 本 spot 归组事件的 description（陈设证据）+ Spot.description + Location.description，**证据不足的物件不建几何、写进图 Scene.deco（禁止硬猜）**；房间尺寸按场所性质查 references §6 分层表——**营业场所的陈设证据只定物件，不定房间尺寸**，证据不足按表下限建；机位/灯取同层样例；
+  - ② 全 Location 无 yaml → 按 v3 结构新建（location/room/objects/scenes 四块，模板见 references §1），objects 建模依据 = Spot.description + Location.description + Scene.deco 里登记的陈设 + 同 Location 已有 yaml 的房间壳，**证据不足的物件不建几何、写进图 Scene.deco（禁止硬猜）**；房间尺寸按场所性质查 references §6 分层表——**营业场所的陈设证据只定物件，不定房间尺寸**，证据不足按表下限建；机位/灯取同层样例；
   - ③ 外景：`shell: open` + `ground/sky`，沿轴延伸物（护栏/长路）必须拆近/中/远段（整件投影退化成线；模板见 references §7）。
 - 粒度铁律：**只建不移动的固定大件**（床/桌/柜/门窗结构等，每房间 ≤8 件）；可移动小物与杂物堆（床头杂物/外卖盒/线缆）**不建几何**——其视觉表现写进图 Scene.deco；光源（lights）保留数值。**大件贴墙布置，房间正中不放挡视线大件**（中岛/中央桌类至多一件且须偏侧贴边；安全区阈值见 references §5）。**长 YAML 禁止手打全文**：Python dict 构造 + `yaml.safe_dump` 落盘。
 - **新 Scene（机位）**：`scenes[]` 追加条目（id/scene_id/scene_name/spot/camera{pos,look_at,fov}/lights/objects_delta）——**纯几何/数值，不存文字**；机位来自 2c 的决策。

@@ -1,15 +1,17 @@
 """fingerprint.py — 小说.md 取材指纹的生成与自检(生成与自检同源,杜绝双入口不一致)。
 
-归一化规则(改这里 = 改所有已产小说的新鲜度判据,慎动;已落盘小说需重产指纹):
-  Event: '|'.join(title, start_time, type, description, ending_kind, condition)
+归一化规则(改这里 = 改所有已产消费文件的新鲜度判据,慎动;已落盘文件需重产指纹):
+  Event: '|'.join(title, start_time, type, ending_kind, condition)
+  SubEvent: '|'.join(title, start_time, end_time, description)   ← 演出内容的唯一载体,拍的新增/改写/删除都算 stale
   Info(事件 Info / 固有 Info 统一 kind 令牌): '|'.join(title, content, knowledge_level)
   每字段 strip,None/缺失 → 空串;整体 utf-8 后 sha256 取前 16 位 hex。
   旧指纹头的 `hook` 行按 `info` 归一读入(hash 算法不变,存量文件零 stale)。
 
 素材 JSON 输入(cypher_exec --json 的查询产物,数组;行内 kind 或 label 二选一):
   [{"kind":"event","id":"…","title":"…",…},
+   {"kind":"sub","id":"…","title":"…","start_time":"…","end_time":"…","description":"…"},
    {"kind":"info","id":"…","title":"…","content":"…","knowledge_level":3,"intensity":"E"}]
-  intensity 可选 E/S(缺省 E)。
+  intensity 可选 E/S(缺省 E)。event / sub 只进指纹,不参与新鲜度与邻检门禁。
 
 用法:
   gen   产完整头部块(含 <!-- --> 包裹,直接嵌入小说.md 头部);--ids 只圈**实际取用**的素材子集
@@ -23,7 +25,7 @@
         确要硬写加 --force(放行并 stderr 留痕)。自由节排序按 mtime,不门禁。
   check 自检小说.md 头部清单 vs 当前素材:退出码 0=新鲜 / 1=stale(stdout 报告明细):
         python fingerprint.py check --novel 小说.md --in materials.json
-        stale 判定 = 已记素材 hash 不等 / 已记素材被删;圈定内未标注的不算 stale(未使用是常态)。
+        stale 判定 = 已记素材 hash 不等 / 已记素材被删 / 图上新增了头部未记的 sub(拍);圈定内未标注的不算 stale(未使用是常态)。
         按 id 比对,不看 kind 令牌:id 是全局唯一的雪花键,令牌只是行形状的投影——
         事件/固有 Info 统一 info 令牌(同款哈希字段),类别互换不影响指纹。
   consumed 扫描 root 下全部小说.md 指纹头部的 info 行,输出「id → 消费它的小说路径列表」
@@ -50,10 +52,11 @@ import re
 import sys
 
 KIND_FIELDS: dict[str, tuple[str, ...]] = {
-    "event": ("title", "start_time", "type", "description", "ending_kind", "condition"),
+    "event": ("title", "start_time", "type", "ending_kind", "condition"),
+    "sub": ("title", "start_time", "end_time", "description"),
     "info": ("title", "content", "knowledge_level"),
 }
-# freshness 管制对象(info);event 不参与
+# freshness 管制对象(info);event / sub 不参与
 FRESHNESS_KINDS = {"info"}
 
 # ── 新鲜度参数表(集中一处,改这里全生效) ──────────────────────────────
@@ -67,7 +70,7 @@ HEADER_OPEN = "<!-- 取材指纹(chapter-novelist 生成,chapter-dialoguer 自�
 HEADER_OPEN_TABLETOP = "<!-- 取材指纹(tabletop-dialoguer 生成,chapter-dialoguer 自检;变动=重跑跑团+作废定稿)"
 # 存量 小说.md 头部与 HEADER_OPEN 严格匹配——该常量永不能改;跑团草稿走 TABLETOP 变体
 STEM_FILES = ("小说.md", "跑团草稿.md")  # 指纹消费文件的文件名集(freshness/consumed 扫描范围)
-HEADER_RE = re.compile(r"^(event|hook|info)\s+(\S+)\s+([0-9a-f]{16})(?:\s+([ES]))?\s*(.*)$")
+HEADER_RE = re.compile(r"^(event|sub|hook|info)\s+(\S+)\s+([0-9a-f]{16})(?:\s+([ES]))?\s*(.*)$")
 
 
 def _norm_kind(kind: str) -> str:
@@ -97,15 +100,15 @@ def _materials(text: str) -> list[dict]:
     out = []
     for row in rows:
         if _kind(row) is None or not row.get("id"):
-            continue  # 容错跳过非 event/info 行(圈定查询可能带出别的列)
+            continue  # 容错跳过非 event/sub/info 行(圈定查询可能带出别的列)
         out.append(row)
     return out
 
 
 def _line(kind: str, row: dict, fp: str, intensity: str | None = None) -> str:
-    pad = " " if kind == "event" else "  "  # event 与 info 等宽对齐(7 列)
+    # event / sub / info 左对齐到 6 列:令牌 + 间隔后 id 起始列一致(7 列)
     tok = f" {intensity}" if (intensity and kind == "info") else ""
-    return f"{kind}{pad} {row['id']} {fp}{tok} {str(row.get('title') or '')}"
+    return f"{kind.ljust(6)} {row['id']} {fp}{tok} {str(row.get('title') or '')}"
 
 
 def _scan_stems(root: str) -> list[str]:
@@ -188,8 +191,10 @@ def cmd_check(rows: list[dict], novel_path: str) -> int:
 
     changed = [sid for sid, fp in old.items() if sid in current and current[sid] != fp]
     deleted = sorted(sid for sid in old if sid not in current)
+    # 拍一律全量记入指纹头,所以「图上有、头部无」的 sub = 草稿产出之后新拆出的拍(其余素材未标注属常态,唯 sub 例外)
+    added = sorted(str(r["id"]) for r in rows if _kind(r) == "sub" and str(r["id"]) not in old)
 
-    if not (changed or deleted):
+    if not (changed or deleted or added):
         print(f"新鲜:已记取材 {len(old)} 条素材指纹全部一致(圈定共 {len(current)} 条,未标注 {len(current) - len(old)} 条未使用属常态)")
         return 0
     print("STALE——需重跑创作段(novelist 存量重写小说 / tabletop 重跑跑团;均作废定稿):")
@@ -197,6 +202,8 @@ def cmd_check(rows: list[dict], novel_path: str) -> int:
         print(f"  变动  {old_kinds[sid]} {sid}:头部 {old[sid]} → 当前 {current[sid]}")
     for sid in deleted:
         print(f"  已删  {old_kinds[sid]} {sid}:头部有、图上无")
+    for sid in added:
+        print(f"  新增  sub {sid}:图上有、头部无")
     return 1
 
 

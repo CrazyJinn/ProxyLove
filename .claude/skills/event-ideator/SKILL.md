@@ -18,6 +18,7 @@ allowed-tools: Read, Bash, Write
 > - **零图写入**——交互期间仅查询；写库由 suggest-consumer 在用户明确同意后执行，本层不碰图写。
 > - **事件共识文档（人读优先）**：落盘 `02_剧情数据/<日期>_<主题>_共识.md`（`_共识.md` 结尾——**不触发** dashboard 建议弹窗的 `*_建议.json` glob；文件名不带轮次，同日同主题重跑**覆盖**，commit 汇报注明）。共识文档是 **event-stager 的输入与 I 域条目的权威快照**——stager 定稿逐条照抄、不重写，所以指称必须精确。文档是**给人读的 md**——条目组织与标签行只是惯例结构，人阅读性优先于机器可解析性；**不产 cypher、不跑 lint、不生成 id**——Schema 严检、id 生成、cypher 组装与执行全归下游。
 > - **去向双通路**：含 I2 事件的共识默认交 **event-stager** 消化拆解演出（共识 → 定稿 → suggest-consumer → 确认执行写回）；**纯 I 通路**——本轮条目仅 I4/I5（故事线构建/对账）或用户明示「不拆演出」时，共识直接交 **suggest-consumer** 消费。
+> - **描述要点不落图**：事件条目的 `description 要点` 是给 event-stager 拆拍用的临时细化依据，只存在于共识与定稿文档。图上的 Event 没有 description 字段，演出内容落图后由 `SubEvent.description` 承载。明示「不拆演出」的 I2 事件，日后再拆时把这份共识文档一并交给 event-stager。
 > - **引用纪律**：既有实体（Character/Location/Event/StoryArc/Choice）必须以**现查 id** 内联条目标签行（名称仅作注释，重名/改名会静默错挂——stager 的 preflight 会验图，错拼 id 直接打回本层）；新实体（占位/Info/新线）只写名称 + 一句话设定，由 suggest-consumer 物化为节点。condition 只写语义（如「三选一选了苏晓禾」），序号表达式由 consumer 现查 Choices 换算。
 > - **产出纪律**：每个事件条目，其 involved Character 与 occurs_at Location 的**语义指称**必须明确——既有的写 id，缺的写占位意图 `[占位：名称]`（stager 据此判定该实体演出资源为零、链路全新占位）——不留悬空；故事线条目必须逐成员列「event id + title（0 步现查快照）」供 consumer 与人工核验。
 
@@ -87,7 +88,14 @@ OUTPUT_DIR="02_剧情数据"
 - **时间间隙**（单锚 char 事件列表）：相邻间隔 > 1 天的空洞——喂 `base→new→base`；
 - **锚点稀薄**：单锚清单只有 1~2 行 = 该锚点故事稀薄，本身就是最大的信号。
 
-**查询纪律**：只查锚点之间的关系（双锚连通/单锚一跳），不做全量邻域扫描——周围实体全捞会稀释信号。深读优于广扫：查询结果中出现的事件/角色，其 description/relation 细节按候选需要逐个深读。
+**查询纪律**：只查锚点之间的关系（双锚连通/单锚一跳），不做全量邻域扫描——周围实体全捞会稀释信号。深读优于广扫：查询结果中出现的事件，其演出拍细节按候选需要逐个深读（图上的 Event 没有 description，演出内容在拍上）；角色看 relation 细节。
+
+```cypher
+// 深读一个事件的演出拍
+MATCH (e:Event {id:'<event_id>'})-[:refines]->(s:SubEvent)
+RETURN s.title AS beat, s.start_time AS st, s.description AS description
+ORDER BY st LIMIT 20;
+```
 
 ## 1. ideate — 六模式启发（候选批，不是逐个问）
 
@@ -134,7 +142,7 @@ OUTPUT_DIR="02_剧情数据"
 | 3 | **time 锚点** | 时间窗邻接查询 |
 | 4 | **occurs_at**（含占位提案确认） | 只读查图 / 占位 |
 | 5 | **involved**（逐人确认参与；含占位确认） | 只读查图 / 占位 |
-| 6 | description 要点（钉子细节 1-3 句） | 口述 |
+| 6 | 描述要点（`description 要点`，钉子细节 1-3 句） | 口述 |
 | 7 | ending_kind（**仅结局事件才问**，BE/TE/HE/NE） | — |
 | 8 | condition（**仅分支相关才问**） | Choice 查询 |
 | 9 | 因果（**仅用户明说才建** leads_to） | 时间窗因果候选 |
@@ -142,11 +150,11 @@ OUTPUT_DIR="02_剧情数据"
 
 **Info 提案（新事件默认伴随）**：
 
-- **触发自问**：提案每个新 Event 时自问「**这个事件使什么事实成立（产生了什么信息要素）**」——有则附 Info 提案并入候选批（无认知增量则不提，不硬凑）；锚点关系查询/深读中发现的隐认知、伏笔注记、背景事实同通道，不单独立题；**开篇前就已为真的背景事实建固有 Info**（挂 has_info 宿主，不建成立事件）。description 与 Info 的分界（散文可读 ≠ 事实已承载）与信息要素分流见 [Schema/剧情/Info.md](../../../00_init/Schema/剧情/Info.md) 分界契约。
+- **触发自问**：提案每个新 Event 时自问「**这个事件使什么事实成立（产生了什么信息要素）**」——有则附 Info 提案并入候选批（无认知增量则不提，不硬凑）；锚点关系查询/深读中发现的隐认知、伏笔注记、背景事实同通道，不单独立题；**开篇前就已为真的背景事实建固有 Info**（挂 has_info 宿主，不建成立事件）。描述要点与 Info 的分界（散文可读 ≠ 事实已承载）与信息要素分流见 [Schema/剧情/Info.md](../../../00_init/Schema/剧情/Info.md)「散文与事实的分界」。
 - **从严口径**：只立有持续叙事意义的事实（身份/关系/资源/知情面的持久变化），过程性/过渡性事实（战绩起伏/单次冲突/方案文档/邀约悬置类）默认不立，宁漏勿滥。
 - **分支纪律**：挂 condition 的分支事件**照常提 Info/产认知条目**——图是 run 无关的，有效性由跑团端按周目已选支线过滤（`tt_graph` 查询门禁：非本支的事件与锚在其上的认知，对其他支线的 run 不可见，跨支不泄漏）；Choice 兑现事件（选项本体）仍不提——选项兑现归玩法层，不是叙事事实的成立承载。
 - **挂靠（两类互斥，判定测试见 Info.md「何时开始为真」）**：故事内本事件使之成立 → **事件 Info**，挂 `Event ─establishes→ Info`（默认本事件，恰一个）；开篇前就已为真 → **固有 Info**，挂 `(Character|Location) ─has_info→ Info`（宿主是事实的主语；title 写描述性文字、不带宿主名，如「热爱美食」；一条一事）。判据是「使之成立」不是「使之得知」——谁在哪个事件得知归 forms。
-- **认知条目（全量）**：知晓分布由 `Character ─has_cognition→ Cognition ─about→ Info` + `Event ─forms→ Cognition` 显式承载（契约见 [Schema/剧情/Cognition.md](../../../00_init/Schema/剧情/Cognition.md)）——提案 Info 时同产**全量**知情者/偏差者认知条目草案（type 四态；所信≠事实必写偏差 title）。每条认知先问「**他是开篇前就知道，还是故事里才得知**」：故事内得知的 forms 锚在那个事件（事件 Info 的知情者必有 forms）；开篇前就知道的标「前史」、不写 forms（只能指固有 Info）。固有 Info 的宿主默认自知，不给自己建条目。封闭世界下漏建=角色被误判不知情；「参与即知情」已废止，involved 不推导知情。**认知编年史**：同一 (角色, Info) 允许先后多条并存（append-only）——态度转变产**新条目**（旧态保留，误信态与揭底态并存是常态）；事件散文中的角色意图/念头/误信有后续叙事意义的同步落 Cognition（BELIEVES+title，forms 锚来源事件），宁漏勿滥不变。
+- **认知条目（全量）**：知晓分布由 `Character ─has_cognition→ Cognition ─about→ Info` + `Event ─forms→ Cognition` 显式承载（契约见 [Schema/剧情/Cognition.md](../../../00_init/Schema/剧情/Cognition.md)）——提案 Info 时同产**全量**知情者/偏差者认知条目草案（type 四态；所信≠事实必写偏差 title）。每条认知先问「**他是开篇前就知道，还是故事里才得知**」：故事内得知的 forms 锚在那个事件（事件 Info 的知情者必有 forms）；开篇前就知道的标「前史」、不写 forms（只能指固有 Info）。固有 Info 的宿主默认自知，不给自己建条目。封闭世界下漏建=角色被误判不知情；「参与即知情」已废止，involved 不推导知情。**认知编年史**：同一 (角色, Info) 允许先后多条并存（append-only）——态度转变产**新条目**（旧态保留，误信态与揭底态并存是常态）；描述要点里的角色意图/念头/误信有后续叙事意义的同步落 Cognition（BELIEVES+title，forms 锚来源事件），宁漏勿滥不变。
 - **字段纪律**：title/content 为干净事实陈述（禁备忘/推导/编号引用，占位文字允许）；knowledge_level 必填（1/2/3，下游 freshness 半衰期档位，不影响认知集投放）。
 - 存量盘点（非新事件提案）走 §6 盘点支线；换述判例见 [references/Info盘点判例.md](references/Info盘点判例.md)。
 
@@ -190,7 +198,7 @@ OUTPUT_DIR="02_剧情数据"
 
 ### 5a. 构建（用户说「建故事线」「拉一条线」；入参：主题口述，arc 可空）
 
-1. **读图取材**（0 步第 6 项查询）：候选成员池 = 主题关键词扫 Event（title/description CONTAINS）+ 相关 Character 的 involved 事件 + 时间窗聚类；同时查 StoryArc 全名录——同主题线已存在 → 建议「扩线/对账」而非新建。
+1. **读图取材**（0 步第 6 项查询）：候选成员池 = 主题关键词扫 Event（title CONTAINS）与其演出拍（`Event ─refines→ SubEvent` 的 description CONTAINS）+ 相关 Character 的 involved 事件 + 时间窗聚类；同时查 StoryArc 全名录——同主题线已存在 → 建议「扩线/对账」而非新建。
 2. **起草 description（写作思路层，不是事件复述）**：两段式——**主旨**（一两句：这条线想表达什么）+ **氛围**（一段：质感与调性），「主旨：」「氛围：」引导、段间换行。不复述情节结构（时序由成员 Event.start_time 承载）；计划中但未建图的走向可写，须与用户确认；段内不写时间戳。
 3. **勾骨架成员**（一次一问，交互纪律沿用 §3；**非全量入线**——事件不进线≠不重要，只圈承载主旨的骨架事件）：摆「成员事件时间轴 + 主旨草案」对照表，逐事件问「它承载主旨的哪个面向？」（推荐答案来自 1 的取材；可勾可弃可补查）。
 4. **敲定 title**（≤10 字弧线名，如「陆择的救赎线」）。
@@ -210,7 +218,18 @@ OUTPUT_DIR="02_剧情数据"
 
 **七步**：
 
-1. **圈定范围**：查事件全量明细 id/title/start_time/description/involved/occurs_at/**condition**——condition 决定分支处置，先查分布（`MATCH (e:Event) WHERE e.start_time >= '…' RETURN e.condition, count(*)`）；
+1. **圈定范围**：查事件全量明细 id/title/start_time/演出拍 description/involved/occurs_at/**condition**——condition 决定分支处置，先查分布（`MATCH (e:Event) WHERE e.start_time >= '…' RETURN e.condition, count(*)`）；明细查询带出各事件的拍：
+
+     ```cypher
+     MATCH (e:Event) WHERE e.start_time >= '<起>' AND e.start_time < '<止>'
+     OPTIONAL MATCH (e)-[:refines]->(s:SubEvent)
+     OPTIONAL MATCH (c:Character)-[:involved]->(e)
+     OPTIONAL MATCH (e)-[:occurs_at]->(l:Location)
+     RETURN e.id AS id, e.title AS title, e.start_time AS start_time, e.condition AS condition,
+            collect(DISTINCT s.description) AS beats,
+            collect(DISTINCT c.name) AS chars, collect(DISTINCT l.name) AS locs
+     ORDER BY start_time LIMIT 500;
+     ```
 2. **查基线**：既有 Info 与认知分布（has_info / establishes 汇总 + has_cognition/about/forms 明细）——**只记补条目**（新承载边/新知情者/态度转变追加新条目），不重建；
 3. **建事实登记表**（文档内表格：事实 → 承载事件集 → 已登记认知）——贯穿维护，防「同一事实跨 5+ 事件再现靠记忆必漏」；
 4. **逐事件过堂**（start_time 升序）：每事件答「使什么事实成立（0~N 条）」→ 每条当场判认知分布（谁以什么态度知道、来处是哪个事件——**先问「他在此事件之前是否已知」**，更早得知的锚更早事件，开篇前就知道的记「前史」并把该事实判为固有 Info）；三分记录：**产出 / 零增量 / 从严不立**（留痕供重盘）；
@@ -231,7 +250,7 @@ OUTPUT_DIR="02_剧情数据"
 
 ## 共识模板（照抄改值）
 
-// ⚠ 共识文档是给人读的自然语言 md：标签行只是惯例结构，可自由组织；语义完整即可，字段级撰写契约（零时间措辞、title 事实句等）由 suggest-consumer 对照 Schema 强制。既有实体一律 id 内联（stager preflight 据此验图），新实体只写名称+一句话；占位指称统一 `[占位：名称]` 形态（stager 据此判定演出资源为零）。
+// ⚠ 共识文档是给人读的自然语言 md：标签行只是惯例结构，可自由组织；语义完整即可，字段级撰写契约（title 事实句等）由 suggest-consumer 对照 Schema 强制；`description 要点` 只供 event-stager 拆拍，不落图。既有实体一律 id 内联（stager preflight 据此验图），新实体只写名称+一句话；占位指称统一 `[占位：名称]` 形态（stager 据此判定演出资源为零）。
 
 ```markdown
 # <主题> 共识

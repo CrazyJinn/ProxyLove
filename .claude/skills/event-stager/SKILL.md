@@ -14,6 +14,8 @@ allowed-tools: Read, Bash, Write
 
 把粗粒度 Event 物化成机位级演出段（SubEvent），并把演出所需实体**全部占位物化**（演出侧叙事决策在本层发生，创建权就在本层）。缺口处置一律「占位节点」——占位在图上的位置自带需求上下文，可被独立消化。
 
+Event 在图上没有 description 字段：拆拍的依据是共识文档里的 `description 要点`，拆出的 `SubEvent.description` 是演出内容在图上的唯一载体——跑团只读它，写进拍里的才会被演到。
+
 **三条铁律**（全程生效）：
 
 1. **零直接图写入**：交互期间仅查询；全部产出一定稿落盘 → suggest-consumer 严检组装建议 JSON → **用户明确同意后执行写回**（不经本层）。
@@ -66,7 +68,7 @@ $PREFLIGHT --ids <id1,id2> [--titles t1,t2] [--window 起,止] [--json]    # 图
 **图模式**（沿用）：
 
 - **范围解析**：命中事件清单（id/title/start_time/occurs_at/involved），复述 N 个事件 + 时间跨度再进下一步；
-- **入口核验（权威表述）**：`verdict=FAIL`（缺 occurs_at Location / 缺 involved Character）→ **先分诊**：缺的实体**在图、只缺边** → 转 §4 的 `S3_gap_fix` 补边建议，流程继续；实体**不在图** → **报错停止**（脚本 `failures` 已逐事件列出），不代建，回 event-ideator 层补。title/description 提及实体未建档同理（LLM 读文判断，实体是否在图对照 `assets` 段核查）；
+- **入口核验（权威表述）**：`verdict=FAIL`（缺 occurs_at Location / 缺 involved Character）→ **先分诊**：缺的实体**在图、只缺边** → 转 §4 的 `S3_gap_fix` 补边建议，流程继续；实体**不在图** → **报错停止**（脚本 `failures` 已逐事件列出），不代建，回 event-ideator 层补。title、描述要点与既有拍的 description 提及实体未建档同理（LLM 读文判断，实体是否在图对照 `assets` 段核查）；
 - **演出资源现状**：`assets` 段（每 involved char 立绘链 / 着装直查表 `costumes`——含 status=0 占位，**同缺口勿重复建占位** / 每 location 空间链）——§2 拆解的全部 facts，不必重查。
 
 **共识模式**（新事件尚未写图——scope 条目 id=null，title 即指称）：
@@ -80,16 +82,16 @@ $PREFLIGHT --ids <id1,id2> [--titles t1,t2] [--window 起,止] [--json]    # 图
 
 ### 2. 探索演出资源 + 拆解 SubEvent
 
-**探索**（facts 由 §1 `assets` 段带出）：立绘链（Character→AppearanceStyle→DesignSheet→IllusDesign←outfit_for←CostumeStyle）是着装继承与占位判断的依据；着装全集另见 `costumes` 段（has_costume 直查，覆盖无 DesignSheet 的占位着装）——建占位前先对表防重。空间链（Spot→realizes→Scene）是机位选用与占位判断的依据；信息不足时按需补查（查询形态见 preflight.py 源码）。**共识模式下父 Event 取自共识 I2 条目**（title/time/description 照共识，不在图中）——SubEvent title 的 `<父事件title>` 即共识 I2 的 title，时间插值以 I2 time 为锚；S2 条目「父Event」写 `定稿I2「<父title>」` 指称（suggest-consumer 组装时绑定同轮生成的 id）。
+**探索**（facts 由 §1 `assets` 段带出）：立绘链（Character→AppearanceStyle→DesignSheet→IllusDesign←outfit_for←CostumeStyle）是着装继承与占位判断的依据；着装全集另见 `costumes` 段（has_costume 直查，覆盖无 DesignSheet 的占位着装）——建占位前先对表防重。空间链（Spot→realizes→Scene）是机位选用与占位判断的依据；信息不足时按需补查（查询形态见 preflight.py 源码）。**共识模式下父 Event 取自共识 I2 条目**（title/time 与 `description 要点` 照共识，不在图中）——SubEvent 时间插值以 I2 time 为锚；S2 条目「父Event」写 `定稿I2「<父title>」` 指称（suggest-consumer 组装时绑定同轮生成的 id）。**图模式下描述要点不在图上**：先按事件 title 在 `02_剧情数据/*_共识.md` 里 Grep 其 I2 条目的 `description 要点`；查不到（手工建的事件、文档未留存）就依据 title、既有 `SubEvent.description`、事件 establishes / 认知链上的 Info 与用户口述拆解——素材不足以拆拍时停下问用户，不脑补情节。
 
 **拆解六步固定**（模式库在末位做校验与补遗——先找演出价值，再对模式查遗漏）：
 
-1. **戏剧节拍分析**：从事件 title/description 识别值得表现的节拍（铺垫/触发/反应/释放/余韵）。只识别潜在演出内容，不要求每个节拍都生成 sub。
+1. **戏剧节拍分析**：从事件 title 与描述要点识别值得表现的节拍（铺垫/触发/反应/释放/余韵）。只识别潜在演出内容，不要求每个节拍都生成 sub。
 2. **动作与状态变化分析**：把值得表现的节拍转化为具体剧情动作——逐项过：谁行动、对象、时间与空间、结果、是否带来可感知的信息/情绪/关系/状态变化（**未带来变化的动作不拆**）。description 按 [SubEvent.md](../../../00_init/Schema/剧情/SubEvent.md) 撰写契约落节拍级。
 3. **独立演出价值判断**（拆/不拆的裁决，防过拆与欠拆）：**结构性硬信号先行（几乎必拆——即 [SubEvent.md](../../../00_init/Schema/剧情/SubEvent.md) 最小粒度定义的演出段类型）：① 换场景——anchored_at 指向不同 Scene/机位（换区、位移到另一空间）；② 换装——appears_as 着装集合变化；③ 到场/离开——人物进出带来的演出段切换。命中任一硬信号即产生天然拍界**；硬信号之外的拆分走演出价值裁决：演出价值 = 铺垫→触发→释放→余韵**至少占一环，且 sub 必须带来可感知的变化**——仅存在一个动作不构成拆分理由；无价值不拆，挤水分与拆段都是伤害，宁少勿滥；纯过渡/独处/状态变化单段即足。拆分数量遵循实际剧情密度：**过拆**（普通动作、每句对话都拆）与**欠拆**（多个独立戏剧阶段塞一个 sub）都是错误；对峙类高密度演出优先 1 个 sub，独立触发/反转/爆发阶段显著时可拆多段。
 4. **模式库校验**：对照 [references/微演出模式库.md](references/微演出模式库.md) 检查拆分方案有没有漏拆（漏掉的到场/物件交互）或踩不拆反例——不强制每个 sub 匹配一个模式，命中多模式可组合参考。
 5. **SubEvent 生成**：生成 sub 及 anchored_at/appears_as 关系。时间由上下文推导（到场在主活动前、离开在收尾后、换区按位移节奏），**不虚构精确时间**——只要求与父事件及邻接 sub 因果先后相容，允许合理重叠（并行发生的事）。
-6. **演出验收**：时间符合因果先后、人物连续性、动作完整性（每个 sub 能说清「谁对谁做了什么」）、不重复表达父 Event 已承载的内容。
+6. **演出验收**：时间符合因果先后、人物连续性、动作完整性（每个 sub 能说清「谁对谁做了什么」）、**描述要点全覆盖**——title 装不下的演出内容必须全部落进某一拍的 description（跑团只读拍的 description，漏写即演不到）。
 
 #### sub description 规范（权威在 Schema）
 
@@ -151,9 +153,9 @@ Read [SubEvent.md](../../../00_init/Schema/剧情/SubEvent.md)「description 撰
 - 归属 Spot: [占位：康复中心-一楼]（上条）或 既有id 或 定稿I1「书店」
 - reason: <依据>
 
-## [S2 SubEvent] 王昊嘲讽护理陈默苏晓禾回嘴 · 隔壁桌凑近
+## [S2 SubEvent] 隔壁桌凑近
 - 父Event: 05499753a6800002（图模式） / 定稿I2「王昊嘲讽护理陈默苏晓禾回嘴」（共识模式）
-- title: 路边摊嘲讽 · 隔壁桌凑近
+- title: 隔壁桌凑近
 - time: 2024-06-23 18:42:00（父事件起 2 分钟，插值）
 - description 要点: 王昊端着啤酒杯晃过来，扫见书袋，嗤笑出声
 - anchored_at: [占位：路边摊-烧烤摊位]（S1）

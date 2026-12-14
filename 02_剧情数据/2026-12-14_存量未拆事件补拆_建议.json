@@ -1,0 +1,90 @@
+[
+  {
+    "check": "S1_placeholder_node",
+    "priority": "high",
+    "source": "event-stager",
+    "reason": "图上实查：Location 户外婚礼草坪(0565e828d3000000) 尚无 Spot；HE 结局事件「婚礼上林梦父亲现身父女和解」发生于此，新建 Spot 占位并挂 part_of",
+    "content": "新建 Spot 占位：户外婚礼草坪-仪式区 (056ca25e5b400000)",
+    "cypher": "MERGE (sp:Spot {id:'056ca25e5b400000'}) ON CREATE SET sp.name='户外婚礼草坪-仪式区', sp.kind='zone', sp.description='开阔草坪上的户外婚礼主仪式区，设花艺拱门与白色观礼座椅';\nMATCH (l:Location {id:'0565e828d3000000'}) MATCH (sp:Spot {id:'056ca25e5b400000'}) MERGE (l)-[r:part_of]->(sp) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "S1_placeholder_node",
+    "priority": "high",
+    "source": "event-stager",
+    "reason": "依赖 #1 新建 Spot 户外婚礼草坪-仪式区(056ca25e5b400000)，新建对应机位 Scene 占位（status=0）并挂 realizes",
+    "content": "新建 Scene 占位：户外婚礼草坪-仪式区 (056ca25e5b400001)",
+    "cypher": "MERGE (sc:Scene {id:'056ca25e5b400001'}) ON CREATE SET sc.name='户外婚礼草坪-仪式区', sc.scene_type='dialogue', sc.status=0;\nMATCH (sp:Spot {id:'056ca25e5b400000'}) MATCH (sc:Scene {id:'056ca25e5b400001'}) MERGE (sp)-[r:realizes]->(sc) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "S1_placeholder_node",
+    "priority": "high",
+    "source": "event-stager",
+    "reason": "图上实查：长江大桥-护栏段(05179be0ef000013) 既有 Scene(04fb568006c00000) 时段为夜晚空桥，马拉松发生于清晨 07:30~11:00，同 Spot 新建清晨时段变体 Scene 占位",
+    "content": "新建 Scene 占位：长江大桥-护栏段-清晨 (056ca25e5b400002)",
+    "cypher": "MERGE (sc:Scene {id:'056ca25e5b400002'}) ON CREATE SET sc.name='长江大桥-护栏段-清晨', sc.scene_type='dialogue', sc.status=0;\nMATCH (sp:Spot {id:'05179be0ef000013'}) MATCH (sc:Scene {id:'056ca25e5b400002'}) MERGE (sp)-[r:realizes]->(sc) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "S1_placeholder_node",
+    "priority": "high",
+    "source": "event-stager",
+    "reason": "图上实查：Location 线下赛场馆(0565e828d3000002) 尚无 Spot；HE 结局事件「大型线下赛夺冠」发生于此，新建 Spot 占位并挂 part_of",
+    "content": "新建 Spot 占位：线下赛场馆-主舞台 (056ca25e5b400003)",
+    "cypher": "MERGE (sp:Spot {id:'056ca25e5b400003'}) ON CREATE SET sp.name='线下赛场馆-主舞台', sp.kind='zone', sp.description='大型线下电竞决赛场馆的主舞台区，中央设比赛席与奖杯台，观众席环绕';\nMATCH (l:Location {id:'0565e828d3000002'}) MATCH (sp:Spot {id:'056ca25e5b400003'}) MERGE (l)-[r:part_of]->(sp) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "S1_placeholder_node",
+    "priority": "high",
+    "source": "event-stager",
+    "reason": "依赖 #4 新建 Spot 线下赛场馆-主舞台(056ca25e5b400003)，新建对应机位 Scene 占位（status=0）并挂 realizes",
+    "content": "新建 Scene 占位：线下赛场馆-主舞台 (056ca25e5b400004)",
+    "cypher": "MERGE (sc:Scene {id:'056ca25e5b400004'}) ON CREATE SET sc.name='线下赛场馆-主舞台', sc.scene_type='dialogue', sc.status=0;\nMATCH (sp:Spot {id:'056ca25e5b400003'}) MATCH (sc:Scene {id:'056ca25e5b400004'}) MERGE (sp)-[r:realizes]->(sc) ON CREATE SET r.sync=false;"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "reason": "图上实查：父 Event(0520c86e4240001b) 尚未细化；机位与着装沿用同刻兄弟支线既有配置（陈默短发版 0507db1d86400000 + 林梦 04f8bb8c43800002）",
+    "content": "细化 SubEvent：答应赴漫展 (056ca25e5b400005) ← 陈默答复林梦答应去漫展（林梦支线）",
+    "cypher": "MATCH (e:Event {id:'0520c86e4240001b'})\nMERGE (sub:SubEvent {id:'056ca25e5b400005'})\nON CREATE SET sub.title='答应赴漫展', sub.start_time='2024-06-19 09:00:00', sub.end_time='2024-06-19 09:00:00', sub.description='林梦发来漫展邀约等待表态；陈默对着对话框迟疑片刻，回消息答应陪她去；消息发出后他把手机放回桌边'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'056ca25e5b400005'}) MATCH (scn:Scene {id:'05141b8c24c00000'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='电脑桌前微信回复漫展邀约';\nMATCH (sub:SubEvent {id:'056ca25e5b400005'}) MATCH (il:IllusDesign {id:'0507db1d86400000'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：陈默起球卫衣褪色长裤短发版';\nMATCH (sub:SubEvent {id:'056ca25e5b400005'}) MATCH (il:IllusDesign {id:'04f8bb8c43800002'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：林梦灰长T恤紫睡袍';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "reason": "图上实查：父 Event(05482cacce000003) 尚未细化；独处单段，机位与着装沿用同支线 6-25 / 6-27 电脑桌啃教材既有配置",
+    "content": "细化 SubEvent：伏案啃书 (056ca25e5b400006) ← 陈默自学护理知识备战面试",
+    "cypher": "MATCH (e:Event {id:'05482cacce000003'})\nMERGE (sub:SubEvent {id:'056ca25e5b400006'})\nON CREATE SET sub.title='伏案啃书', sub.start_time='2024-06-24 10:00:00', sub.end_time='2024-06-24 10:00:00', sub.description='陈默摊开护理教材伏案从人体解剖逐章啃到术后护理；遇到生僻实操要点反复圈画对照背诵；揉了揉发酸的眉心，又翻开下一本继续埋头记笔记'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'056ca25e5b400006'}) MATCH (scn:Scene {id:'05141b8c24c00000'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='电脑桌前摊开护理教材自学';\nMATCH (sub:SubEvent {id:'056ca25e5b400006'}) MATCH (il:IllusDesign {id:'0507db1d86400000'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：陈默起球卫衣褪色长裤短发版';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "reason": "图上实查：父 Event(0549441f52800002) 尚未细化；单通电话远程教学，机位挂白天厨房餐区(04fb56fa62800001)，着装复用既有配置",
+    "content": "细化 SubEvent：远程教煲汤 (056ca25e5b400007) ← 陈默打电话问陈念怎么煲鸡汤",
+    "cypher": "MATCH (e:Event {id:'0549441f52800002'})\nMERGE (sub:SubEvent {id:'056ca25e5b400007'})\nON CREATE SET sub.title='远程教煲汤', sub.start_time='2024-06-28 09:00:00', sub.end_time='2024-06-28 09:00:00', sub.description='陈默拨通电话向陈念请教煲鸡汤诀窍，陈念先愣后乐打趣他反常；陈念在电话里逐项叮嘱焯水与慢炖要领，陈默边听边应声记下；末了陈念追问是不是煲给姑娘喝，陈默支吾搪塞着挂断电话'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'056ca25e5b400007'}) MATCH (scn:Scene {id:'04fb56fa62800001'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='厨房餐区打电话请教煲鸡汤';\nMATCH (sub:SubEvent {id:'056ca25e5b400007'}) MATCH (il:IllusDesign {id:'0507db1d86400000'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：陈默起球卫衣褪色长裤短发版';\nMATCH (sub:SubEvent {id:'056ca25e5b400007'}) MATCH (il:IllusDesign {id:'050183207d400000'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：陈念针织衫黑连衣裙';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "high",
+    "source": "event-stager",
+    "reason": "依赖 #2 新建 Scene 户外婚礼草坪-仪式区(056ca25e5b400001)；HE 结局单段收束，全员复用既有已批立绘设计",
+    "content": "细化 SubEvent：悄然递红包 (056ca25e5b400008) ← 婚礼上林梦父亲现身父女和解",
+    "cypher": "MATCH (e:Event {id:'0565e70fca800001'})\nMERGE (sub:SubEvent {id:'056ca25e5b400008'})\nON CREATE SET sub.title='悄然递红包', sub.start_time='2025-10-25 11:30:00', sub.end_time='2025-10-25 11:45:00', sub.description='婚礼仪式临近尾声，林梦爸爸悄然出现在后排并走近新人；他将红包递到林梦与陈默手中，低声嘱咐后转身退回人群；林梦望着父亲离去的背影红了眼眶，多年隔阂随之释怀'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'056ca25e5b400008'}) MATCH (scn:Scene {id:'056ca25e5b400001'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='户外婚礼草坪仪式尾声递红包';\nMATCH (sub:SubEvent {id:'056ca25e5b400008'}) MATCH (il:IllusDesign {id:'0564d4eda7c0000a'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：陈默深炭灰修身西装短发版';\nMATCH (sub:SubEvent {id:'056ca25e5b400008'}) MATCH (il:IllusDesign {id:'0564d4eda7c00007'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：林梦爸爸藏青商务西装';\nMATCH (sub:SubEvent {id:'056ca25e5b400008'}) MATCH (il:IllusDesign {id:'0564d4eda7c0000d'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：林梦哑光黑鱼尾裙';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "high",
+    "source": "event-stager",
+    "reason": "依赖 #3 新建 Scene 长江大桥-护栏段-清晨(056ca25e5b400002)；HE 结局马拉松单段，着装全复用既有运动装",
+    "content": "细化 SubEvent：并肩过桥 (056ca25e5b400009) ← 马拉松赛与苏晓禾并肩跑过长江大桥",
+    "cypher": "MATCH (e:Event {id:'0565e828d3000001'})\nMERGE (sub:SubEvent {id:'056ca25e5b400009'})\nON CREATE SET sub.title='并肩过桥', sub.start_time='2025-11-02 07:30:00', sub.end_time='2025-11-02 11:00:00', sub.description='马拉松鸣枪开跑，陈默与苏晓禾随人流并肩跑上桥面，互顾节奏不停步；冲过桥面最高点时苏晓禾笑着朝江面高喊，陈默侧目含笑应和；两人并肩跑过终点'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'056ca25e5b400009'}) MATCH (scn:Scene {id:'056ca25e5b400002'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='清晨马拉松并肩跑过桥面';\nMATCH (sub:SubEvent {id:'056ca25e5b400009'}) MATCH (il:IllusDesign {id:'0507db1d86400002'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：陈默白速干T运动短裤短发版';\nMATCH (sub:SubEvent {id:'056ca25e5b400009'}) MATCH (il:IllusDesign {id:'0553f2f383000001'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：苏晓禾阳光橙速干套装';"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "high",
+    "source": "event-stager",
+    "reason": "依赖 #5 新建 Scene 线下赛场馆-主舞台(056ca25e5b400004)；HE 结局夺冠捧杯单段，着装复用 Wings 赛场既有配置",
+    "content": "细化 SubEvent：舞台捧杯 (056ca25e5b40000a) ← 大型线下赛夺冠",
+    "cypher": "MATCH (e:Event {id:'0565e828d3000003'})\nMERGE (sub:SubEvent {id:'056ca25e5b40000a'})\nON CREATE SET sub.title='舞台捧杯', sub.start_time='2025-11-16 17:30:00', sub.end_time='2025-11-16 18:00:00', sub.description='决胜局锁定胜局，全场欢呼涌向舞台；陈默与队友相拥庆祝并高高举起冠军奖杯；沈暮雪在场边凝望他们捧杯，陈默隔着人群望向她，两人相视而笑'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'056ca25e5b40000a'}) MATCH (scn:Scene {id:'056ca25e5b400004'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false, a.detail='决赛舞台捧杯庆祝';\nMATCH (sub:SubEvent {id:'056ca25e5b40000a'}) MATCH (il:IllusDesign {id:'05665b2221000000'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：陈默黑连帽卫衣束脚裤短发版';\nMATCH (sub:SubEvent {id:'056ca25e5b40000a'}) MATCH (il:IllusDesign {id:'0565d6dba2400004'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：沈暮雪米色风衣黑短裙无眼镜版';"
+  }
+]
