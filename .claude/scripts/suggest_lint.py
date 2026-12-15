@@ -503,7 +503,7 @@ CORRECT_TEMPLATE = (
 CORRECT_IDEATOR = (
     "MATCH (e:Event {id:'E4'}), (l:Location {id:'L4'}) MERGE (e)-[r:occurs_at]->(l) ON CREATE SET r.sync=false;\n"
     "MATCH (c:Character {id:'C4'}), (f:Info {id:'FACT2'}) MERGE (c)-[r2:knows]->(f) ON CREATE SET r2.sync=false;\n"
-    "MATCH (n {id:'E4'}) SET n.description='补充一句';\n"
+    "MATCH (n {id:'E4'}) SET n.condition='choice:CH1[0]';\n"
 )
 
 SELFTEST_CASES = [

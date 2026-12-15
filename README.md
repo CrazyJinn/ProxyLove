@@ -132,7 +132,7 @@ sequenceDiagram
     IDE->>DB: 锚点关系查询（neighborhood.py：char×base 连通性/间接路径，或单锚一跳清单）<br/>+ 实体名录 / 待审建议防重
     Note over IDE: 推荐答案必须有图数据依据（人物设定/锚点关系，不凭空造戏）
     IDE-->>U: 候选批 + 评分对比表（人设契合/查图去重/戏剧价值/生产成本）
-    loop 每个入选候选 × 决策维度（弧线贡献删除测试 / title / time / occurs_at / involved / description / 因果）
+    loop 每个入选候选 × 决策维度（弧线贡献删除测试 / title / time / occurs_at / involved / 描述要点 / 因果）
         IDE-->>U: 一问（附推荐答案 + 理由标签）
         U->>IDE: 敲定 / 修改 / 放弃
     end

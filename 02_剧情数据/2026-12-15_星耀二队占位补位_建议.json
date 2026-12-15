@@ -1,0 +1,50 @@
+[
+ {
+  "check": "I1_placeholder_entity",
+  "priority": "medium",
+  "source": "event-ideator",
+  "reason": "〔实查〕固有 Info 显示 陈默=dota2一号位、李想=二号位、王昊=四号位，星耀二队五人制缺 3/5 号位；二队训练赛 6 场（06-12~06-16）involved 均只挂 陈默/沈暮雪/王昊/李想 四人。priority P5 为用户裁定（与既有「战队4号位/5号位」P5 占位同款）；常驻地双占位走豁免口——图上固有 Info「星耀二队初期训练均为线上」，纯线上人物。",
+  "content": "新建占位 Character：星耀二队3号位 (056d54c0ca000000)，P5",
+  "cypher": "MERGE (c:Character {id:'056d54c0ca000000'}) ON CREATE SET c.name='星耀二队3号位', c.vibe='话少、训练从不缺席的老实人；输了先翻自己的录像', c.priority='P5';"
+ },
+ {
+  "check": "R2_char_info",
+  "priority": "low",
+  "source": "entity-refiner",
+  "reason": "依赖 #1 新建占位 星耀二队3号位(056d54c0ca000000)；P5 基础固有 Info 0~1 条，给身份事实一条，措辞对齐既有「dota2一号位玩家」系列（title 不带宿主名，kl=1 同款）",
+  "content": "基础固有 Info：dota2三号位玩家 (056d555e69800000)，has_info 挂 星耀二队3号位",
+  "cypher": "MERGE (f:Info {id:'056d555e69800000'}) ON CREATE SET f.title='dota2三号位玩家', f.knowledge_level=1;\nMATCH (c:Character {id:'056d54c0ca000000'}) MATCH (f:Info {id:'056d555e69800000'}) MERGE (c)-[r:has_info]->(f) ON CREATE SET r.sync=false;"
+ },
+ {
+  "check": "I1_placeholder_entity",
+  "priority": "medium",
+  "source": "event-ideator",
+  "reason": "〔实查〕固有 Info 显示 陈默=dota2一号位、李想=二号位、王昊=四号位，星耀二队五人制缺 3/5 号位；二队训练赛 6 场（06-12~06-16）involved 均只挂 陈默/沈暮雪/王昊/李想 四人。priority P5 为用户裁定（与既有「战队4号位/5号位」P5 占位同款）；常驻地双占位走豁免口——图上固有 Info「星耀二队初期训练均为线上」，纯线上人物。",
+  "content": "新建占位 Character：星耀二队5号位 (056d54c0ca000001)，P5",
+  "cypher": "MERGE (c:Character {id:'056d54c0ca000001'}) ON CREATE SET c.name='星耀二队5号位', c.vibe='年纪最小、嘴快手也快；被吼两句就蔫，下一把照样往前冲', c.priority='P5';"
+ },
+ {
+  "check": "R2_char_info",
+  "priority": "low",
+  "source": "entity-refiner",
+  "reason": "依赖 #2 新建占位 星耀二队5号位(056d54c0ca000001)；P5 基础固有 Info 0~1 条，给身份事实一条，措辞对齐既有「dota2一号位玩家」系列（title 不带宿主名，kl=1 同款）",
+  "content": "基础固有 Info：dota2五号位玩家 (056d555e69800001)，has_info 挂 星耀二队5号位",
+  "cypher": "MERGE (f:Info {id:'056d555e69800001'}) ON CREATE SET f.title='dota2五号位玩家', f.knowledge_level=1;\nMATCH (c:Character {id:'056d54c0ca000001'}) MATCH (f:Info {id:'056d555e69800001'}) MERGE (c)-[r:has_info]->(f) ON CREATE SET r.sync=false;"
+ },
+ {
+  "check": "S3_gap_fix",
+  "priority": "medium",
+  "source": "event-stager",
+  "reason": "依赖 #1 新建占位 星耀二队3号位(056d54c0ca000000)；〔实查〕二队训练赛 6 场 involved 缺该人（实体新建、边补挂，S3 口径）；按用户指令 6 场全挂（含「王昊训练赛迟到」）",
+  "content": "星耀二队3号位 involved → 二队训练赛全败(05280e1a80000000) / 王昊训练赛迟到(053b70276d800000) / 二队训练赛全败（2）(0529d4fd08a92000) / 二队训练赛全败（3）(0529d25b08a92000) / 二队训练赛表现提升憾负(0529de20eafe4000) / 二队训练赛接近胜利但走位失误痛失好局(0529de20ecfe4000)",
+  "cypher": "MATCH (ch:Character {id:'056d54c0ca000000'}) MATCH (e:Event {id:'05280e1a80000000'}) MERGE (ch)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (ch:Character {id:'056d54c0ca000000'}) MATCH (e:Event {id:'053b70276d800000'}) MERGE (ch)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (ch:Character {id:'056d54c0ca000000'}) MATCH (e:Event {id:'0529d4fd08a92000'}) MERGE (ch)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (ch:Character {id:'056d54c0ca000000'}) MATCH (e:Event {id:'0529d25b08a92000'}) MERGE (ch)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (ch:Character {id:'056d54c0ca000000'}) MATCH (e:Event {id:'0529de20eafe4000'}) MERGE (ch)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (ch:Character {id:'056d54c0ca000000'}) MATCH (e:Event {id:'0529de20ecfe4000'}) MERGE (ch)-[r:involved]->(e) ON CREATE SET r.sync=false;"
+ },
+ {
+  "check": "S3_gap_fix",
+  "priority": "medium",
+  "source": "event-stager",
+  "reason": "依赖 #2 新建占位 星耀二队5号位(056d54c0ca000001)；〔实查〕二队训练赛 6 场 involved 缺该人（实体新建、边补挂，S3 口径）；按用户指令 6 场全挂（含「王昊训练赛迟到」）",
+  "content": "星耀二队5号位 involved → 二队训练赛全败(05280e1a80000000) / 王昊训练赛迟到(053b70276d800000) / 二队训练赛全败（2）(0529d4fd08a92000) / 二队训练赛全败（3）(0529d25b08a92000) / 二队训练赛表现提升憾负(0529de20eafe4000) / 二队训练赛接近胜利但走位失误痛失好局(0529de20ecfe4000)",
+  "cypher": "MATCH (ch:Character {id:'056d54c0ca000001'}) MATCH (e:Event {id:'05280e1a80000000'}) MERGE (ch)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (ch:Character {id:'056d54c0ca000001'}) MATCH (e:Event {id:'053b70276d800000'}) MERGE (ch)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (ch:Character {id:'056d54c0ca000001'}) MATCH (e:Event {id:'0529d4fd08a92000'}) MERGE (ch)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (ch:Character {id:'056d54c0ca000001'}) MATCH (e:Event {id:'0529d25b08a92000'}) MERGE (ch)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (ch:Character {id:'056d54c0ca000001'}) MATCH (e:Event {id:'0529de20eafe4000'}) MERGE (ch)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (ch:Character {id:'056d54c0ca000001'}) MATCH (e:Event {id:'0529de20ecfe4000'}) MERGE (ch)-[r:involved]->(e) ON CREATE SET r.sync=false;"
+ }
+]

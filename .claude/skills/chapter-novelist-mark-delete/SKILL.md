@@ -59,7 +59,7 @@ LIMIT 1
 ```cypher
 MATCH (sec:Section {id:'<sec_id>'})-[:includes]->(e:Event)
 RETURN 'event' AS kind, e.id AS id, e.title AS title, e.start_time AS start_time, e.type AS type,
-       e.description AS description, e.ending_kind AS ending_kind, e.condition AS condition,
+       null AS description, e.ending_kind AS ending_kind, e.condition AS condition,
        null AS content, null AS knowledge_level
 UNION
 MATCH (sec:Section {id:'<sec_id>'})-[:includes]->(e2:Event)
@@ -84,7 +84,7 @@ RETURN DISTINCT 'info' AS kind, l.id AS id, l.title AS title, null AS start_time
 演出段素材（父事件细化出的 SubEvent 是机位级演出事实，写场景段时按 sub 对号）：`MATCH (sec:Section {id:'<sec_id>'})-[:includes]->(e:Event)-[:refines]->(sub:SubEvent) OPTIONAL MATCH (sub)-[:anchored_at]->(sc:Scene) RETURN sub.id AS sub_id, sub.title AS title, sub.start_time AS start_time, sub.description AS description, sc.name AS scene`——sub.description 承载演出内容（升格自 Info/固有 Info 的台词/动作），空缺 = 待 event-stager 拆解，可作素材不足信号。
 
 **素材消化契约**（叙事引擎的解读权基础）：
-- sub.description / Event.description = **事实清单**（发生了什么/谁在场/关键物件/机位/基调），是**素材不是台本**。Info/固有 Info 的 **title 即事实**；content 可空（无增量时的缺省态），有值仅为补充证据——痕迹级呈现由写作现场设计，不从 content 誊写。
+- sub.description = **事实清单**（发生了什么/谁在场/关键物件/机位/基调），是**素材不是台本**；Event 在图上无 description，只有一句事实句 title。Info/固有 Info 的 **title 即事实**；content 可空（无增量时的缺省态），有值仅为补充证据——痕迹级呈现由写作现场设计，不从 content 誊写。
 - **硬契约·事实不可蒸发，落点 = 痕迹而非陈述**：核心事实必须改变正文里某个可指认的具体物（一个动作选择/一句台词措辞/一个感知细节/一件物件），才算落点。判别法（自检用）：删掉承载句，段落只损失信息不损失动力 → 裸装安置句，回炉改折射。数字与专名可全隐（欠款 8600 可以只活在「把凉可乐往边上挪了挪」的手紧里），**事实的后果在场即可**。全篇找不到任何痕迹 = 蒸发，违硬契约——防的是两个极端：裸装（复述）与全暗线化（丢失）。
 - **软素材**（novelist 可重写/可丢弃/可换呈现方式）：description 里的**台词原文、金句、比喻、情绪注解、道具与环境细节**——照抄即誊写；台词层由下游 dialoguer 从小说正文重新提炼，丢弃 description 台词无下游连锁。**注意 sub 契约（节拍级）**：sub description = 2~4 个分句的节拍链（谁+做了什么+互动方向），不含台词/道具/环境/氛围；sub 提供的是「该演哪几个节拍、谁主导」，**具体怎么演完全由 novelist 即兴设计、自担物理合理性**；存量 sub 仍可能带微剧本级细节（含物理瑕疵），消化时按软素材条款有权丢弃，不必为其物理合理性兜底。
 - **视角转换**：图素材一律完成时的上帝视角（「发生了 X」），正文一律进行时的限知体验（X 正在如何被看见/听见/做到/被误会）。复述感 = 完成时态总结句密度超标（「他知道/他认得/XX接了两个月/不久前……现在……」），识别与改法见去AI味工序「素材复述腔」。

@@ -1,0 +1,58 @@
+[
+  {
+    "check": "I3_new_info",
+    "priority": "low",
+    "reason": "事件 Info 锚既有事件 05280e1a80000000「二队训练赛全败」（首个训练日实况引出赛制事实）；同义对照：与「星耀二队初期训练均为线上」不同侧面（训练形态 vs 场次强度，可并存，区分点已注）；该事件既有 establishes 为空；题名主语补全为星耀二队。",
+    "content": "新 Info：星耀二队训练日每天3个bo2（kl=2，establishes←05280e1a80000000）",
+    "cypher": "MERGE (f:Info {id:'056d947706c00000'}) ON CREATE SET f.title='星耀二队训练日每天3个bo2', f.knowledge_level=2;\nMATCH (ev:Event {id:'05280e1a80000000'}) MATCH (f:Info {id:'056d947706c00000'}) MERGE (ev)-[r:establishes]->(f) ON CREATE SET r.sync=false;",
+    "source": "event-ideator"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "low",
+    "reason": "当天参与者即知情面，全量 6 人 KNOWS（无偏差者），forms 锚 05280e1a80000000；陈默位按穿越后口径记陆择。",
+    "content": "认知：陆择 KNOWS「星耀二队训练日每天3个bo2」，forms 锚 05280e1a80000000",
+    "cypher": "MERGE (c:Cognition {id:'056d947706c00001'}) ON CREATE SET c.type='KNOWS';\nMATCH (ch:Character {id:'047e85bdc4000000'}) MATCH (c:Cognition {id:'056d947706c00001'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'056d947706c00001'}) MATCH (i:Info {id:'056d947706c00000'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'05280e1a80000000'}) MATCH (c:Cognition {id:'056d947706c00001'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;",
+    "source": "event-ideator"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "low",
+    "reason": "同上，知情者沈暮雪。",
+    "content": "认知：沈暮雪 KNOWS，forms 锚 05280e1a80000000",
+    "cypher": "MERGE (c:Cognition {id:'056d947706c00002'}) ON CREATE SET c.type='KNOWS';\nMATCH (ch:Character {id:'047e85bdc4000006'}) MATCH (c:Cognition {id:'056d947706c00002'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'056d947706c00002'}) MATCH (i:Info {id:'056d947706c00000'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'05280e1a80000000'}) MATCH (c:Cognition {id:'056d947706c00002'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;",
+    "source": "event-ideator"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "low",
+    "reason": "同上，知情者王昊。",
+    "content": "认知：王昊 KNOWS，forms 锚 05280e1a80000000",
+    "cypher": "MERGE (c:Cognition {id:'056d947706c00003'}) ON CREATE SET c.type='KNOWS';\nMATCH (ch:Character {id:'053b5cd59fc00000'}) MATCH (c:Cognition {id:'056d947706c00003'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'056d947706c00003'}) MATCH (i:Info {id:'056d947706c00000'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'05280e1a80000000'}) MATCH (c:Cognition {id:'056d947706c00003'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;",
+    "source": "event-ideator"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "low",
+    "reason": "同上，知情者李想。",
+    "content": "认知：李想 KNOWS，forms 锚 05280e1a80000000",
+    "cypher": "MERGE (c:Cognition {id:'056d947706c00004'}) ON CREATE SET c.type='KNOWS';\nMATCH (ch:Character {id:'053b5cd59fc00001'}) MATCH (c:Cognition {id:'056d947706c00004'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'056d947706c00004'}) MATCH (i:Info {id:'056d947706c00000'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'05280e1a80000000'}) MATCH (c:Cognition {id:'056d947706c00004'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;",
+    "source": "event-ideator"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "low",
+    "reason": "同上，知情者星耀二队3号位。",
+    "content": "认知：星耀二队3号位 KNOWS，forms 锚 05280e1a80000000",
+    "cypher": "MERGE (c:Cognition {id:'056d947706c00005'}) ON CREATE SET c.type='KNOWS';\nMATCH (ch:Character {id:'056d54c0ca000000'}) MATCH (c:Cognition {id:'056d947706c00005'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'056d947706c00005'}) MATCH (i:Info {id:'056d947706c00000'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'05280e1a80000000'}) MATCH (c:Cognition {id:'056d947706c00005'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;",
+    "source": "event-ideator"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "low",
+    "reason": "同上，知情者星耀二队5号位。",
+    "content": "认知：星耀二队5号位 KNOWS，forms 锚 05280e1a80000000",
+    "cypher": "MERGE (c:Cognition {id:'056d947706c00006'}) ON CREATE SET c.type='KNOWS';\nMATCH (ch:Character {id:'056d54c0ca000001'}) MATCH (c:Cognition {id:'056d947706c00006'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'056d947706c00006'}) MATCH (i:Info {id:'056d947706c00000'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'05280e1a80000000'}) MATCH (c:Cognition {id:'056d947706c00006'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;",
+    "source": "event-ideator"
+  }
+]

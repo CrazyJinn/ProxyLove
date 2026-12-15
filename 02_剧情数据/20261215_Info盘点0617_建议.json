@@ -1,0 +1,42 @@
+[
+  {
+    "check": "R4_cognition",
+    "priority": "low",
+    "reason": "盘点裁决 A——星耀老板是踢人决定当事方，对「星耀高层以破坏团结为由踢掉陈默和李想」必然知情；forms 锚踢人事件(09:30)；推断标注。",
+    "content": "新增认知：星耀老板 KNOWS「被踢」，forms 锚踢人事件",
+    "cypher": "MERGE (c:Cognition {id:'056d9df074c00000'}) ON CREATE SET c.type='KNOWS';\nMATCH (ch:Character {id:'0567098c04800000'}) MATCH (c:Cognition {id:'056d9df074c00000'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'056d9df074c00000'}) MATCH (i:Info {id:'05514ee6cdc00000'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'053a2d5fe3000000'}) MATCH (c:Cognition {id:'056d9df074c00000'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;",
+    "source": "event-ideator"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "low",
+    "reason": "盘点裁决 B——sub 明写「托王昊带话给其舅舅、留下辞呈」，王昊被托即知情；forms 锚辞职事件；知情时刻=辞职事件当场。",
+    "content": "新增认知：王昊 KNOWS「沈暮雪辞职」，forms 锚辞职事件",
+    "cypher": "MERGE (c:Cognition {id:'056d9df074c00001'}) ON CREATE SET c.type='KNOWS';\nMATCH (ch:Character {id:'053b5cd59fc00000'}) MATCH (c:Cognition {id:'056d9df074c00001'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'056d9df074c00001'}) MATCH (i:Info {id:'0540d48ed7c0001d'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'05406c1e0cc00000'}) MATCH (c:Cognition {id:'056d9df074c00001'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;",
+    "source": "event-ideator"
+  },
+  {
+    "check": "forms_reanchor",
+    "priority": "low",
+    "reason": "盘点裁决 D——锚定陷阱修正：沈暮雪对「决定脱离星耀自建战队」的知情先于电话（顺势辞职时已定），forms 由电话邀(21:00)改锚辞职事件(10:00)；推断标注（决策时刻无独立承载事件，锚辞职拍为最近更早承载）。陆择侧不动（他在电话才得知）。",
+    "content": "沈暮雪认知 05514ee6cdc0000e 的 forms：电话邀→辞职事件",
+    "cypher": "MATCH (:Event {id:'053b1e9538800000'})-[f:forms]->(c:Cognition {id:'05514ee6cdc0000e'}) DELETE f;\nMATCH (ev:Event {id:'05406c1e0cc00000'}) MATCH (c:Cognition {id:'05514ee6cdc0000e'}) MERGE (ev)-[r:forms]->(c) ON CREATE SET r.sync=false;",
+    "source": "event-ideator"
+  },
+  {
+    "check": "forms_reanchor",
+    "priority": "low",
+    "reason": "盘点裁决（用户裁定）——李想对「被踢」的知情不在 09:30 办公室戏（该拍只有沈暮雪 vs 高层，无宣布节拍；同案陈默 21:00 电话才得知），实际得知在 09:30~21:00 之间经沈暮雪另行通知（佐证：21:00 电话称战队已有3人，李想已在名单）；forms 由踢人事件改锚电话邀事件(21:00)，reason 推断标注：沈暮雪同日另行通知李想，取图上最近内容源承载事件为时刻近似锚。陆择侧不动。",
+    "content": "李想认知 05514ee6cdc00008 的 forms：踢人事件→电话邀事件",
+    "cypher": "MATCH (:Event {id:'053a2d5fe3000000'})-[f:forms]->(c:Cognition {id:'05514ee6cdc00008'}) DELETE f;\nMATCH (ev:Event {id:'053b1e9538800000'}) MATCH (c:Cognition {id:'05514ee6cdc00008'}) MERGE (ev)-[r:forms]->(c) ON CREATE SET r.sync=false;",
+    "source": "event-ideator"
+  },
+  {
+    "check": "sub_date_align",
+    "priority": "medium",
+    "reason": "盘点裁决 E——用户手工把「三份邀请摆在陈默面前」挪到 6-18 21:30 后其 sub 滞留 6-17；sub 随父平移对齐。",
+    "content": "sub「三份未答复的邀请」(053cb16f01000004) 6-17→6-18 21:30",
+    "cypher": "MATCH (s:SubEvent {id:'053cb16f01000004'}) SET s.start_time='2024-06-18 21:30:00', s.end_time='2024-06-18 21:30:00';",
+    "source": "event-stager"
+  }
+]

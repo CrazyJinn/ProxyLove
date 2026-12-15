@@ -1,0 +1,50 @@
+[
+  {
+    "check": "merge_create_event",
+    "priority": "high",
+    "reason": "用户裁定：2024-06-16 两训练事件（训练赛憾负/线上复盘冲突）合并为一个事件，保留原 2 个 sub。新事件起止=首 sub 起(14:30)到末 sub 止(21:40)；题名用户批准；type 留空（原两事件「行动」「冲突」不一致）；involved 取两事件并集 6 人。",
+    "content": "新建合并事件「二队训练赛憾负与线上复盘爆发冲突」(056d8f4bacc00000, 2024-06-16 14:30~21:40, 八楼出租屋, involved 6 人, 挂沈暮雪线)",
+    "cypher": "MERGE (e:Event {id:'056d8f4bacc00000'}) ON CREATE SET e.title='二队训练赛憾负与线上复盘爆发冲突', e.start_time='2024-06-16 14:30:00', e.end_time='2024-06-16 21:40:00';\nMATCH (c:Character {id:'047e85bdc4000002'}) MATCH (e:Event {id:'056d8f4bacc00000'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000006'}) MATCH (e:Event {id:'056d8f4bacc00000'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'053b5cd59fc00000'}) MATCH (e:Event {id:'056d8f4bacc00000'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'053b5cd59fc00001'}) MATCH (e:Event {id:'056d8f4bacc00000'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'056d54c0ca000000'}) MATCH (e:Event {id:'056d8f4bacc00000'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'056d54c0ca000001'}) MATCH (e:Event {id:'056d8f4bacc00000'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (e:Event {id:'056d8f4bacc00000'}) MATCH (l:Location {id:'04f5d8ae3e800001'}) MERGE (e)-[r:occurs_at]->(l) ON CREATE SET r.sync=false;\nMATCH (a:StoryArc {id:'053a685442800000'}) MATCH (e:Event {id:'056d8f4bacc00000'}) MERGE (a)-[r:comprises]->(e) ON CREATE SET r.sync=false;",
+    "source": "event-stager"
+  },
+  {
+    "check": "merge_repoint_refines",
+    "priority": "high",
+    "reason": "原 2 个 sub 的 refines 改挂新事件；sub 全字段与 anchored_at/appears_as 原样不动（用户裁定内带原 sub）。",
+    "content": "2 条 refines 改挂新事件：差一点(053bbabd2a000002)/甩锅爆发与力挺公开(053caa58d5400000)",
+    "cypher": "MATCH (e:Event {id:'056d8f4bacc00000'}) MATCH (s:SubEvent {id:'053bbabd2a000002'}) MERGE (e)-[r:refines]->(s) ON CREATE SET r.sync=true;\nMATCH (e:Event {id:'056d8f4bacc00000'}) MATCH (s:SubEvent {id:'053caa58d5400000'}) MERGE (e)-[r:refines]->(s) ON CREATE SET r.sync=true;",
+    "source": "event-stager"
+  },
+  {
+    "check": "merge_repoint_includes",
+    "priority": "high",
+    "reason": "sec06「陌生的天花板」成员归一：删 2 条旧 includes（order 1/2），新事件 order=1（成员剩：醒来 order=0 / 本事件 order=1，时间序不变）。",
+    "content": "Section includes：删2旧+新事件order=1",
+    "cypher": "MATCH (sec:Section {id:'052ca87e0432c000'})-[i:includes]->(e:Event) WHERE e.id IN ['0529de20ecfe4000','053b5cd59fc00002'] DELETE i;\nMATCH (sec:Section {id:'052ca87e0432c000'}) MATCH (e:Event {id:'056d8f4bacc00000'}) MERGE (sec)-[i:includes {order:1}]->(e) ON CREATE SET i.sync=false;",
+    "source": "event-stager"
+  },
+  {
+    "check": "merge_repoint_causality",
+    "priority": "high",
+    "reason": "复盘事件的外发因果改挂新事件：新事件 -leads_to→ 星耀高层踢掉陈默和李想(053a2d5fe3000000)；训练赛→复盘为合并内部边，随旧事件删除。",
+    "content": "leads_to 外发改挂：新事件→星耀高层踢掉陈默和李想",
+    "cypher": "MATCH (:Event {id:'053b5cd59fc00002'})-[r:leads_to]->(n:Event {id:'053a2d5fe3000000'}) DELETE r;\nMATCH (a:Event {id:'056d8f4bacc00000'}) MATCH (b:Event {id:'053a2d5fe3000000'}) MERGE (a)-[r:leads_to]->(b) ON CREATE SET r.sync=false;",
+    "source": "event-stager"
+  },
+  {
+    "check": "merge_repoint_info",
+    "priority": "high",
+    "reason": "复盘事件承载的 Info「线上复盘王昊甩锅李想、陈默公开力挺李想」及其 4 条认知 forms 改挂新事件（成立与得知时刻随合并平移）。",
+    "content": "establishes(05514ee6cdc00001)+forms(05514ee6cdc0000a~0d) 改挂新事件",
+    "cypher": "MATCH (:Event {id:'053b5cd59fc00002'})-[r:establishes]->(i:Info {id:'05514ee6cdc00001'}) DELETE r;\nMATCH (e:Event {id:'056d8f4bacc00000'}) MATCH (i:Info {id:'05514ee6cdc00001'}) MERGE (e)-[r:establishes]->(i) ON CREATE SET r.sync=false;\nMATCH (:Event {id:'053b5cd59fc00002'})-[f:forms]->(c:Cognition) WHERE c.id IN ['05514ee6cdc0000a','05514ee6cdc0000b','05514ee6cdc0000c','05514ee6cdc0000d'] DELETE f;\nMATCH (e:Event {id:'056d8f4bacc00000'}) MATCH (c:Cognition {id:'05514ee6cdc0000a'}) MERGE (e)-[r:forms]->(c) ON CREATE SET r.sync=false;\nMATCH (e:Event {id:'056d8f4bacc00000'}) MATCH (c:Cognition {id:'05514ee6cdc0000b'}) MERGE (e)-[r:forms]->(c) ON CREATE SET r.sync=false;\nMATCH (e:Event {id:'056d8f4bacc00000'}) MATCH (c:Cognition {id:'05514ee6cdc0000c'}) MERGE (e)-[r:forms]->(c) ON CREATE SET r.sync=false;\nMATCH (e:Event {id:'056d8f4bacc00000'}) MATCH (c:Cognition {id:'05514ee6cdc0000d'}) MERGE (e)-[r:forms]->(c) ON CREATE SET r.sync=false;",
+    "source": "event-stager"
+  },
+  {
+    "check": "delete_old_events",
+    "priority": "high",
+    "reason": "两个旧事件已无独有承载（refines/includes/comprises/involved/occurs_at/establishes/forms/外发 leads_to 全部改挂或随删），孤儿预检通过：无入边 leads_to、无 Choice、无 draft_path（status=0 未跑团）。DETACH DELETE 连带清除残留边与内部因果边。",
+    "content": "删除旧事件×2：0529de20ecfe4000/053b5cd59fc00002",
+    "cypher": "MATCH (e:Event) WHERE e.id IN ['0529de20ecfe4000','053b5cd59fc00002'] DETACH DELETE e;",
+    "source": "event-stager"
+  }
+]

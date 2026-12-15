@@ -1,0 +1,42 @@
+[
+  {
+    "check": "I2_new_event",
+    "priority": "medium",
+    "reason": "图上实查——直播惯例锚八楼出租屋；电话类 occurs_at=接听人所在地，involved 双边；插位取训练赛(14:30)与酒馆(20:40)之间；leads_to 为用户明说因果；挂线林梦线（前后事件均属此线）。严检补填：Event.end_time 为 Schema 必填，共识未给，按 sub 同值补 20:10:00（关播出门完成时点），before=缺省/after=2024-06-15 20:10:00。",
+    "content": "新事件：陈默刚开播林梦来电叫他出去喝酒（2024-06-15 20:00~20:10，八楼出租屋，陈默×林梦，挂林梦线，leads_to→林梦叫陈默出来陪喝酒）",
+    "cypher": "MERGE (e:Event {id:'056d88b766400000'}) ON CREATE SET e.title='陈默刚开播林梦来电叫他出去喝酒', e.start_time='2024-06-15 20:00:00', e.end_time='2024-06-15 20:10:00', e.type='交流';\nMATCH (e:Event {id:'056d88b766400000'}) MATCH (l:Location {id:'04f5d8ae3e800001'}) MERGE (e)-[r:occurs_at]->(l) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000002'}) MATCH (e:Event {id:'056d88b766400000'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000005'}) MATCH (e:Event {id:'056d88b766400000'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (a:Event {id:'0529d7f3da692000'}) MATCH (e:Event {id:'056d88b766400000'}) MERGE (a)-[r:leads_to]->(e) ON CREATE SET r.sync=false;\nMATCH (a:StoryArc {id:'053a685442800001'}) MATCH (e:Event {id:'056d88b766400000'}) MERGE (a)-[r:comprises]->(e) ON CREATE SET r.sync=false;",
+    "source": "event-ideator"
+  },
+  {
+    "check": "I3_new_info",
+    "priority": "low",
+    "reason": "事件 Info 回锚既有事件 0529d7f3da692000（「见面」在酒馆碰头那刻为真）；同义对照全图零命中；锚事件既有 establishes 为空，无既有 Info 冲突。严检改写留痕：① title before=「林梦与陈默的第一次见面」/after=「林梦与陈默首次线下见面」（事件 Info 须带主语的完整事实句）；② content before=「2024-06-15 晚小酒馆喝酒是…远程往来」/after=删除（content 默认不填，title 已承载；「此前仅远程往来」由「首次线下」语义自含，扩写违规）。",
+    "content": "新 Info：林梦与陈默首次线下见面（kl=2，establishes←0529d7f3da692000 回锚既有事件）",
+    "cypher": "MERGE (f:Info {id:'056d88b766400001'}) ON CREATE SET f.title='林梦与陈默首次线下见面', f.knowledge_level=2;\nMATCH (ev:Event {id:'0529d7f3da692000'}) MATCH (f:Info {id:'056d88b766400001'}) MERGE (ev)-[r:establishes]->(f) ON CREATE SET r.sync=false;",
+    "source": "event-ideator"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "low",
+    "reason": "陆择 KNOWS（无 title——所信=事实）；forms 锚 0529d7f3da692000；知情者按穿越后口径记陆择不记陈默（同线 6-16 样板同款）；指向事件 Info 必有 forms；新 Info 无既有三元，无重复。",
+    "content": "认知：陆择 KNOWS「林梦与陈默首次线下见面」，forms 锚 0529d7f3da692000",
+    "cypher": "MERGE (c:Cognition {id:'056d88b766400002'}) ON CREATE SET c.type='KNOWS';\nMATCH (ch:Character {id:'047e85bdc4000000'}) MATCH (c:Cognition {id:'056d88b766400002'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'056d88b766400002'}) MATCH (i:Info {id:'056d88b766400001'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'0529d7f3da692000'}) MATCH (c:Cognition {id:'056d88b766400002'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;",
+    "source": "event-ideator"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "low",
+    "reason": "林梦 KNOWS（无 title）；forms 锚 0529d7f3da692000；仅当事人知情，无第三者条目；新 Info 无既有三元，无重复。",
+    "content": "认知：林梦 KNOWS「林梦与陈默首次线下见面」，forms 锚 0529d7f3da692000",
+    "cypher": "MERGE (c:Cognition {id:'056d88b766400003'}) ON CREATE SET c.type='KNOWS';\nMATCH (ch:Character {id:'047e85bdc4000005'}) MATCH (c:Cognition {id:'056d88b766400003'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'056d88b766400003'}) MATCH (i:Info {id:'056d88b766400001'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'0529d7f3da692000'}) MATCH (c:Cognition {id:'056d88b766400003'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;",
+    "source": "event-ideator"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "reason": "通话类单 sub 锚接听方机位惯例；机位 05141b8c24c00000 与着装两套全既有（用户拍板案 A：陈默起球卫衣短发版按 active_from 2024-06-03 顺叙取版，直播位先例三场一致；林梦同夜酒馆场同装）；desc 按 SubEvent 契约 3 分句节拍级。",
+    "content": "SubEvent「来电催酒」：refines→新事件(056d88b766400000)，anchored_at→直播位机位，appears_as→陈默起球卫衣(0507db1d86400000)+林梦黑连帽卫衣白短裙(04f8bb8c43800000)，零占位",
+    "cypher": "MATCH (e:Event {id:'056d88b766400000'})\nMERGE (sub:SubEvent {id:'056d88b766400004'})\nON CREATE SET sub.title='来电催酒', sub.start_time='2024-06-15 20:00:00', sub.end_time='2024-06-15 20:10:00',\n              sub.description='开播不久接到林梦来电；电话里被催出来陪喝酒；陈默应下，关播下播出门赴约'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\nMATCH (sub:SubEvent {id:'056d88b766400004'}) MATCH (scn:Scene {id:'05141b8c24c00000'})\nMERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false;\nMATCH (sub:SubEvent {id:'056d88b766400004'}) MATCH (il:IllusDesign {id:'0507db1d86400000'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：6-10 开播回落场同款直播位着装（短发版）';\nMATCH (sub:SubEvent {id:'056d88b766400004'}) MATCH (il:IllusDesign {id:'04f8bb8c43800000'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='同夜酒馆场同装（赴约前已换外出装）';",
+    "source": "event-stager"
+  }
+]
