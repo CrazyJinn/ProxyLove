@@ -108,6 +108,7 @@ Read [SubEvent.md](../../../00_init/Schema/剧情/SubEvent.md)「description 撰
 | 服装套不存在 | CostumeStyle：name/vibe + 归属 Character（占位即指明归属角色） |
 | 形象版本不存在 | IllusDesign：裸节点 + 归属 CostumeStyle，**同时建它的锚点占位**（StandingIllustration：variant_label='平静'、static=1、status=0 + `expands_to` 挂边——每套着装恰一个锚点，立绘视频首帧；固定姿势由 char-illus-designer 出设计图时经 `standing_anchor.py ensure` 补齐）；**归属版本按 preflight 选版判定**——无歧义自动定（标注「按生效点自动选版」），有歧义列「(外貌+着装)」候选交用户拍板，定稿条目标注归属 `<ds_id>` |
 | 着装可继承 | 不占位：appears_as 继承兄弟 sub 的既有 IllusDesign（id）——**继承前核对版本**：目标与 preflight 对本事件的选版判定一致才继承；有歧义（判定为「待拍板」）时按候选清单交用户选，不静默沿用兄弟的版本 |
+| 在场角色是 P5 | **不占位**：`priority='P5'`（纯提及级）不进生产链、不出图——其着装链缺失不是缺口，sub 的 `appears_as` 不挂该角色，CostumeStyle / IllusDesign / 锚点 StandingIllustration 一律不建；定稿 sub 条目在该角色名旁标「P5 不占位」。角色有实质出场需要立绘的，先提请改级（P5 → P4 及以上）再走占位 |
 
 **版本选版判定（preflight `assets.illus_versions`，2026-12 按需物化配套）**：同一 (角色, 着装) 挂多个 IllusDesign 版本（如剪发前后、眼镜有无）时，preflight 按 `active_from` 生效点给出 per-event 判定——`auto`（无歧义：单版本，或多版本且 R6 口径可算、既有引用无跨版本并存信号）直接给 illus_id；`ambiguous`（位次推不出，或生效点后旧版引用仍并存）列全部候选（id + 外貌摘要 + 生效点）交拍板。**无歧义不停下来问，有歧义必问**。
 

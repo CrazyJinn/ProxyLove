@@ -1,12 +1,12 @@
-# Room DSL v3 —— 网吧·训练区
+# Room DSL v3 —— 网咖·训练区
 # 真源文件:改这里,图节点字段是编译投影(不一致=图落后,重新编译落图)
 # 坐标:米;原点=空间地面中心;X右 Y上 Z朝入口(+Z);rot单位度
 # 粒度:只建不移动的固定大件;可移动小物不建几何,其表现写入图 Scene.deco
 # 文字归图:deco/atmosphere/time_of_day 等 Scene 文字字段在图节点(本文件 scene 条目只留 camera/lights/objects_delta)
 location:
   id: 05406c1e0cc00003
-  name: 网吧
-  description: 自建战队日常训练的网吧，次级联赛报名提交地
+  name: 网咖
+  description: 自建战队日常训练的网咖，次级联赛报名提交地
 room:
   floor:
   - 8.0
@@ -23,7 +23,7 @@ room:
     size:
     - 1.6
     - 2.1
-  deco: 网吧靠里的战队训练区，遮光帘半拉的暗厅，视线越过空椅望向整排亮屏的训练桌
+  deco: 网咖靠里的战队训练区，遮光帘半拉的暗厅，视线越过空椅望向整排亮屏的训练桌
   floor_material: 瓷砖
   wall_material: 乳胶漆
 objects:
@@ -71,7 +71,7 @@ objects:
   - 4.4
   color: '#4f5560'
   material: 布艺
-  desc: 一米八高灰蓝隔断屏风，把战队训练区与网吧散客区隔开
+  desc: 一米八高灰蓝隔断屏风，把战队训练区与网咖散客区隔开
 - id: storage_cabinet
   spot: 训练区
   name: 储物柜
@@ -105,7 +105,7 @@ objects:
 scenes:
 - id: wangba_train_day
   scene_id: 0540eb5467400001
-  scene_name: 网吧-训练区
+  scene_name: 网咖-训练区
   spot: 训练区
   camera:
     pos:
@@ -139,6 +139,47 @@ scenes:
     - 0.0
     color: '#57534d'
     intensity: 0.3
+  objects_delta:
+    add: []
+    remove: []
+    replace: []
+  text_passthrough: []
+- id: wangba_train_night
+  scene_id: 056eead7aac00000
+  scene_name: 网咖-训练区
+  spot: 训练区
+  camera:
+    pos:
+    - 0.0
+    - 1.55
+    - 2.88
+    look_at:
+    - 0.0
+    - 1.2
+    - -2.16
+    fov: 60
+  lights:
+  - type: point
+    pos:
+    - 0.0
+    - 1.05
+    - -2.6
+    color: '#7fb0d8'
+    intensity: 1.8
+  - type: point
+    pos:
+    - 0.0
+    - 2.8
+    - 0.0
+    color: '#4a5a78'
+    intensity: 0.35
+  - type: ambient
+    pos:
+    - 0.0
+    - 2.0
+    - 0.0
+    color: '#2a2e3a'
+    intensity: 0.18
   objects_delta:
     add: []
     remove: []

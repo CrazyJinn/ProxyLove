@@ -1,12 +1,12 @@
-# Room DSL v3 —— 网吧·门口
+# Room DSL v3 —— 网咖·门口
 # 真源文件:改这里,图节点字段是编译投影(不一致=图落后,重新编译落图)
 # 坐标:米;原点=空间地面中心;X右 Y上 Z朝入口(+Z);rot单位度
 # 粒度:只建不移动的固定大件;可移动小物不建几何,其表现写入图 Scene.deco
 # 文字归图:deco/atmosphere/time_of_day 等 Scene 文字字段在图节点(本文件 scene 条目只留 camera/lights/objects_delta)
 location:
   id: 05406c1e0cc00003
-  name: 网吧
-  description: 自建战队日常训练的网吧，次级联赛报名提交地
+  name: 网咖
+  description: 自建战队日常训练的网咖，次级联赛报名提交地
 room:
   shell: open
   floor:
@@ -22,11 +22,11 @@ room:
   sky:
     color: '#243352'
     desc: 夏夜深蓝天空，薄云，无月
-  deco: 网吧临街一层的玻璃门入口，门面右端折出一面侧墙围成门口墙角，门前人行道连着路缘
+  deco: 网咖临街一层的玻璃门入口，门面右端折出一面侧墙围成门口墙角，门前人行道连着路缘
 objects:
 - id: facade_main
   spot: 门口
-  name: 网吧门面墙
+  name: 网咖门面墙
   type: box
   pos:
   - 0.0
@@ -38,7 +38,7 @@ objects:
   - 0.5
   color: '#2f333b'
   material: 金属
-  desc: 网吧临街门面，深灰铝塑板外墙，右端折出一面侧墙
+  desc: 网咖临街门面，深灰铝塑板外墙，右端折出一面侧墙
 - id: side_wall
   spot: 门口
   name: 墙角侧墙
@@ -147,7 +147,7 @@ objects:
 scenes:
 - id: wangba_door_corner_night
   scene_id: 055632ae79400001
-  scene_name: 网吧-门口墙角
+  scene_name: 网咖-门口墙角
   spot: 门口
   camera:
     pos:
