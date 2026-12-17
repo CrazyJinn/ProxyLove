@@ -30,7 +30,7 @@ NBHD="python ${CLAUDE_SKILL_DIR}/scripts/neighborhood.py"             # 锚点�
 OUTPUT_DIR="02_剧情数据"
 ```
 
-- Schema：[Schema/剧情/](../../../00_init/Schema/剧情/)（Event/involved/occurs_at/leads_to/Info〔固有 / 事件两类〕/has_info/establishes/Cognition/StoryArc/comprises 的唯一事实来源）；Character/Location 占位节点定义见 [Schema/角色美术/](../../../00_init/Schema/角色美术/) / [Schema/场景美术/](../../../00_init/Schema/场景美术/)。本层**只需语义正确**（字段是什么、写什么内容），字段级撰写契约（零时间措辞等）由 suggest-consumer 消费时强制。
+- Schema：[Schema/剧情/](../../../00_init/Schema/剧情/)（Event/involved/occurs_at/leads_to/Info〔固有 / 事件两类〕/has_info/establishes/origin_of/Cognition/source_of/StoryArc/comprises 的唯一事实来源）；Character/Location 占位节点定义见 [Schema/角色美术/](../../../00_init/Schema/角色美术/) / [Schema/场景美术/](../../../00_init/Schema/场景美术/)。本层**只需语义正确**（字段是什么、写什么内容），字段级撰写契约（零时间措辞等）由 suggest-consumer 消费时强制。
 - 写 cypher 规则：[cypher_exec.py](../../scripts/cypher_exec.py) 顶部 docstring（内联值、MERGE 幂等、必须指定标签、加 LIMIT）。
 
 ## 流程总览（五步 + 故事线支线 + 盘点支线）
@@ -153,8 +153,8 @@ ORDER BY st LIMIT 20;
 - **触发自问**：提案每个新 Event 时自问「**这个事件使什么事实成立（产生了什么信息要素）**」——有则附 Info 提案并入候选批（无认知增量则不提，不硬凑）；锚点关系查询/深读中发现的隐认知、伏笔注记、背景事实同通道，不单独立题；**开篇前就已为真的背景事实建固有 Info**（挂 has_info 宿主，不建成立事件）。描述要点与 Info 的分界（散文可读 ≠ 事实已承载）与信息要素分流见 [Schema/剧情/Info.md](../../../00_init/Schema/剧情/Info.md)「散文与事实的分界」。
 - **从严口径**：只立有持续叙事意义的事实（身份/关系/资源/知情面的持久变化），过程性/过渡性事实（战绩起伏/单次冲突/方案文档/邀约悬置类）默认不立，宁漏勿滥。
 - **分支纪律**：挂 condition 的分支事件**照常提 Info/产认知条目**——图是 run 无关的，有效性由跑团端按周目已选支线过滤（`tt_graph` 查询门禁：非本支的事件与锚在其上的认知，对其他支线的 run 不可见，跨支不泄漏）；Choice 兑现事件（选项本体）仍不提——选项兑现归玩法层，不是叙事事实的成立承载。
-- **挂靠（两类互斥，判定测试见 Info.md「何时开始为真」）**：故事内本事件使之成立 → **事件 Info**，挂 `Event ─establishes→ Info`（默认本事件，恰一个）；开篇前就已为真 → **固有 Info**，挂 `(Character|Location) ─has_info→ Info`（宿主是事实的主语；title 写描述性文字、不带宿主名，如「热爱美食」；一条一事）。判据是「使之成立」不是「使之得知」——谁在哪个事件得知归 forms。
-- **认知条目（全量）**：知晓分布由 `Character ─has_cognition→ Cognition ─about→ Info` + `Event ─forms→ Cognition` 显式承载（契约见 [Schema/剧情/Cognition.md](../../../00_init/Schema/剧情/Cognition.md)）——提案 Info 时同产**全量**知情者/偏差者认知条目草案（type 四态；所信≠事实必写偏差 title）。每条认知先问「**他是开篇前就知道，还是故事里才得知**」：故事内得知的 forms 锚在那个事件（事件 Info 的知情者必有 forms）；开篇前就知道的标「前史」、不写 forms（只能指固有 Info）。固有 Info 的宿主默认自知，不给自己建条目。封闭世界下漏建=角色被误判不知情；「参与即知情」已废止，involved 不推导知情。**认知编年史**：同一 (角色, Info) 允许先后多条并存（append-only）——态度转变产**新条目**（旧态保留，误信态与揭底态并存是常态）；描述要点里的角色意图/念头/误信有后续叙事意义的同步落 Cognition（BELIEVES+title，forms 锚来源事件），宁漏勿滥不变。
+- **挂靠（两类、挂靠边互斥，判定测试见 Info.md「何时开始为真」）**：使之成立的动作在已建的这场戏里发生（当事人当场把事定下）→ **事件 Info**，挂 `Event ─establishes→ Info`（默认本事件，恰一个）；动作在戏外（当事人自行办妥，已建的戏只是通知对方或被发现）或那场戏不建 → 同是事件 Info，改挂 `(Character|Location) ─origin_of→ Info`（出处宿主默认自知；边上记 `start_time` 生效时刻，不晚于通知那场；不拿告知 / 发现场充作成立事件）；开篇前就已为真 → **固有 Info**，挂 `(Character|Location) ─has_info→ Info`（宿主是事实的主语；title 写描述性文字、不带宿主名，如「热爱美食」；一条一事）。判据是「使之成立的动作发生在哪」，不是「使之得知」——谁在哪个事件得知归 forms。
+- **认知条目（全量）**：知晓分布由 `Character ─has_cognition→ Cognition ─about→ Info` + `Event ─forms→ Cognition` 显式承载（契约见 [Schema/剧情/Cognition.md](../../../00_init/Schema/剧情/Cognition.md)）——提案 Info 时同产**全量**知情者/偏差者认知条目草案（type 四态；所信≠事实必写偏差 title）。每条认知先问「**他是开篇前就知道，还是故事里才得知**」：故事内得知的 forms 锚在那个事件（事件 Info 的知情者必有 forms，锚不得早于事实的成立时刻——establishes 事件的 start_time 或 origin_of 边的 start_time；早了就是成立提前或认知推后，二选一）；开篇前就知道的标「前史」、不写 forms（只能指固有 Info）。故事内得知的再记**来路**（channel）：当事人 / 亲历 `SELF`、在场看到 `WITNESS`、有人定向说给他 `TOLD`（必写来源——source_of 指向说给他的人，转发也算）、公开内容自己看到 `REMOTE`、得知的那场戏没建 `INFERRED`（只保证不晚于锚事件）。说的版本 ≠ 事实时不另立载体，就是听者那条认知的 title。固有 Info 的宿主默认自知，不给自己建条目。封闭世界下漏建=角色被误判不知情；「参与即知情」已废止，involved 不推导知情。**认知编年史**：同一 (角色, Info) 允许先后多条并存（append-only）——态度转变产**新条目**（旧态保留，误信态与揭底态并存是常态）；描述要点里的角色意图/念头/误信有后续叙事意义的同步落 Cognition（BELIEVES+title，forms 锚来源事件），宁漏勿滥不变。
 - **字段纪律**：title/content 为干净事实陈述（禁备忘/推导/编号引用，占位文字允许）；knowledge_level 必填（1/2/3，下游 freshness 半衰期档位，不影响认知集投放）。
 - 存量盘点（非新事件提案）走 §6 盘点支线；换述判例见 [references/Info盘点判例.md](references/Info盘点判例.md)。
 
@@ -186,7 +186,7 @@ ORDER BY st LIMIT 20;
 2. **组装共识条目**（顺序：先占位实体后事件——节点先于边）：
    - 占位实体条目（类型 I1）：`[占位 Character]`/`[占位 Location]`——名称 + 一句话氛围人设/定位；
    - 事件条目（类型 I2）：title + type + start_time（跨时段事件补 end_time，点事件省略）+ occurs_at（既有 id 或占位指称）+ involved（逐人：id 或占位指称）+ condition 语义 + description 要点（钉子细节 1-3 句，自然语言）+ 因果（仅用户明说）+ ending_kind（仅结局事件）；
-   - Info 条目（类型 I3）：title + content + knowledge_level + 挂靠（二选一：**事件 Info** 写成立承载事件——establishes，默认本事件，既有 id 或 `定稿I2「<title>」`，恰一个；**固有 Info** 写宿主——has_info，Character/Location 的既有 id 或占位指称；title 写描述性文字、不带宿主名）+ 全量认知条目（知情者/偏差者逐人：type / title(仅偏差) / 来处——forms 锚哪个事件，或标「前史」）——知晓分布由认知条目逐人显式承载，与挂靠方式无关（挂 condition 的分支事件照常出本类条目，有效性由跑团端按周目过滤，见 §3 分支纪律）；
+   - Info 条目（类型 I3）：title + content + knowledge_level + 挂靠（三选一：**事件 Info** 写成立承载事件——establishes，默认本事件，既有 id 或 `定稿I2「<title>」`，恰一个；**事件 Info·成立动作在戏外或那场戏未建** 写出处与生效时刻——origin_of + 边属性 start_time（Character/Location 的既有 id；时刻不晚于通知那场）；**固有 Info** 写宿主——has_info，Character/Location 的既有 id 或占位指称；title 写描述性文字、不带宿主名）+ 全量认知条目（知情者/偏差者逐人：type / title(仅偏差) / 来处——forms 锚哪个事件，或标「前史」/ 来路 channel，TOLD 时加来源是谁）——知晓分布由认知条目逐人显式承载，与挂靠方式无关（挂 condition 的分支事件照常出本类条目，有效性由跑团端按周目过滤，见 §3 分支纪律）；
    - 故事线条目（类型 I4）：title + description 草案（主旨/氛围）+ 逐成员「event id + title」（建线/扩线注明）；
    - 对账条目（类型 I5）：线 id + 重写后的 description 全文草案；
    - arc→new 敲定的事件：条目内注明「挂线：<arc id>」——不为挂边单独立条。
@@ -236,13 +236,13 @@ ORDER BY st LIMIT 20;
    - **固有 Info 知情盘点**（盘点范围含人物设定时加做）：逐条宿主名下的固有 Info 问两件事——谁开篇前就知道（前史认知，无 forms）、故事里谁在哪场戏得知（forms）。推荐口径：身份属性类（职业 / 职务 / 身份 / 绰号 / 家境 / 能力）「认识即知道」——开篇前就认识的记前史，故事内才认识的 forms 锚初次共同出场的事件；经历类与性格类不自动推，只按亲属 / 密友关系推荐前史。剧情上要让某人得知一条固有事实（含当事人自己说出来），就在那场戏建 forms 认知——披露审验说话人、听者两侧都管；
 5. **同义对照**：每条候选新 Info 走 §3 同义对照步（对照池四源、上限 20、三分类）——同一事实改回补，不新建；
 6. **汇总**：新 Info（title 中性事实句/kl/establishes 源/认知分布）+ 补条目 + 裁决点清单（附推荐）→ 用户拍板 → 共识落盘 `${OUTPUT_DIR}/${DATE}_Info盘点<范围>_共识.md`（纯 I 通路直消 suggest-consumer）；
-7. **终验**（落图后）：无孤 Info（每条恰一种挂靠：事件 Info 恰 1 establishes、固有 Info ≥1 has_info，不混轴）、无残认知（about 齐；事件 Info 的认知必有 forms；前史认知只指固有 Info）、**认知三元不重复**（同 (Character, Info, forms 锚事件或「前史」) 至多一条——多条并存是编年史常态，同锚重复才是违规）、近重复对扫描（范围内两两 title 对照，报告人工拍板；合并走 dashboard 人工执行——删除类不进建议 JSON，同 §5b 边界）。
+7. **终验**（落图后）：无孤 Info（每条的挂靠入边只属一类：事件 Info 恰 1 establishes 或 ≥1 origin_of、固有 Info ≥1 has_info，不跨类并存）、无残认知（about 齐；事件 Info 的认知必有 forms，锚不早于成立——establishes 事件或 origin_of 边的 start_time；origin_of 宿主名下不留 SELF 认知；前史认知只指固有 Info）、来路齐（事件 Info 的认知有 channel、TOLD 必有 source_of、前史不填 channel）、**认知三元不重复**（同 (Character, Info, forms 锚事件或「前史」) 至多一条——多条并存是编年史常态，同锚重复才是违规）、近重复对扫描（范围内两两 title 对照，报告人工拍板；合并走 dashboard 人工执行——删除类不进建议 JSON，同 §5b 边界）。
 
 **执行口径（项目口径）**：
 
 1. **穿越后主语**：2024-05-31 18:00（穿越）起身体行为获得的认知，主语一律记陆择；陈默原主灵魂状态图上不表达；
-2. **远程知晓 forms 锚**＝内容可得的源头事件（发布/直播/告知事件），不锚下游行为事件；
-3. **疑似知情者按叙事意图推断补建**，条目 reason 标注「推断」；
+2. **远程知晓 forms 锚**＝内容可得的源头事件（发布/直播/告知事件），不锚下游行为事件；来路记 REMOTE，有人定向告知或转发的记 TOLD 并挂来源；
+3. **疑似知情者按叙事意图推断补建**，条目 reason 标注「推断」，来路记 INFERRED；
 4. **分支事件照常建**：挂 condition 的事件与非分支事件同口径（有效性由跑团端按周目已选支线过滤，见 §3 分支纪律）；Choice 兑现事件（选项本体）仍不建；分支段重盘不再以主支确定为前提——图层面支持全分支并存，走哪条由各周目落子决定；
 5. **从严口径（最高优先）**：同 §3 从严口径；盘点拿不准的列裁决点附「从严建议不立」。
 

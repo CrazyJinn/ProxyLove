@@ -48,8 +48,8 @@ OUTPUT_DIR="02_剧情数据"
 
 - Event.title：一句话可独立成立的事实句（主谓宾）；
 - Event：无 description 字段——条目里的 `description 要点` 是 event-stager 的拆拍依据，只留在文档里，组装 I2 的 cypher 时不写该属性；
-- Info.title/content：干净事实陈述，禁备忘/推导/编号引用/归属标注；knowledge_level 必填（1/2/3）。**两种标题契约**——固有 Info（挂 has_info）写描述性文字、不带宿主名、一条一事（如「热爱美食」）；事件 Info（挂 establishes）是带主语的完整事实句；content 默认不填；
-- **Info 挂靠互斥（机器项）**：每条 Info 恰一种挂靠——事件 Info 恰 1 条 establishes、0 条 has_info；固有 Info ≥1 条 has_info、0 条 establishes。两种都无或都有 → 报错退回；
+- Info.title/content：干净事实陈述，禁备忘/推导/编号引用/归属标注；knowledge_level 必填（1/2/3）。**两种标题契约**——固有 Info（挂 has_info）写描述性文字、不带宿主名、一条一事（如「热爱美食」）；事件 Info（挂 establishes 或 origin_of）是带主语的完整事实句；content 默认不填；
+- **Info 挂靠互斥（机器项）**：每条 Info 的挂靠入边只属一类——事件 Info 恰 1 条 establishes（使之成立的动作在这场戏里发生）或 ≥1 条 origin_of（动作在戏外或那场戏未建，出处为 Character/Location，边可带 start_time 生效时刻）；固有 Info ≥1 条 has_info。三类挂靠入边跨类并存或一类都没有 → 报错退回；
 - StoryArc.description：主旨+氛围两段式（「主旨：」「氛围：」引导），值内换行写 `\n` 转义（禁物理换行），段内不写时间戳、不复述情节；
 - SubEvent.title：`<叙事短名>`（不带父 title 前缀、非机位名）；description 节拍级粒度，对照 SubEvent.md 撰写契约正反例。
 
@@ -63,7 +63,8 @@ OUTPUT_DIR="02_剧情数据"
 - 占位查重：新占位与图上同名/同缺口实体对照（占位与真身重名=图上两节点打架）；同缺口勿重复建占位；**保留名占位带宿主 id 后缀**——`居住地点占位·<宿主id>`/`工作地点占位·<宿主id>`（后缀=Character 雪花 id，稳定唯一不受人名重复/改名影响；同名查重照常适用，同宿主同名占位再次出现=真冲突退回）；
 - **固有 Info 宿主查重（细化块机器项）**：新固有 Info 与该 Character 既有的固有 Info（`MATCH (c {id:'…'})-[:has_info]->(i:Info) RETURN i.title LIMIT 50`）语义重复 → 报错退回（防第二套重复设定），不改写；新固有 Info 的 title 含宿主名 → 就地改写去掉宿主名（如「Tony 是理发师」→「是理发师」）；
 - **Info 查重浅验证（2026-11-20 裁定：语义判断归生成端 event-ideator，本层不做语义对照）**：新 Info 的承载事件为图上既有时，其已有 `establishes→` 其他 Info → 该 I3 条目必须带显式「不同侧面」区分标注（reason/区分点），缺 → 报错退回；新 Info title 归一化（去空白/标点）与既有 Info 完全同名 → 拦。除此之外不设任何语义判断；
-- **Cognition 机器项（认知条目，契约见 [Cognition.md](../../../00_init/Schema/剧情/Cognition.md)）**：type 枚举（KNOWS/BELIEVES/SUSPECTS/DOUBTS）；title 条件必填——所信命题 ≠ Info title 时必填、= 事实时不填（填即复述，违规改写为 null）；**认知三元不重复**（认知编年史：同一 (Character, Info) 多条并存合法，仅同 (Character, Info, forms 锚事件或「前史」) 三元重复才报错退回——现查图已有同锚条目即拦）；态度转变 = **追加新条目**（新 Cognition + 三边，forms 锚转变事件，旧条零改动——无任何 SET/DELETE 改写语句）；**主语换挂**（认知归属人 A→B）在新条目照建后于汇报提示「建议摘除旧主语链（dashboard 人工执行）」——删边类不进建议 JSON；**forms 可选、有口径**——指向事件 Info（有 establishes）的认知必须 ≥1 条 forms；**无 forms = 前史认知**（开篇前就知道），只能指向固有 Info（挂 has_info、无 establishes），指向事件 Info 却无 forms → 报错退回；**宿主不给自己建认知**（持有者同时是所指固有 Info 的宿主 → 报错退回）；**锚事件 condition**——establishes 与 forms 的锚事件挂 condition（choice 表达式分支事件）**照常放行**：图是 run 无关的，有效性由跑团端按周目已选支线过滤（跨支不泄漏——非本支锚的认知对其他支线的 run 不可见，见 [Event.md](../../../00_init/Schema/剧情/Event.md) condition 求值口径）；**不查 type×title 映射**（语义表是写作参考非门禁）；
+- **Cognition 机器项（认知条目，契约见 [Cognition.md](../../../00_init/Schema/剧情/Cognition.md)）**：type 枚举（KNOWS/BELIEVES/SUSPECTS/DOUBTS）；title 条件必填——所信命题 ≠ Info title 时必填、= 事实时不填（填即复述，违规改写为 null）；**认知三元不重复**（认知编年史：同一 (Character, Info) 多条并存合法，仅同 (Character, Info, forms 锚事件或「前史」) 三元重复才报错退回——现查图已有同锚条目即拦）；态度转变 = **追加新条目**（新 Cognition + has_cognition/about/forms 三边，TOLD 再加 source_of，forms 锚转变事件，旧条零改动——无任何 SET/DELETE 改写语句）；**主语换挂**（认知归属人 A→B）在新条目照建后于汇报提示「建议摘除旧主语链（dashboard 人工执行）」——删边类不进建议 JSON；**forms 可选、有口径**——指向事件 Info（有 establishes 或 origin_of）的认知必须 ≥1 条 forms；**无 forms = 前史认知**（开篇前就知道），只能指向固有 Info（挂 has_info、无 establishes、无 origin_of），指向事件 Info 却无 forms → 报错退回；**宿主不给自己建认知**（持有者同时是所指固有 Info 的宿主 → 报错退回）；**锚事件 condition**——establishes 与 forms 的锚事件挂 condition（choice 表达式分支事件）**照常放行**：图是 run 无关的，有效性由跑团端按周目已选支线过滤（跨支不泄漏——非本支锚的认知对其他支线的 run 不可见，见 [Event.md](../../../00_init/Schema/剧情/Event.md) condition 求值口径）；**不查 type×title 映射**（语义表是写作参考非门禁）；
+- **来路与来源（认知条目机器项）**：channel 枚举 SELF / WITNESS / TOLD / REMOTE / INFERRED——有 forms 的事件 Info 认知必填、前史认知不填，枚举外 → 报错退回；**TOLD 必带 source_of**（指向说给他的人，Character，≠ 持有者；缺 → 报错退回），非 TOLD 不得挂角色来源（→ 报错退回；公开内容自己看到记 REMOTE 不挂来源，有人定向转发记 TOLD）；**锚不早于成立**——forms 锚事件 start_time 早于所指事件 Info 的成立时刻（establishes 事件的 start_time，或 origin_of 边的 start_time；留空不设限）→ 报错退回，提示成立提前（改挂 establishes / 提前 start_time）或认知推后（改挂 forms）二选一；**宿主不给自己建认知**的宿主 = has_info 或 origin_of 的挂靠方；指向 origin_of 事实的认知同样必须 ≥1 条 forms；
 - 表外字段一律不写：占位 Character 只 name/vibe（细化块有 priority 则加写）、Location 只 name/description/**priority（占位恒 P3）**、Spot 只 name/kind/description、Scene 只 name/scene_type/status=0、CostumeStyle 只 name/vibe/status=0、IllusDesign 只 status=0、StandingIllustration（锚点占位，随 IllusDesign 占位同建）只 variant_label='平静'/static=1/status=0。
 
 **各来源创作域红线**（越域条目报错退回，不改写；混合定稿按条目域各查各的）：
@@ -90,7 +91,7 @@ OUTPUT_DIR="02_剧情数据"
 
 - ideator 域：I1_placeholder_entity（占位 Character 节点，细化块有 priority 则并入本项 SET；占位 Location 节点恒 priority=P3）/ I2_new_event（结局/转折 high 否则 medium）/ I3_new_info（low）/ I4_new_story_arc（medium；扩线注明、省略 CREATE 句）/ I5_story_arc_update（low，唯一改既有节点属性的例外，仅 StoryArc.description）；
 - refiner 域（I1 细化块物化，source='entity-refiner'）：R1_anchor_at（保留名占位 Location 节点 + at 边，随人物一项，medium）/ R2_char_info（基础固有 Info 节点 + has_info 边，每条一项，low；项名沿用）/ R3_char_priority（点名轮既有 Character 补写或改判 priority，low）；
-- cognition 域（共识/定稿/点名稿含认知条目，source 按文档来源）：R4_cognition（Cognition 节点 + has_cognition/about/forms 三边，新建与追加同款——态度转变即追加新条目（forms 锚转变事件），主语换挂建新条目后汇报提示旧链人工摘除；叙事关键 medium 否则 low）；
+- cognition 域（共识/定稿/点名稿含认知条目，source 按文档来源）：R4_cognition（Cognition 节点 + has_cognition/about/forms 三边 + 可选 source_of，新建与追加同款——态度转变即追加新条目（forms 锚转变事件），主语换挂建新条目后汇报提示旧链人工摘除；叙事关键 medium 否则 low）；
 - stager 域：S1_placeholder_node（high）/ S2_subevent / S3_gap_fix；
 - novelist 域：N1_novel_new_entity（新 Event/Info + 定位边，priority 按事件类型同 I2）；
 - arc→new 事件：I2 项 cypher 末尾追加 comprises 挂线语句（不为挂边单独立项）；
@@ -137,6 +138,9 @@ MATCH (a:Event {id:'<既有事件id>'}) MATCH (e:Event {id:'<event_id>'}) MERGE 
 // 事件 Info（Event ─establishes→ Info，恰一个成立承载事件；title 是带主语的完整事实句）
 MERGE (f:Info {id:'<snowflake>'}) ON CREATE SET f.title='<标题：带主语的完整事实句>', f.content='<内容，可空则省略本段>', f.knowledge_level=<1|2|3>;
 MATCH (ev:Event {id:'<carrier_event_id>'}) MATCH (f:Info {id:'<info_id>'}) MERGE (ev)-[r:establishes]->(f) ON CREATE SET r.sync=false;
+// 事件 Info·成立动作在戏外或那场戏未建（(Character|Location) ─origin_of→ Info；title 同上是带主语的完整事实句；出处宿主默认自知，自 start_time 起；start_time 留空 = 任意时刻，填了须 yyyy-MM-dd HH:mm:ss）
+MERGE (f:Info {id:'<snowflake>'}) ON CREATE SET f.title='<标题：带主语的完整事实句>', f.content='<内容，可空则省略本段>', f.knowledge_level=<1|2|3>;
+MATCH (h {id:'<origin_host_id：Character 或 Location>'}) MATCH (f:Info {id:'<info_id>'}) MERGE (h)-[r:origin_of]->(f) ON CREATE SET r.sync=false, r.start_time='<生效时刻 yyyy-MM-dd HH:mm:ss；不记则省略本段>';
 // 固有 Info（(Character|Location) ─has_info→ Info；开篇前就已为真；title 写描述性文字、不带宿主名、一条一事）
 MERGE (f:Info {id:'<snowflake>'}) ON CREATE SET f.title='<描述性文字>', f.content='<内容，可空则省略本段>', f.knowledge_level=<1|2|3>;
 MATCH (h {id:'<host_id：Character 或 Location>'}) MATCH (f:Info {id:'<info_id>'}) MERGE (h)-[r:has_info]->(f) ON CREATE SET r.sync=false;
@@ -168,11 +172,12 @@ MATCH (c:Character {id:'<char_id>'}) SET c.priority='<P0~P5>';
 
 ```
 // 新建/追加同款（认知编年史：态度转变=追加新条目，旧条零改动）——MERGE 幂等（重跑/双通道重入无重复），节点先于边，各语句自包含；同 (Character, Info, forms 锚事件或「前史」) 三元不重复由 §1 严检在生成端保证（生成前现查三元组）
-MERGE (c:Cognition {id:'<snowflake>'}) ON CREATE SET c.type='<KNOWS|BELIEVES|SUSPECTS|DOUBTS>', c.title='<仅所信≠Info title 时写，否则删本段>';
+MERGE (c:Cognition {id:'<snowflake>'}) ON CREATE SET c.type='<KNOWS|BELIEVES|SUSPECTS|DOUBTS>', c.channel='<SELF|WITNESS|TOLD|REMOTE|INFERRED>', c.title='<仅所信≠Info title 时写，否则删本段>';
 MATCH (ch:Character {id:'<char_id>'}) MATCH (c:Cognition {id:'<snowflake_同上>'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;
 MATCH (c:Cognition {id:'<snowflake_同上>'}) MATCH (i:Info {id:'<info_id>'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;
 MATCH (ev:Event {id:'<forms_event_id>'}) MATCH (c:Cognition {id:'<snowflake_同上>'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;
-// 前史认知（开篇前就知道；只能指向固有 Info）：省略上面 forms 那一句
+MATCH (src:Character {id:'<source_char_id，仅 TOLD>'}) MATCH (c:Cognition {id:'<snowflake_同上>'}) MERGE (src)-[s:source_of]->(c) ON CREATE SET s.sync=false;
+// 前史认知（开篇前就知道；只能指向固有 Info）：省略 forms 与 source_of 两句，channel 不写
 // 主语换挂：新主语按上款建新条目；旧主语链的删边不进建议 JSON——汇报提示「建议摘除旧主语链 <cognition_id>（dashboard 人工执行）」
 ```
 
@@ -208,7 +213,7 @@ MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='<继�
 MATCH (ch:Character {id:'<char_id>'}) MATCH (e:Event {id:'<event_id>'}) MERGE (ch)-[r:involved]->(e) ON CREATE SET r.sync=false;
 ```
 
-- 边 sync 语义：refines/outfit_for/has_costume=true（细化时级联下游）；叙事挂边与演出绑定（involved/occurs_at/establishes/leads_to/comprises/part_of/realizes/anchored_at/appears_as/at/has_info/has_cognition/about/forms）恒 false（以 [Schema/剧情/边.md](../../../00_init/Schema/剧情/边.md) / 场景美术边文件为准）。
+- 边 sync 语义：refines/outfit_for/has_costume=true（细化时级联下游）；叙事挂边与演出绑定（involved/occurs_at/establishes/origin_of/leads_to/comprises/part_of/realizes/anchored_at/appears_as/at/has_info/has_cognition/about/forms/source_of）恒 false（以 [Schema/剧情/边.md](../../../00_init/Schema/剧情/边.md) / 场景美术边文件为准）。
 - 多语句 `;`+换行分隔、逐句 `;` 结尾、先节点后边；MERGE 幂等；内联值单引号转义；不用 `$param`；不加时序边。
 
 ## 参考文档
