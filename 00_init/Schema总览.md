@@ -33,7 +33,7 @@
 **剧情——事件与信息**
 - **Event** — 某时某刻发生的某件事；2026-12-06 起带草稿状态（`status`：跑团以事件为单位，草稿要人审）与草稿路径（`draft_path`），见 [剧情/Event.md](剧情/Event.md)
 - **SubEvent** — 事件在机位层的演出物化（到场/换区/离开/换装）；挂 anchored_at/appears_as 两边，无 status
-- **Info** — 一条事实（Event 记「发生」，Info 记「事实」）。按何时为真分两类、挂靠边互斥：**固有 Info**（`(Character|Location) ─has_info→`，开篇前就已为真；title 写描述性文字、不带宿主名）/ **事件 Info**（故事内某个动作使之成立；title 是带主语的完整事实句；挂 `Event ─establishes→`；成立动作在戏外或那场戏不建则挂 `(Character|Location) ─origin_of→`，边可带 `start_time` 记生效时刻）。宿主默认自知名下的事实；知晓分布由 Cognition 层承载，交付时机归写作层裁量（见 [剧情/Info.md](剧情/Info.md)）
+- **Info** — 一条事实（Event 记「发生」，Info 记「事实」）。按何时为真分两类、挂靠边互斥：**固有 Info**（`(Character|Location) ─has_info→`，开篇前就已为真；title 写描述性文字、不带宿主名）/ **事件 Info**（故事内某个动作使之成立；title 是带主语的完整事实句；挂 `Event ─establishes→`；成立动作在戏外或那场戏不建则挂 `(Character|Location) ─origin_of→`，并在 Info 上记 `start_time`）。宿主默认自知名下的事实；知晓分布由 Cognition 层承载，交付时机归写作层裁量（见 [剧情/Info.md](剧情/Info.md)）
 - **Cognition** — 一条认知持有（某角色对某 Info——固有或事件——以什么态度持有什么认知，来路是哪一种）。forms 可选：有 forms = 自锚事件起得知；无 forms = 开篇前就持有的前史认知（只能指向固有 Info）。来路 `channel`：`SELF` / `WITNESS` / `TOLD` / `REMOTE` / `INFERRED`；来源 `source_of` 可选。封闭世界：既无有效认知链、也不是宿主 = 不知情；认知编年史——同 (Character, Info) 多条并存，态度转变=追加新条目旧条保留；见 [剧情/Cognition.md](剧情/Cognition.md)）
 
 **剧情——分叉与编排**
@@ -67,7 +67,7 @@
 
 ## 全局边速查
 
-> **时间字段全局约定**：时间类字段（Event/SubEvent 的 start_time/end_time、relation/at 起止、Choice.time）统一 `yyyy-MM-dd HH:mm:ss` 字符串，自 [游戏概览.md](游戏概览.md)「时间锚点」推算；Event 排序/时间窗查询一律用 `start_time`（字符串序即时间序），计算用 `datetime()` 现场转换。relation/at 为状态区间边：start/end 必填，久远/无法推导写哨兵 `开篇前`、持续中写哨兵 `至今`——哨兵不参与字符串序比较，机械校验与区间查询须特判。
+> **时间字段全局约定**：时间类字段（Event/SubEvent 的 start_time/end_time、Info 的 start_time、relation/at 起止、Choice.time）统一 `yyyy-MM-dd HH:mm:ss` 字符串，自 [游戏概览.md](游戏概览.md)「时间锚点」推算；Event 排序/时间窗查询一律用 `start_time`（字符串序即时间序），计算用 `datetime()` 现场转换。relation/at 为状态区间边：start/end 必填，久远/无法推导写哨兵 `开篇前`、持续中写哨兵 `至今`——哨兵不参与字符串序比较，机械校验与区间查询须特判。
 
 | 边 | 从 → 到 | 基数 | sync | 说明 |
 |----|---------|------|------|------|
@@ -79,9 +79,9 @@
 | has_info | (Character\|Location) → Info | N:N | ❌ | **固有宿主**（宿主轴）——该 Info 是固有 Info：宿主角色/地点开篇前就已为真的事实（title 写描述性文字、不带宿主名，如 陆择→「擅长恋爱话术」）；每条固有 Info ≥1 入边、与 establishes / origin_of 互斥；宿主默认自知 |
 | establishes | Event → Info | 1:N | ❌ | **成立**（成立轴）——该事件使这条事件 Info 成立并进入故事（使之成立的动作在这场戏里发生）；只答成立不答知晓（「参与即知情」已废止，involved 不推导知情），知晓归 Cognition 层；成立锚唯一：挂它的事件 Info 恰 1 入边、0 条 has_info / origin_of，成立≠揭示，揭示/告知/印证事件不挂本边；开篇前就已为真的事实建固有 Info（has_info），不建成立事件；成立动作在戏外（当事人自行办妥、戏里只是告知）或那场戏不建的挂 origin_of；event-ideator 产 |
 | has_cognition | Character → Cognition | 1:N | ❌ | **持有**（持有轴）——角色持有对某条 Info（固有或事件）的认知；同 (Character, Info) 多条并存（认知编年史，转变=追加新条目） |
-| origin_of | (Character\|Location) → Info | N:N | ❌ | **出处**（出处轴）——该 Info 是事件 Info，使之成立的动作在戏外或那场事件未建，事实出自这个角色/地点；与 has_info 同形、与 has_info / establishes 互斥；边可带 `start_time`（生效时刻，留空 = 任意时刻），宿主自该时刻起默认自知，非宿主的认知必有 forms 且锚不早于它；产生事件补建后改挂 establishes |
+| origin_of | (Character\|Location) → Info | N:N | ❌ | **出处**（出处轴）——该 Info 是事件 Info，使之成立的动作在戏外或那场事件未建，事实出自这个角色/地点；与 has_info 同形、与 has_info / establishes 互斥；开始为真的时刻记在 Info 的 `start_time`（留空 = 任意时刻），宿主自该时刻起默认自知，非宿主的认知必有 forms 且锚不早于它；产生事件补建后改挂 establishes |
 | about | Cognition → Info | N:1 | ❌ | **指向**（指向轴）——认知针对哪条 Info（固有或事件皆可） |
-| forms | Event → Cognition | 0:N | ❌ | **成因**（成因轴）——角色在该事件得知/改变认知（「何时知道」=锚事件 start_time）；**可选**：无 forms = 前史认知（开篇前就持有，只能指向固有 Info），指向事件 Info 的认知必有 forms，锚事件不早于该 Info 的成立时刻（establishes 事件或 origin_of 边的 start_time）；时间点 T 的认知态=该 (Character,Info) 下 forms≤T 的最新一条 |
+| forms | Event → Cognition | 0:N | ❌ | **成因**（成因轴）——角色在该事件得知/改变认知（「何时知道」=锚事件 start_time）；**可选**：无 forms = 前史认知（开篇前就持有，只能指向固有 Info），指向事件 Info 的认知必有 forms，锚事件不早于该 Info 的成立时刻（establishes 事件或该 Info 自己的 start_time）；时间点 T 的认知态=该 (Character,Info) 下 forms≤T 的最新一条 |
 | source_of | 任意来源节点 → Cognition | 0:N | ❌ | **来源**（来源轴）——持有者这条认知从何而来（现为 Character，后续可挂物品）；可选，`channel=TOLD` 必有且来源为 Character；forms 答何时生效、source_of 答从何而来 |
 | **剧情——分叉与编排** | | | | |
 | presents | Event → Choice | N:N | ❌ | 事件触发选择 |

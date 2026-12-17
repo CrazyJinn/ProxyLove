@@ -4,6 +4,8 @@
   Event: '|'.join(title, start_time, type, ending_kind, condition)
   SubEvent: '|'.join(title, start_time, end_time, description)   ← 演出内容的唯一载体,拍的新增/改写/删除都算 stale
   Info(事件 Info / 固有 Info 统一 kind 令牌): '|'.join(title, content, knowledge_level)
+        行里带 start_time(事件未刻画的事实开始为真的时刻,记在 Info 节点上)时再接一段 '|' + start_time;
+        没有这一段的行(固有 Info、挂 establishes 的事件 Info)归一化串与此前逐位相同,存量指纹头零 stale
   每字段 strip,None/缺失 → 空串;整体 utf-8 后 sha256 取前 16 位 hex。
   旧指纹头的 `hook` 行按 `info` 归一读入(hash 算法不变,存量文件零 stale)。
 
@@ -90,6 +92,12 @@ def fingerprint(row: dict) -> str:
     if kind is None:
         raise ValueError(f"未知素材 kind/label: {row!r}")
     norm = "|".join("" if row.get(f) is None else str(row.get(f)).strip() for f in KIND_FIELDS[kind])
+    if kind == "info":
+        # 事件未刻画的事实带开始为真的时刻(Info.start_time):追加进哈希,改它 = 变动。
+        # 没有这一段的行归一化串不变,存量指纹头零 stale
+        start = "" if row.get("start_time") is None else str(row.get("start_time")).strip()
+        if start:
+            norm += "|" + start
     return hashlib.sha256(norm.encode("utf-8")).hexdigest()[:16]
 
 

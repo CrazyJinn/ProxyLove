@@ -16,13 +16,13 @@
   - **有 forms**：角色在该锚事件得知（「何时知道」= 锚事件 start_time）。
   - **没有 forms = 前史认知**：开篇前就持有，任意时刻有效（「A 开篇前就知道 B 是富家公子」）。
   - **不变式：前史认知只能指向固有 Info**——事件 Info 在成立之前无人可知，指向事件 Info 的认知必须有 forms，
-    且 forms 锚事件不早于该 Info 的成立时刻（establishes 事件的 start_time，或 origin_of 边的 start_time；锚早于成立即报错：成立提前，或认知推后）。
+    且 forms 锚事件不早于该 Info 的成立时刻（establishes 事件的 start_time，或该 Info 自己的 `start_time`；锚早于成立即报错：成立提前，或认知推后）。
   - **锚在分支事件上（挂 condition）合法**：图是 run 无关的，认知照建；有效性由跑团端按周目已选支线判定——非本支锚的认知对其他支线的 run 不可见（跨支不泄漏，见 [Event.md](Event.md) condition 求值口径）。
 - **时刻 T 的知识集**：`<角色> 在 T 知道什么` = 有效认知链（forms 锚 start_time ≤ T，或无 forms）指向的
-  Info ∪ 该角色宿主默认自知的事实（has_info 名下的固有 Info；origin_of 名下且已到边上 `start_time` 的事件 Info，留空 = 任意时刻）。这是认知集投放与披露审验共用的唯一定义。双轨角色
+  Info ∪ 该角色宿主默认自知的事实（has_info 名下的固有 Info；origin_of 名下且已到其 `start_time` 的事件 Info，留空 = 任意时刻）。这是认知集投放与披露审验共用的唯一定义。双轨角色
   （宿主被灵魂控制）：灵魂不继承宿主名下默认自知的事实与入住前形成的认知（消费方规则）。
 - **封闭世界**：角色对某 Info 既无认知链、也不是它的宿主 = 不知道（时间点语义：有 forms 的链要求
-  锚事件 start_time ≤ T；origin_of 的宿主自知要求其 start_time ≤ T，留空不限）。只给知情者/偏差者建节点，不做「不知道」显式节点；因此知情盘点必须完整——
+  锚事件 start_time ≤ T；origin_of 的宿主自知要求事实的 `start_time` ≤ T，留空不限）。只给知情者/偏差者建节点，不做「不知道」显式节点；因此知情盘点必须完整——
   漏建节点会被判「不知道」。
 - **认知编年史（append-only）**：同一 `(Character, Info)` 允许多条 Cognition 沿 forms 时间轴并存——各记一态，
   误信态与揭底态共存是常态：先持一个偏差命题，后来得知事实，两条并存。态度转变 = **追加新条目**（新 snowflake + 三边，forms 锚转变事件），旧条保留永不覆盖——

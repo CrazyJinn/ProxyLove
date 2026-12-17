@@ -6,7 +6,7 @@
 
 > **Event 无 `description` 字段**：事件在图上只有一句事实句 `title` 与身份字段，演出内容由它细化出的 `SubEvent.description` 承载。创作期的描述要点只写在共识与定稿文档里供 event-stager 拆拍，不落图。
 
-> **Event 记「发生」，Info 记「事实」**——需要在故事时间轴上被演出、直接推进剧情的事建 Event；故事内某个动作使之成立的事实建事件 Info（`establishes`）；在故事开始时为真的事实建固有 Info（`has_info` 宿主），不为它建成立事件（判定测试见 [Info.md](Info.md)）。
+> **Event 记「发生」，Info 记「事实」**——需要在故事时间轴上被演出、直接推进剧情的事建 Event；故事内某个动作使之成立的事实建事件 Info（`establishes`；成立动作在戏外或那场戏不建的挂 `origin_of`）；在故事开始时为真的事实建固有 Info（`has_info` 宿主），不为它建成立事件（判定测试见 [Info.md](Info.md)）。
 
 | 字段 | 中文 | 类型 | 必填 | 示例 |
 |------|------|------|------|------|
