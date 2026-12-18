@@ -211,9 +211,8 @@ galgame 运行时剧本的编排层：章（Chapter）→ 节（Section）→ �
 ```mermaid
 flowchart LR
     Character["Character（角色域）"] -->|"involved ❌ N:N"| Event["Event<br/>事件"]
-    Character -->|"has_info ❌ N:N 固有"| Info
-    Location -->|"has_info ❌ N:N 固有"| Info
-    Location["Location（场景域）"] -->|"has_info ❌ N:N 固有"| Info
+    Character -->|"has_info ❌ N:N"| Info
+    Location["Location（场景域）"] -->|"has_info ❌ N:N"| Info
     Event -->|"occurs_at ❌ N:N"| Location
     Event -->|"refines ✅ 1:N"| SubEvent["SubEvent<br/>演出物化"]
     Event -->|"establishes ❌ 1:N 事件"| Info
