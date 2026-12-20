@@ -31,7 +31,7 @@
 > 所有节点 ID 使用雪花算法 Base62 编码（如 `Nv93TkkkgC`），全局唯一、无前缀，由 `.claude/scripts/snowflake_base62.py` 生成；引用已有节点时通过名称从数据库查询 ID，不依赖前缀推断。
 
 **剧情——事件与信息**
-- **Event** — 某时某刻发生的某件事；2026-12-06 起带草稿状态（`status`：跑团以事件为单位，草稿要人审）与草稿路径（`draft_path`），见 [剧情/Event.md](剧情/Event.md)
+- **Event** — 某时某刻发生的某件事；带草稿状态（`status`：洗稿车道 0 待写稿 → 1 轻小说已交 / -1 作废重写；跑团车道 0 → 10 草稿待审 → 11 已批）与草稿路径（`draft_path`），见 [剧情/Event.md](剧情/Event.md)
 - **SubEvent** — 事件在机位层的演出物化（到场/换区/离开/换装）；挂 anchored_at/appears_as 两边，无 status
 - **Info** — 一条事实（Event 记「发生」，Info 记「事实」）。按何时为真分两类、挂靠边互斥：**固有 Info**（`(Character|Location) ─has_info→`，开篇前就已为真；title 写描述性文字、不带宿主名）/ **事件 Info**（故事内某个动作使之成立；title 是带主语的完整事实句；挂 `Event ─establishes→`；成立动作在戏外或那场戏不建则挂 `(Character|Location) ─origin_of→`，并在 Info 上记 `start_time`）。宿主默认自知名下的事实；知晓分布由 Cognition 层承载，交付时机归写作层裁量（见 [剧情/Info.md](剧情/Info.md)）
 - **Cognition** — 一条认知持有（某角色对某 Info——固有或事件——以什么态度持有什么认知，来路是哪一种）。forms 可选：有 forms = 自锚事件起得知；无 forms = 开篇前就持有的前史认知（只能指向固有 Info）。来路 `channel`：`SELF` / `WITNESS` / `TOLD` / `REMOTE` / `INFERRED`；来源 `source_of` 可选。封闭世界：既无有效认知链、也不是宿主 = 不知情；认知编年史——同 (Character, Info) 多条并存，态度转变=追加新条目旧条保留；见 [剧情/Cognition.md](剧情/Cognition.md)）
@@ -40,7 +40,7 @@
 - **Choice** — 玩家选择分叉点（galgame 选项；Event presents 触发、option 导向后续）
 - **StoryArc** — 叙事弧线规划（主旨/氛围短文 + comprises 圈骨架成员——非全量入线；无 status）
 - **Chapter** — 剧本章节编排单元（无 status；自由节事后归组，组章即结构就绪）
-- **Section** — 节编排容器 + 定稿态载体（script_path 指 台词.ink + status **只管定稿**——跑团状态在成员 Event 上；节成员=includes 物化、时间由成员推导、顺序按成员 start_time）
+- **Section** — 节编排容器 + 定稿态载体（script_path 指 台词.ink + status **只管定稿**——草稿状态在成员 Event 上（洗稿 / 跑团两条车道）；节成员=includes 物化、时间由成员推导、顺序按成员 start_time）
 - **LineAudio** — 逐句台词行（节点 id=行身份；行 status 只代表音频审批 0→10→11，非 say 行拆分即 11）
 
 **角色美术**

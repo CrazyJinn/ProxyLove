@@ -34,6 +34,12 @@ re.split(r";[ \t]*(?:\\r?\\n|$)")（不复用 cypher_exec.split_cypher_statement
                              （StandingIllustration，static=1）并用 expands_to 挂边 → FAIL
                              （每套着装恰一个锚点，建着装占位时一起建；2026-11-29 约定）。
                              只引用既有 IllusDesign（MATCH 绑定后挂边）不触发
+  R7_subevent_without_enlist 语句级：新建了 SubEvent 节点，这条语句却没有同时让父事件
+                             入管线 → FAIL。事件一有 SubEvent 就是已细化，Event.status 此刻起
+                             应为 0——入管线是细化的职责，写法固定为
+                             SET e.status = coalesce(e.status, 0)（父事件还没有 status 才写 0）。
+                             并在同一条语句里：一个事件有几个 sub 就有几条这样的语句，并进去照模板抄
+                             就不会漏。只引用既有 SubEvent（MATCH 绑定后挂边）不触发
 
 防误报关键语义：
   - MERGE 节点模式绑定的变量，在同语句后续 MERGE 边中裸引用合法（正确写法即此形态）；
@@ -165,6 +171,7 @@ RULE_R3B = "R3b_semicolon_not_at_eol"
 RULE_R4 = "R4_bare_merge_node"
 RULE_R5 = "R5_unsupported_clause"
 RULE_R6 = "R6_illus_without_anchor"
+RULE_R7 = "R7_subevent_without_enlist"
 
 MSG_R1 = ("边 pattern 端点变量 `{var}` 未在本语句内声明——`;` 分隔的语句间变量不延续，"
           "MERGE/CREATE 会挂错节点或新建幽灵节点。修法：把该端点写成本语句内的 "
@@ -182,6 +189,10 @@ MSG_R6 = ("本条目新建了 IllusDesign 节点，但没有同时新建它的�
           "（StandingIllustration，variant_label='平静'，static=1，status=0），建着装占位时一起建"
           "（CREATE 节点 + MERGE (idn)-[:expands_to {sync:true}]->(an) 挂边，模板见 suggest-consumer 的 stager 域）。"
           "只引用既有 IllusDesign（MATCH 绑定后挂边）不触发本规则。")
+MSG_R7 = ("本语句新建了 SubEvent，却没有同时让父事件入管线——事件一有 SubEvent 就是已细化，"
+          "Event.status 此刻起应为 0。修法：在这条语句末尾加一句 SET e.status = coalesce(e.status, 0)"
+          "（父事件还没有 status 才写 0，已有值不动；模板见 suggest-consumer 的 stager 域）。"
+          "只引用既有 SubEvent（MATCH 绑定后挂边）不触发本规则。")
 
 # ── pattern 提取（在 mask 后文本上）──
 
@@ -269,8 +280,19 @@ def _r6_check(stmts: list, masked_stmts: list) -> tuple:
     return illus_idx[0], (has_anchor and has_edge)
 
 
+# 入管线写法：SET x.status = coalesce(x.status, 0)——x 须在本语句里绑定到 Event（R7 用）
+_R7_ENLIST_RE = re.compile(
+    r"\bSET\s+([A-Za-z_]\w*)\.status\s*=\s*coalesce\(\s*\1\.status\s*,\s*0\s*\)", re.IGNORECASE)
+
+
+def _r7_enlisted(masked: str) -> bool:
+    """R7 的通过条件：语句里有 SET x.status = coalesce(x.status, 0)，且 x 在本语句里绑定到 Event。"""
+    return any(re.search(r"\(\s*" + re.escape(m.group(1)) + r"\s*:\s*Event\b", masked)
+               for m in _R7_ENLIST_RE.finditer(masked))
+
+
 def lint_statement(stmt: str) -> dict:
-    """单条语句检测（R1/R2/R4/R5；R3 全文级在 lint_cypher 归并）。"""
+    """单条语句检测（R1/R2/R4/R5/R7；R3 全文级在 lint_cypher 归并）。"""
     violations = []
     masked = mask(stmt)
     preview = re.sub(r"\s+", " ", stmt.strip())[:60]
@@ -278,6 +300,10 @@ def lint_statement(stmt: str) -> dict:
     if _R5_RE.search(masked):
         violations.append({"rule": RULE_R5, "var": "", "at": preview, "message": MSG_R5})
         return {"preview": preview, "status": "FAIL", "violations": violations}
+
+    # R7：新建 SubEvent 的语句必须同时让父事件入管线
+    if "SubEvent" in _created_standalone_labels(masked) and not _r7_enlisted(masked):
+        violations.append({"rule": RULE_R7, "var": "", "at": preview, "message": MSG_R7})
 
     clauses = _clause_walk(masked)
     # 边 pattern span（含链式）与端点
@@ -478,7 +504,8 @@ CORRECT_STAGER = (
     "MATCH (l:Location {id:'L2'}) MATCH (sp:Spot {id:'SP2'}) MERGE (l)-[r:part_of]->(sp) ON CREATE SET r.sync=false;\n"
     "MATCH (e:Event {id:'E2'}) MERGE (sub:SubEvent {id:'SUB2'})\n"
     "ON CREATE SET sub.title='清晨告白 · 开场', sub.start_time='07:00', sub.end_time='07:00', sub.description='寒暄'\n"
-    "MERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\n"
+    "MERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true\n"
+    "SET e.status = coalesce(e.status, 0);\n"
     "MATCH (sub:SubEvent {id:'SUB2'}) MATCH (scn:Scene {id:'SCN2'})\n"
     "MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false;\n"
     "MATCH (sub:SubEvent {id:'SUB2'}) MATCH (il:IllusDesign {id:'IL2'})\n"
@@ -494,7 +521,8 @@ CORRECT_TEMPLATE = (
     "MATCH (e:Event {id:'E3'})\n"
     "MERGE (sub:SubEvent {id:'SUB3'})\n"
     "ON CREATE SET sub.title='内心独白', sub.start_time='09:00', sub.end_time='09:00', sub.description='忐忑'\n"
-    "MERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\n"
+    "MERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true\n"
+    "SET e.status = coalesce(e.status, 0);\n"
     "MATCH (sub:SubEvent {id:'SUB3'}) MATCH (scn:Scene {id:'SCN3'})\n"
     "MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false;\n"
     "MATCH (ch:Character {id:'CH3'}) MATCH (f:Info {id:'FACT1'}) MERGE (ch)-[rv:knows]->(f);\n"
@@ -505,11 +533,29 @@ CORRECT_IDEATOR = (
     "MATCH (c:Character {id:'C4'}), (f:Info {id:'FACT2'}) MERGE (c)-[r2:knows]->(f) ON CREATE SET r2.sync=false;\n"
     "MATCH (n {id:'E4'}) SET n.condition='choice:CH1[0]';\n"
 )
+# R7 语料：建 SubEvent 的自包含语句，入管线那一句有 / 无 / 写错了对象
+R7_WITHOUT_ENLIST = (
+    "MATCH (e:Event {id:'EV7'}) MERGE (sub:SubEvent {id:'SUB7'})\n"
+    "ON CREATE SET sub.title='隔壁桌凑近', sub.start_time='18:42:00', sub.end_time='18:42:00', sub.description='嗤笑出声'\n"
+    "MERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\n"
+)
+R7_WITH_ENLIST = (
+    "MATCH (e:Event {id:'EV7'}) MERGE (sub:SubEvent {id:'SUB7'})\n"
+    "ON CREATE SET sub.title='隔壁桌凑近', sub.start_time='18:42:00', sub.end_time='18:42:00', sub.description='嗤笑出声'\n"
+    "MERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true\n"
+    "SET e.status = coalesce(e.status, 0);\n"
+)
+R7_WRONG_TARGET = (
+    "MATCH (e:Event {id:'EV7'}) MERGE (sub:SubEvent {id:'SUB7'})\n"
+    "ON CREATE SET sub.title='隔壁桌凑近', sub.start_time='18:42:00', sub.end_time='18:42:00', sub.description='嗤笑出声'\n"
+    "MERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true\n"
+    "SET sub.status = coalesce(sub.status, 0);\n"
+)
 
 SELFTEST_CASES = [
     # (名称, cypher, 期望 FAIL 的规则列表——list 保留重复，一个端点一处违规)
     ("incident_form1_dangling_var", INCIDENT_FORM1, [RULE_R1]),
-    ("incident_form2_merge_unbound", INCIDENT_FORM2, [RULE_R2, RULE_R2]),
+    ("incident_form2_merge_unbound", INCIDENT_FORM2, [RULE_R2, RULE_R2, RULE_R7]),
     ("correct_stager_pass", CORRECT_STAGER, []),
     ("correct_template_pass", CORRECT_TEMPLATE, []),
     ("ideator_forms_pass", CORRECT_IDEATOR, []),
@@ -530,6 +576,13 @@ SELFTEST_CASES = [
      []),
     ("r6_reference_only_pass",
      "MATCH (sub:SubEvent {id:'SUB9'}) MATCH (il:IllusDesign {id:'IL7'}) MERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false;\n",
+     []),
+    # R7：新建 SubEvent 必须同时让父事件入管线（SET 父事件.status = coalesce(父事件.status, 0)）
+    ("r7_subevent_without_enlist_fail", R7_WITHOUT_ENLIST, [RULE_R7]),
+    ("r7_subevent_with_enlist_pass", R7_WITH_ENLIST, []),
+    ("r7_enlist_wrong_target_fail", R7_WRONG_TARGET, [RULE_R7]),
+    ("r7_reference_only_pass",
+     "MATCH (sub:SubEvent {id:'SUB9'}) MATCH (scn:Scene {id:'SCN7'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false;\n",
      []),
 ]
 

@@ -87,12 +87,12 @@ sequenceDiagram
 | StandingVideo | 绿底原视频完成 → 10（在 dashboard 看原视频批 / 驳） | 图上无下游；批准后由 `standing-video-finish` 抠像并装进 `99_game`（驳回 10→-1 回 `char-stand-video` 重出） |
 | SceneLayer | 图片完成 → 10 | 无下游；作为发布前置 |
 | VoiceDesign | 候选+试听落盘即写 `10`（无 submit 步；`candidates_path` 非空=候选待选，dashboard 试听「采用」固化 ref 后仍 10 走二审） | `11` → 节级配音（section-voice-publisher 要求 VoiceDesign=11） |
-| Event（事件草稿；2026-12-06 起跑团以事件为单位） | 草稿审：`空` 未入管线（未细化）→ `0` 待跑团 → tabletop 守护进程落盘草稿后 `10` 草稿待审 → 人工批准 `11`；驳回 `10→-1` / 撤回 `11→-1` 重跑（所在节的定稿一并作废）；草稿路径记在 `Event.draft_path` | `11`（已批）→ 所在节的定稿（chapter-dialoguer 只用已批的草稿） |
-| Section（定稿态） | 定稿审：`0` 待定稿（成员事件草稿全部已批才能做）→ dialoguer 产出 台词.ink 直写 `10` 定稿待审 → 人工批准 `11`；驳回 `10→-1` 重走 dialoguer；-1 亦来自成员事件草稿被驳回/撤回、级联；**编辑保存即 11**（人工编辑免审） | `11`（已批）→ 节级拆分+配音 + 该节立绘推进 |
+| Event（事件草稿；以事件为单位，两条互斥的车道） | 洗稿车道（默认）：`空` 未细化 → `0` 待写稿（细化入库时置：suggest-consumer 建 SubEvent 的语句一并写）→ 信封工具登记交稿后 `1` 轻小说已交（到位值）；作废重写 `1→-1`（换新稿重新交稿后回 1；所在节已有的定稿一并作废）。跑团车道（可开关）：`0` 待跑团 → tabletop 守护进程落盘草稿后 `10` 草稿待审 → 人工批准 `11`；驳回 `10→-1` / 撤回 `11→-1` 重跑。草稿路径记在 `Event.draft_path` | 洗稿车道 `1`（轻小说已交）/ 跑团车道 `11`（已批）→ 所在节的定稿 |
+| Section（定稿态） | 定稿审：`0` 待定稿（成员事件草稿全部到位才能做：洗稿车道全 1、跑团车道全 11）→ 洗稿器 / dialoguer 产出 台词.ink 直写 `10` 定稿待审 → 人工批准 `11`；驳回 `10→-1`（洗稿车道由洗稿器重洗，跑团车道重走 dialoguer）；-1 亦来自成员事件草稿被作废/驳回/换稿/撤回、级联；**编辑保存即 11**（人工编辑免审） | `11`（已批）→ 节级拆分+配音 + 该节立绘推进 |
 | LineAudio（逐句音频审） | 配音完成 → 行节点 `10`（section-voice-publisher 的 bind-graph 直写，不经 submit；**行级** status 只代表音频审批） | 全部行 `11` = 该节配音完成（派生判断，无节级批准按钮；全章各节产物就绪 + 立绘全 11 才发布） |
 
 > Chapter **无 status**（结构审已取消，组章即结构就绪）；AppearanceStyle / LanguageStyle / CostumeStyle / Scene 等数据节点完成值 `1`，**无审批**。
-> 产物各态独立——驳回事件草稿（Event.status→-1；所在节的定稿若在 10 / 11 一并作废——定稿只能用已批草稿）、驳回定稿（Section.status→-1，plot-design 下轮重调 dialoguer 整篇重写、行不动）、驳回单句 LineAudio 行只重配该句；上游变更的作废走 sync 级联（见 §6）。定稿支持**人工微调回路**：直接编辑 台词.ink 改单句 →「保存并同步 LineAudio」**保存即 11**（人工编辑免审，不经审批；写文件 + 对齐进图，被改句置 0 重配、未变句按 text_sha1 保留审批结果，手改不丢）。
+> 产物各态独立——作废 / 驳回事件草稿（Event.status→-1，或洗稿车道上换了稿重新交；所在节的定稿若在 10 / 11 一并作废——定稿只能用当前这份草稿）、驳回定稿（Section.status→-1：洗稿车道由洗稿器重洗，跑团车道 plot-design 下轮重调 dialoguer 整篇重写；行不动）、驳回单句 LineAudio 行只重配该句；上游变更的作废走 sync 级联（见 §6）。定稿支持**人工微调回路**：直接编辑 台词.ink 改单句 →「保存并同步 LineAudio」**保存即 11**（人工编辑免审，不经审批；写文件 + 对齐进图，被改句置 0 重配、未变句按 text_sha1 保留审批结果，手改不丢）。
 
 ---
 
@@ -100,7 +100,7 @@ sequenceDiagram
 
 > **职责**：叙事事件从无到有的完整生产线——**① event-ideator 共识（启发新 Event + 叙事基础占位，多轮迭代产 `_共识.md`）→ ② event-stager 定稿（消化共识拆 SubEvent + 演出域占位，产 `_定稿.md`）→ ③ suggest-consumer 严检执行（产建议 JSON，**用户确认后执行写回**）→ ④ char-design / scene-design 消化占位产资产 → ⑤ 跑团与定稿（Harness 推进器按事件调 tabletop 守护进程 → 人审事件草稿 → plot-design 编排定稿 / 配音）**。①~③ 由 `event-design` agent 全链编排（亦可用户直触各 skill 跑单段）。
 >
-> **门控说明**：跑团与定稿**不等美术资产**（前驱只看叙事素材——tabletop 守护进程的结构校验与预检报缺口），美术与写作并行推进；资产门控天然留在配音选绘（IllusDesign ≠ 11 报警跳过）与发布阶段，流程顺序靠占位节点（status=0 挂账，design 链入口查询天然圈到）+ 用户跑 design 链保证。**③ 执行写回前新事件不在图中**（共识→定稿全程文档接力，不经过图）——chapter-structurer 圈事件、跑团取材须在执行写回之后。
+> **门控说明**：事件草稿与定稿**不等美术资产**（前驱只看叙事素材——信封工具与 tabletop 守护进程的结构校验报缺口），美术与写作并行推进；资产门控天然留在配音选绘（IllusDesign ≠ 11 报警跳过）与发布阶段，流程顺序靠占位节点（status=0 挂账，design 链入口查询天然圈到）+ 用户跑 design 链保证。**③ 执行写回前新事件不在图中**（共识→定稿全程文档接力，不经过图）——chapter-structurer 圈事件、出信封 / 跑团取材须在执行写回之后。
 
 ### 分工边界
 
@@ -173,10 +173,10 @@ sequenceDiagram
     end
 
     rect rgb(255, 240, 245)
-    Note over PD,DB: ⑤ 跑团与定稿（不等美术资产——前驱只看叙事素材丰满度；跑团以事件为单位）
+    Note over PD,DB: ⑤ 事件草稿与定稿（不等美术资产——前驱只看叙事素材丰满度；以事件为单位，洗稿 / 跑团两条车道）
     U->>PD: Harness 推进器 run / plot-design section id（完整生产链见 §6）
-    PD->>DB: 按 Event→refines→SubEvent→anchored_at/appears_as 取材（一个事件一份草稿，人审后才给所在的节定稿）
-    Note over PD: tabletop 守护进程报结构缺口 → 报缺口退出（用户跑 event-stager / event-ideator 补素材）<br/>选绘只提需求、建占位，立绘出图归 char-design（美术与写作并行，门控在发布）
+    PD->>DB: 按 Event→refines→SubEvent→anchored_at/appears_as 取材（一个事件一份草稿：轻小说 / 跑团草稿；到位后才给所在的节定稿）
+    Note over PD: 信封工具 / tabletop 守护进程报结构缺口 → 报缺口退出（用户跑 event-stager / event-ideator 补素材）<br/>选绘只提需求、建占位，立绘出图归 char-design（美术与写作并行，门控在发布）
     end
 ```
 
@@ -317,20 +317,21 @@ sequenceDiagram
 
 ## plot-design —— 剧情创作生产链
 
-> **唯一职责**：推进**单节**（section id）从已批的事件草稿 → 定稿 → 拆分配音 → 选绘提需求（立绘出图归 char-design，plot-design 只核对汇报），到该节就绪为止。输入只认 section id（dashboard「推进此节」、Harness 推进器的无头会话或用户直呼；以标题指节时先查出唯一 id）。**无章级全量模式**——建章分节由用户直触 `chapter-structurer` 或 dashboard 人工编排，不经 plot-design；**跑团也不经 plot-design**（2026-12-06 起：事件草稿由 Harness 推进器按事件调 tabletop 守护进程，或用户直触，人在 dashboard 审）；BGM 走 scene-design，plot-design 不查不调；**发布不在职责内**——该节就绪即汇报退出，`chapter-publisher` 由用户直触。
+> **唯一职责**：推进**单节**（section id）从已到位的事件草稿 → 定稿 → 拆分配音 → 选绘提需求（立绘出图归 char-design，plot-design 只核对汇报），到该节就绪为止。输入只认 section id（dashboard「推进此节」、Harness 推进器的无头会话或用户直呼；以标题指节时先查出唯一 id）。**无章级全量模式**——建章分节由用户直触 `chapter-structurer` 或 dashboard 人工编排，不经 plot-design；**跑团也不经 plot-design**（2026-12-06 起：事件草稿由 Harness 推进器按事件调 tabletop 守护进程，或用户直触，人在 dashboard 审）；BGM 走 scene-design，plot-design 不查不调；**发布不在职责内**——该节就绪即汇报退出，`chapter-publisher` 由用户直触。
 >
-> 创作链（节级）：事件草稿（`tabletop-dialoguer` 按事件跑团——一个 Event 一份 跑团草稿.md，置 `Event.status=10` 草稿待审）→ 人工审事件草稿（dashboard 事件草稿审阅页批准 11 / 驳回 -1）→ `chapter-dialoguer`（台词.ink，从成员事件**已批**的草稿打磨，写 sec.status=10 定稿待审）→ 人工定稿审（批准 11 / 驳回 -1）→ `section-voice-publisher`（拆分进图 + 选绘 + 配音，行 10 待逐句审）→ 核对立绘需求（选绘只提需求、建占位；出图归 char-design，plot-design 不出图、只汇报）。**该节剧情侧就绪 = sec.status=11 ∧ 行全 11 ∧ say 行都有 uses 边；该节就绪 = 再加 本节 uses 立绘全 11**。
+> 创作链（节级）：事件草稿有两条互斥的车道——**洗稿车道（默认）**：Harness 的信封工具按事件出信封 → 外部写作 Agent 写轻小说、交稿（`Event.status=1`）→ 成员事件全是 1 的节由 Harness 的洗稿器 `ink-washer` 把轻小说洗成 台词.ink（写 sec.status=10 定稿待审）；**跑团车道（可开关）**：`tabletop-dialoguer` 按事件跑团（一个 Event 一份 跑团草稿.md，置 `Event.status=10` 草稿待审）→ 人工审事件草稿（dashboard 事件页批准 11 / 驳回 -1）→ `chapter-dialoguer`（台词.ink，从成员事件**已批**的草稿打磨，写 sec.status=10 定稿待审）。两条车道在定稿处汇合 → 人工定稿审（批准 11 / 驳回 -1） → `section-voice-publisher`（拆分进图 + 选绘 + 配音，行 10 待逐句审）→ 核对立绘需求（选绘只提需求、建占位；出图归 char-design，plot-design 不出图、只汇报）。**该节剧情侧就绪 = sec.status=11 ∧ 行全 11 ∧ say 行都有 uses 边；该节就绪 = 再加 本节 uses 立绘全 11**。
 
 ### 创作侧四阶段（对应 4 个 skill）
 
 | 阶段 | Skill | 职责 |
 |------|-------|------|
 | ① 建章分节 | `chapter-structurer`（**用户直触**） | 建 Chapter + 分节建 Section + includes 边（节成员 = 事件物化，时间由成员推导）；零文件产出 |
-| ② 事件跑团草稿 | `tabletop-dialoguer`（Harness 推进器按事件调度 / 用户直触，**不经 plot-design**） | 守护进程脚本跑团（`tabletop_runner.py run --event <id>`，实现在工作区 `Harness/tabletop-dialoguer/`、不依赖本仓库）：一次只演一个事件（骨架 / 静态包 / 认知编年史 / 共同经历，受限视角；同节前面的事件已发布的草稿作前情），角色出演与 DM 判定均为无状态 LLM 调用、journal 可断点续跑 → 产 **跑团草稿.md**（一个事件一份，落盘工作区 `Harness/24_跑团草稿/`；拍头 `【场景…｜block】` = 拓扑契约，头部取材指纹 --target tabletop）并置 Event.status 0 / -1 → 10、记 draft_path（唯一图写入）；草稿由人在 dashboard 审；结构缺口拒绝开跑 |
-| ③ 节级定稿 | `chapter-dialoguer` | 从成员事件**已批**的草稿按发生顺序打磨台词（逐事件指纹自检，stale 则把该事件置 -1 撤回重跑；已批的事件草稿是唯一创作土壤）→ 产 **台词.ink**（人读 ink 方言、机器可解析）；图写入 `SET sec.script_path + sec.status=10` |
+| ② 事件轻小说（洗稿车道，默认） | Harness 的信封工具 `event-enveloper` + 外部写作 Agent（推进器批量出信封 / 登记交稿，或 dashboard 事件页出信封 / 交稿；**不经 plot-design**） | 信封 = 把事件的图料整理成给写作 Agent 的提示词（零 LLM）：这场戏演什么、谁在场、各自知道什么、一拍一拍必须演到什么。写作 Agent 据此写一篇轻小说，交回 `<事件id>.md`（信封里只写文件名、不写路径，可以在别的机器上写；整批的用信封工具 `export` / `import` 送收），落进工作区 `Harness/26_事件工坊/轻小说/<事件id>.md`（事件工坊按类型分文件夹、文件名就是事件 id：`信封/` + `轻小说/`）；信封工具登记交稿：Event.status 0 → 1、记 draft_path（它的唯一图写入；换稿时连带作废所在节定稿） |
+| ②′ 事件跑团草稿（跑团车道，可开关） | `tabletop-dialoguer`（Harness 推进器按事件调度 / 用户直触，**不经 plot-design**） | 守护进程脚本跑团（`tabletop_runner.py run --event <id>`，实现在工作区 `Harness/tabletop-dialoguer/`、不依赖本仓库）：一次只演一个事件（骨架 / 静态包 / 认知编年史 / 共同经历，受限视角；同节前面的事件已发布的草稿作前情），角色出演与 DM 判定均为无状态 LLM 调用、journal 可断点续跑 → 产 **跑团草稿.md**（一个事件一份，落盘工作区 `Harness/24_跑团草稿/`；拍头 `【场景…｜block】` = 拓扑契约，头部取材指纹 --target tabletop）并置 Event.status 0 / -1 → 10、记 draft_path（唯一图写入）；草稿由人在 dashboard 审；结构缺口拒绝开跑 |
+| ③ 节级定稿 | 洗稿车道：Harness 的洗稿器 `ink-washer`（推进器派发 / 看板「洗稿」/ 入口 skill 直触；通常不经 plot-design 编排）；跑团车道：`chapter-dialoguer` | 洗稿器：把成员事件**已交**的轻小说按图上的骨架洗成 **台词.ink**（块 = 拍的机位、说话人 = 在场人物与其灵魂、分支与 stitch 名定好；硬门禁通过才落盘），图写入 `SET sec.script_path + sec.status=10`。dialoguer：从成员事件**已批**的跑团草稿按发生顺序打磨台词（逐事件指纹自检，stale 则把该事件置 -1 撤回重跑）→ 产 **台词.ink**，图写入同上 |
 | ④ 拆分+选绘+配音 | `section-voice-publisher` | 拆分对齐进图（幂等）→ LLM 逐句判 emotion / tts_text / 选立绘（portrait_binder 候选与建边 + 缺口占位 status=0——只提需求，出图归 char-design）→ Qwen3 逐句克隆 → 行 status=10 待逐句审；母带 = 行 `master_path`，不拷运行时副本 |
 
-> **口径**：跑团草稿.md 的产出 / 批准由 `Event.status` 标记（10 草稿待审 / 11 已批；一个事件一份，`Section` 的 1 / 2 已退役），新鲜度靠指纹；事件草稿没全批的节不定稿（2026-12-03 去除存量小说 / 存量直连两种兼容模式）；sec.status=11 才拆分配音；立绘 plot-design 不出图（2026-12-03 起归 char-design），行全 11 后只核对本节 uses 立绘、把未到 11 的按角色汇报；tabletop 结构缺口报缺口退出，用户跑 `event-stager` / `event-ideator` 补全后重跑。
+> **口径**：事件草稿的产出 / 到位由 `Event.status` 标记（洗稿车道 1 轻小说已交；跑团车道 10 草稿待审 / 11 已批；一个事件一份，`Section` 的 1 / 2 已退役），新鲜度：洗稿器洗稿前校验信封（图在出信封之后变过的、重出后轻小说没重新交稿的不洗——Harness 推进器的报告点名，由人在 dashboard 事件页重出信封、核对轻小说后重新交稿，不自动重出、不自动作废）、dialoguer 自检指纹；成员事件草稿没全到位的节不定稿（没有存量小说 / 存量直连的兼容模式）；sec.status=11 才拆分配音；立绘 plot-design 不出图（归 char-design），行全 11 后只核对本节 uses 立绘、把未到 11 的按角色汇报；结构缺口（信封工具 / tabletop）报缺口退出，用户跑 `event-stager` / `event-ideator` 补全后重跑。
 
 ### 节点 → Skill 映射
 
@@ -338,8 +339,8 @@ sequenceDiagram
 |--------|-------|------------|------|
 | Chapter | `chapter-structurer`（**用户直触**，不经 plot-design） | 无 status（组章即结构就绪，属性已从图删除） | — |
 | Section（编排容器） | `chapter-structurer`（创建 status=0；**用户直触**）或 dashboard 人工编排直写；定稿态由 dialoguer 写 | status 见下行 | — |
-| Event.status（事件草稿） | `tabletop-dialoguer`（Harness 推进器按事件调度或用户直触，**不经 plot-design**）；草稿为纯文件，路径记在 `Event.draft_path` | 空 未入管线（未细化）/ 0 待跑团 / -1 作废重跑 → 10 草稿待审（守护进程落盘草稿后置位，其唯一图写入）→ 11 已批（dashboard 事件草稿审阅页批准）；驳回 10→-1、撤回 11→-1（所在节定稿一并作废）；新鲜度靠指纹（dialoguer 自检，stale 则 11→-1 撤回重跑） | ✅（事件草稿审 10→11） |
-| Section.status（定稿态） | `chapter-dialoguer`（写 script_path+status=10；台词.ink 为纯文件产物） | 0 待定稿（成员事件草稿全 11 才能做）→10 定稿待审→11 已批（dashboard 批准/编辑保存即 11）；-1 作废（事件草稿被驳回/撤回、级联、人工驳回）↔dialoguer 重写回 10 | ✅（定稿审 10→11） |
+| Event.status（事件草稿） | `0`：suggest-consumer 细化入库时置（建 SubEvent 的语句一并写）；洗稿车道：Harness 的信封工具登记交稿（推进器批量 / dashboard 事件页）；跑团车道：`tabletop-dialoguer`（推进器 / 用户直触）。**都不经 plot-design**；草稿为纯文件，路径记在 `Event.draft_path` | 洗稿车道：空 未细化 / 0 待写稿 / -1 作废重写 → 1 轻小说已交（信封工具登记时置位，到位值；换稿重新交、所在节定稿一并作废）。跑团车道：0 待跑团 / -1 作废重跑 → 10 草稿待审（守护进程落盘草稿后置位）→ 11 已批（dashboard 批准）；驳回 10→-1、撤回 11→-1（所在节定稿一并作废）；新鲜度靠指纹（dialoguer 自检，stale 则 11→-1 撤回重跑） | 洗稿车道没有事件级审批（审批在节的定稿上）；跑团车道 ✅（事件草稿审 10→11） |
+| Section.status（定稿态） | 洗稿器（洗稿车道）/ `chapter-dialoguer`（跑团车道）写 script_path+status=10；台词.ink 为纯文件产物 | 0 待定稿（成员事件草稿全到位才能做：洗稿车道全 1、跑团车道全 11）→10 定稿待审→11 已批（dashboard 批准/编辑保存即 11）；-1 作废（事件草稿被作废/驳回/撤回/换稿、级联、人工驳回）↔洗稿器 / dialoguer 重写回 10 | ✅（定稿审 10→11） |
 | LineAudio（逐句台词行 ×N） | `section-voice-publisher`（拆分进图 + 配音） | say 行：-1/0→10→11；非音频行拆分即 11 | ✅（逐句审） |
 | LineAudio（音频环境行 op=transition / bed_start） | `ambient-sfx-designer`（plot-design 单节聚焦在配音步之后编排） | sfx / bed 行：0→10→11 | ✅（逐句审） |
 | StandingIllustration | 占位由 `section-voice-publisher` 选绘 apply 建（uses 边 + 缺口 status=0，只提需求）；出图归 `char-design`（char-stand-designer），plot-design 不推进 | 占位 0 →（char-design）10→11 | ✅ |
@@ -366,11 +367,16 @@ sequenceDiagram
     end
 
     rect rgb(255, 248, 240)
-    Note over A,SV: ② 单节产物链：事件草稿（tabletop 按事件跑团 → Event.status=10 → 人审 11；Harness 推进器调度，不经 plot-design）<br/>→ dialoguer 台词.ink（写 Section.status=10 定稿待审）→ 人工定稿审（dashboard 批准 10→11，plot-design 停等）→ 拆分进图+配音 → 逐句音频审
-    opt 成员事件草稿没全批（未细化 / 未产出 / 待审）
-        A-->>U: 📋 指路后退出，不拉跑团、不替人批：未细化的走 event-design；<br/>未产出的交给 Harness 推进器 run（tabletop_runner.py run --event）；待审的到 dashboard 事件草稿审阅页批 / 驳
+    Note over A,SV: ② 单节产物链：事件草稿（以事件为单位，Harness 的工具产出，不经 plot-design——洗稿车道：信封 → 轻小说 → Event.status=1；跑团车道：跑团 → 10 → 人审 11）<br/>→ 定稿（洗稿车道 ink-washer 洗出 / 跑团车道 dialoguer 打磨；写 Section.status=10 定稿待审）→ 人工定稿审（dashboard 批准 10→11，plot-design 停等）→ 拆分进图+配音 → 逐句音频审
+    opt 成员事件草稿没全到位（未细化 / 没交轻小说 / 没出跑团草稿 / 待审）
+        A-->>U: 📋 指路后退出，不拉跑团、不出信封、不替人批：未细化的走 event-design；<br/>没交轻小说的去 dashboard 事件页出信封 / 交稿（或 Harness 推进器 run 批量出信封）；跑团草稿没出的交给推进器 run；待审的到 dashboard 事件页批 / 驳
     end
-    opt 成员事件草稿全 11，且 sec.status = 0 / -1（待定稿）
+    opt 成员事件草稿全 1（轻小说已交），且 sec.status = 0 / -1（待定稿）
+        A->>DG: Skill ink-washer sec_id（Harness 的洗稿器；通常由推进器派发，这里是兜底）
+        Note right of DG: 校验信封新鲜度 → 按骨架调模型洗成 台词.ink（硬门禁：解析 / 块 / 说话人 / 舞台 / 分支契约）→ 写 sec.status=10
+        DG-->>A: 定稿待审（sec.status=10）
+    end
+    opt 成员事件草稿全 11（跑团车道），且 sec.status = 0 / -1（待定稿）
         A->>DG: Skill chapter-dialoguer sec_id
         Note right of DG: 逐事件指纹自检（stale → 该事件 11→-1 撤回，报告后停止）<br/>按事件发生顺序把已批草稿打磨成台词（场景块照拍头 block 契约、分支照图 Choice）→ 产 台词.ink，写 sec.status=10
         DG-->>A: 定稿待审（sec.status=10；人工微调走定稿编辑器保存即 11 免审）
@@ -444,8 +450,9 @@ sequenceDiagram
 | Skill | 阶段 | 功能 | 主要产出 | 读写图 / 写 status |
 |-------|------|------|---------|-------------------|
 | chapter-structurer | ① 章级结构（**用户直触**，不经 plot-design） | 建 Chapter + 按情感弧分节建 Section（纯编排容器）+ 各节 `Section-includes->Event`（块 id=scene_id 由 tabletop 现场取用，structurer 不碰块） | Chapter + has_section + Section + includes 边 | ✅ |
-| tabletop-dialoguer | ② 事件跑团草稿（chapter-novelist 已软删 2026-11-20；2026-12-06 起以事件为单位） | 守护进程脚本跑团（工作区 `Harness/tabletop-dialoguer/` 的独立工具，不依赖本仓库）：一次只演一个事件（受限视角圈定：这个事件的 SubEvent + 相关角色认知集内的 Info[has_cognition→about，forms 锚≤拍时刻取最新；无 forms=前史认知] + 名下固有 Info[has_info]；同节前面的事件已发布的草稿作前情），角色出演与 DM 判定为无状态 LLM 调用、journal 可断点续跑 → 产 **跑团草稿.md**（一个事件一份；拍头 `【场景…｜block】`=拓扑契约 + 头部取材指纹 --target tabletop） | 工作区 `Harness/24_跑团草稿/ch<NN>/sec<MM>/[<分支签名>/]<事件hexid>/跑团草稿.md`（创作土壤归 Harness；路径记在 `Event.draft_path`）+ Event.status 0 / -1 → 10（唯一图写入）；由 Harness 推进器按事件调度或用户直触，不经 plot-design | ✅（事件草稿审 10→11） |
-| chapter-dialoguer | ③ 节级定稿 | 从成员事件**已批**的草稿按发生顺序打磨台词（逐事件指纹自检，stale 则把该事件置 -1 撤回重跑；已批的事件草稿是唯一创作土壤）→ 产人读 ink 方言 **台词.ink**（不写演出标注，立绘由配音期选绘判定）；图写入 `SET sec.script_path + sec.status=10` 定稿待审 | `25_剧本/ch<NN>/sec<MM>/台词.ink` + Section 定稿态 | — |
+| ink-washer | ②′ 事件轻小说 → 节级定稿（洗稿车道，默认；实现是工作区 `Harness/ink-washer/`，本仓库只有入口说明。信封与交稿在 Harness 的信封工具 / dashboard 事件页，本仓库没有对应 skill） | plot-design 的兜底入口：拉起 Harness 的洗稿器，把成员事件已交的轻小说按图上的骨架洗成 **台词.ink**（硬门禁通过才落盘，`--dry-run` 可先看产物）；通常由 Harness 推进器派发或 dashboard 看板「洗稿」按钮直触 | 本仓库 `25_剧本/ch<NN>/sec<MM>/台词.ink` + Section 定稿态（0 / -1 → 10，唯一图写入；覆盖前备份旧 ink）；节批准 / 驳回在 dashboard | ✅（定稿审 10→11，在节上） |
+| tabletop-dialoguer | ②″ 事件跑团草稿（跑团车道，可开关；chapter-novelist 已软删 2026-11-20；以事件为单位） | 守护进程脚本跑团（工作区 `Harness/tabletop-dialoguer/` 的独立工具，不依赖本仓库）：一次只演一个事件（受限视角圈定：这个事件的 SubEvent + 相关角色认知集内的 Info[has_cognition→about，forms 锚≤拍时刻取最新；无 forms=前史认知] + 名下固有 Info[has_info]；同节前面的事件已发布的草稿作前情），角色出演与 DM 判定为无状态 LLM 调用、journal 可断点续跑 → 产 **跑团草稿.md**（一个事件一份；拍头 `【场景…｜block】`=拓扑契约 + 头部取材指纹 --target tabletop） | 工作区 `Harness/24_跑团草稿/ch<NN>/sec<MM>/[<分支签名>/]<事件hexid>/跑团草稿.md`（创作土壤归 Harness；路径记在 `Event.draft_path`）+ Event.status 0 / -1 → 10（唯一图写入）；由 Harness 推进器按事件调度或用户直触，不经 plot-design | ✅（事件草稿审 10→11） |
+| chapter-dialoguer | ③ 节级定稿（跑团车道） | 从成员事件**已批**的跑团草稿按发生顺序打磨台词（逐事件指纹自检，stale 则把该事件置 -1 撤回重跑；已批的事件草稿是唯一创作土壤）→ 产人读 ink 方言 **台词.ink**（不写演出标注，立绘由配音期选绘判定）；图写入 `SET sec.script_path + sec.status=10` 定稿待审 | `25_剧本/ch<NN>/sec<MM>/台词.ink` + Section 定稿态 | — |
 | section-voice-publisher | ④ 节级拆分+选绘+配音 | 定稿已批（Section.status=11）：拆分对齐进图（幂等）→ LLM 逐句判 emotion / tts_text / 选立绘（apply 建 uses 边，缺变体兜底建）→ Qwen3 逐句克隆 → bind-graph 行 status=10；母带即产物，运行时副本由发布期收录 | 图逐句行 + uses 选绘边 + 立绘缺口 + `15_声音/` 母带（master_path） | ✅ |
 | ambient-sfx-designer | ⑤ 节级环境音 | 推进单节音频环境行（sfx 点状行走 Freesound CC0 实录检索、bed 音床行走 AudioFly 生成；候选直接 finalize 落母带并写图 ambient_track + status=10，试听在逐句审——驳回重做时 sfx 换检索词、bed 换 seed；不拷运行时副本——发布期按 status=11 收录） | `15_声音/` sfx / bed 母带 + `15_声音/sfx_raw/SOURCES.md` | ✅ |
 | chapter-publisher | 章级发布（用户直接触发，不经 plot-design） | 全章各节产物就绪（各节 Section.status=11 ∧ 行全 11）时**从图投影**合并 + 立绘/背景/BGM/已批音频（voices+sfx，voice_bundler publish 按 status=11）到运行时 + 补 manifest.voices / chapter_packs | `99_game/` 资源 + manifest | ✅ |
@@ -505,7 +512,7 @@ sequenceDiagram
 │
 ├── 15_声音/                          # TTS 逐句母带（<ch_hexid>/<block_hexid>/<行_hexid>.wav = 图行 master_path；requirements/ venv 锁文件；sfx_raw/ Freesound CC0 登记与素材）
 │
-├── 25_剧本/                          # 定稿产出（节级：dialoguer 出台词.ink；structurer 零文件产物）。跑团草稿.md 由 tabletop 按事件落在工作区 Harness/24_跑团草稿/
+├── 25_剧本/                          # 定稿产出（节级：洗稿器〔洗稿车道〕或 dialoguer〔跑团车道〕出台词.ink；structurer 零文件产物）。事件草稿不在这里：轻小说与跑团草稿由 Harness 的工具落在工作区 Harness/26_事件工坊/、Harness/24_跑团草稿/
 │   ├── ch<NN>/                       # NN=chapter_no：各 sec<MM>/（MM=section_no；台词.ink）
 │   └── 自由节/sec<MM>/               # 未组章自由节
 │

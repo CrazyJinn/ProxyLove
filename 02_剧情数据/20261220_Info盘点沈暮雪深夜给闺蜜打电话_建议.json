@@ -1,0 +1,18 @@
+[
+  {
+    "check": "I3_new_info",
+    "priority": "low",
+    "reason": "事件 Info·成立动作在戏外，挂出处：沈暮雪对陈默产生了好感（knowledge_level=3，开始为真 2024-06-25 22:30:00）。出处 沈暮雪，宿主默认自知、不建认知。依据——图上实查：事件 沈暮雪深夜给闺蜜打电话(05673205eb800005) 与人物 id 为现查，同义对照池为空（事件无同承载 Info，前后七天与二人认知集无相关事实，全量仅有林梦名下固有 Info「对陈默有好感」，主体不同）；常识推断：开始为真的时刻取 22:30，按当晚「路灯下挡下纠缠」陈默上前挡下推定；用户裁定：这通电话只是把已有的好感告诉闺蜜，不挂成立事件。严检无改写。",
+    "content": "新 Info 节点，出处边 沈暮雪 → Info；content 不填",
+    "cypher": "MERGE (f:Info {id:'05745729eec00000'}) ON CREATE SET f.title='沈暮雪对陈默产生了好感', f.knowledge_level=3, f.start_time='2024-06-25 22:30:00';\nMATCH (h:Character {id:'047e85bdc4000006'}) MATCH (f:Info {id:'05745729eec00000'}) MERGE (h)-[r:origin_of]->(f) ON CREATE SET r.sync=false;\n",
+    "source": "event-ideator"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "low",
+    "reason": "季棠的认知（偏差态）：BELIEVES「沈暮雪对一个比她小的男孩有了好感」，来路 TOLD、来源 沈暮雪，forms 锚 沈暮雪深夜给闺蜜打电话(05673205eb800005)。所信命题比事实弱一档（不知道对方是陈默），故必填 title。依据——图上实查：拍面写的是「坦白对一个男孩有了好感，但是对方比她小」；锚事件 23:50 不早于事实开始为真的 22:30；季棠名下无同三元认知；用户裁定：季棠只知道有个男孩。严检无改写。",
+    "content": "新 Cognition 节点，持有边 季棠 → Cognition，指向边 Cognition → Info，成因边 电话事件 → Cognition，来源边 沈暮雪 → Cognition；依赖 #1 生成的 Info id",
+    "cypher": "MERGE (c:Cognition {id:'05745729eec00001'}) ON CREATE SET c.type='BELIEVES', c.channel='TOLD', c.title='沈暮雪对一个比她小的男孩有了好感';\nMATCH (ch:Character {id:'0507e713eac00003'}) MATCH (c:Cognition {id:'05745729eec00001'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'05745729eec00001'}) MATCH (i:Info {id:'05745729eec00000'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'05673205eb800005'}) MATCH (c:Cognition {id:'05745729eec00001'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;\nMATCH (src:Character {id:'047e85bdc4000006'}) MATCH (c:Cognition {id:'05745729eec00001'}) MERGE (src)-[s:source_of]->(c) ON CREATE SET s.sync=false;\n",
+    "source": "event-ideator"
+  }
+]

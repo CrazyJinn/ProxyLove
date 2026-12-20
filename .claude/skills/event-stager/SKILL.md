@@ -51,6 +51,7 @@ OUTPUT_DIR="02_剧情数据"
 ```
 
 - SubEvent 属性仅 id/title/start_time/end_time/description；**无** status/type/involved/occurs_at。
+- **父事件入管线随 SubEvent 一并落图**：事件一有 SubEvent 就是已细化，`Event.status` 从没有变成 `0`（两条车道的共同起点）。这一句由 suggest-consumer 的 S2 语句带（`SET e.status = coalesce(e.status, 0)`，父事件还没有 status 才写），本层定稿不必写 status；补拆、重拆已有事件不改它的状态。
 - 占位节点属性 = 最小启动集（Spot: name/kind/description 无 status 骨架；Scene: name/scene_type；CostumeStyle: name/vibe；IllusDesign: 裸节点；StandingIllustration 锚点占位: variant_label='平静'/static=1/status=0——后四者流水线 status=0 起点，含义是"待生产"非"占位标记"）；其余字段由消化方（scene-designer / char-design 链）按各自 Schema 补全。
 - 占位 Scene 后续改名/改字段不造成 sub 漂移（title/description 不引用机位信息，见 §2 规范）。
 

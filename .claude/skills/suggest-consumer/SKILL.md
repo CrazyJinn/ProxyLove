@@ -71,7 +71,7 @@ OUTPUT_DIR="02_剧情数据"
 
 - ideator：不建 SubEvent/Spot/Scene/CostumeStyle/IllusDesign/Choice，不改既有节点属性（I5 的 StoryArc.description 除外）；
 - refiner（I1 细化块）：只产 Character.priority、at 边（type=居住/工作，挂保留名占位或点名轮既有 Location id）、基础固有 Info + has_info 边（节点标签 `Info`）；不建 Event/事件 Info/Choice/Spot/Scene/SubEvent/CostumeStyle/IllusDesign，不改 vibe/name/事件条目；
-- stager：不建 Event/Info/Choice/Location/Character；Event 直挂 anchored_at/appears_as 为违规（EA5）；建 IllusDesign 占位时必须同时建它的锚点占位（StandingIllustration static=1 + expands_to，见模板——R6 lint 会拦）；
+- stager：不建 Event/Info/Choice/Location/Character；Event 直挂 anchored_at/appears_as 为违规（EA5）；建 IllusDesign 占位时必须同时建它的锚点占位（StandingIllustration static=1 + expands_to，见模板——R6 lint 会拦）；**不改既有节点属性，唯一例外是父事件入管线**——S2 建 SubEvent 的语句末尾带 `SET e.status = coalesce(e.status, 0)`，父事件还没有 status 才写 `0`，已有值不动（R7 lint 会拦缺这句的）。入管线是细化的职责：事件一有 SubEvent 就是已细化，`Event.status` 此刻起是 `0`（两条车道共同的起点），不等推进器来置；I2 新建事件（还没有 SubEvent）不写 status；
 - novelist（N1）：只提新 Event/Info + 定位边（occurs_at/involved/leads_to/establishes）与认知条目（has_cognition/about/forms），**禁改既有实体属性、禁夹带校验节点、不建固有 Info**。
 
 **违例处置**：可无损改写的（措辞越界、格式、序号、转义）就地改写，**before/after 逐条记入汇报**；改写会改变叙事语义的 → 停下问用户。
@@ -109,7 +109,7 @@ OUTPUT_DIR="02_剧情数据"
 - **执行机制**：
   1. JSON 内全部 cypher 按序写入 `.tmp/consumer/<主题>_执行.cypher`（每语句 `;` 结尾、依赖有序）；
   2. `cypher_exec.py -f <file> --multi` **单事务**执行——全成或全败无半写状态，MERGE 幂等可安全重跑；
-  3. **读回验证**（写后必读回）：逐类节点/边 MATCH 计数对照 JSON 条目数；抽查 refines sync=true、anchored_at/appears_as 挂 SubEvent 不挂 Event、占位节点最小启动集与 status=0、每个新建 IllusDesign 下恰有一个 static=1 的锚点占位；
+  3. **读回验证**（写后必读回）：逐类节点/边 MATCH 计数对照 JSON 条目数；抽查 refines sync=true、anchored_at/appears_as 挂 SubEvent 不挂 Event、占位节点最小启动集与 status=0、每个新建 IllusDesign 下恰有一个 static=1 的锚点占位、本轮新建 SubEvent 的父事件 `status = 0`；
   4. 验证通过 → 删临时文件（`.tmp/` 用后即删）；验证不符 → 保留临时文件并报路径。
 - **失败处置**：事务失败或读回不符 → 原样报错停下，**不擅自重试、不擅自修补**——修复决策交用户（可改共识/定稿重走，或人工 dashboard 处置）。
 - **与 dashboard 通道幂等共存**：雪花 id 固定 + MERGE + `ON CREATE SET`——即使执行后 dashboard 再采纳同一 JSON 也不会重复建节点；两通道互不冲突。
@@ -199,12 +199,14 @@ MATCH (cs:CostumeStyle {id:'<cs_id_既有或上方占位>'}) MATCH (idn:IllusDes
 // 锚点占位——每套着装恰一个（平静 · static=1，立绘视频首帧；固定姿势由 char-illus-designer 出设计图时经 standing_anchor.py ensure 补齐）
 CREATE (an:StandingIllustration {id:'<snowflake>'}) SET an.variant_label='平静', an.static=1, an.status=0;
 MATCH (idn:IllusDesign {id:'<snowflake_同上>'}) MATCH (an:StandingIllustration {id:'<snowflake_同上>'}) MERGE (idn)-[r:expands_to]->(an) ON CREATE SET r.sync=true;
-// SubEvent：本体+refines 一体语句；anchored_at / appears_as 各自独立语句
+// SubEvent：本体+refines+父事件入管线 一体语句；anchored_at / appears_as 各自独立语句
+// 末句不可省（lint R7）：事件一有 SubEvent 就是已细化，父事件此刻入管线——还没有 status 才写 0，已有值不动
 MATCH (e:Event {id:'<parent_id>'})
 MERGE (sub:SubEvent {id:'<snowflake>'})
 ON CREATE SET sub.title='<叙事短名>', sub.start_time='<插值时间>', sub.end_time='<同值>',
               sub.description='<节拍链，规范见 SubEvent.md 撰写契约>'
-MERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;
+MERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true
+SET e.status = coalesce(e.status, 0);
 MATCH (sub:SubEvent {id:'<snowflake_同上>'}) MATCH (scn:Scene {id:'<scene_id_既有或本建议占位>'})
 MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false;
 MATCH (sub:SubEvent {id:'<snowflake_同上>'}) MATCH (il:IllusDesign {id:'<illus_id_继承既有或本建议占位>'})

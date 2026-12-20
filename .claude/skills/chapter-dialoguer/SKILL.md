@@ -3,6 +3,7 @@ name: chapter-dialoguer
 description: |
   推进 Section 图节点的定稿段：读成员事件的**已批**草稿（跑团草稿.md，tabletop-dialoguer 按事件产——一个 Event 一份，拍头【场景…｜block <scene_block_id>】拓扑契约；路径取 Event.draft_path；逐事件取材指纹自检，stale 的把该事件置 -1 回跑团重跑、不写定稿；分支事实以图 Choice/option 为准；已批的事件草稿是唯一创作土壤，事件草稿没全批的节先回去跑团 / 审草稿）→ 按事件发生顺序把各份草稿**节奏重写**逐句对话（非转写：剥离 DM 判定/量化附录等非叙事杂质、钉子句仅限事实锚、旁白/内心轨量化纪律、感官句迁移、sfx 每场景块 ≤1）→ 产节级 台词.ink（人读/人改的唯一定稿格式，ink 方言 v3）→ ink_line_lint 量化门禁（比对源 = 全部成员事件的草稿）→ 写图 `SET sec.script_path + sec.status=10` 待审（dashboard 批准 11 后方可拆分配音）。
   双模式：常规创作 / 填充模式（只扩写 llm: 占位，其余行一字不动）。不兼容旧流程的小说.md / 历史提纲文件（2026-12-03 去除）。BGM 不归本 skill。本 skill 不拉跑团：事件草稿由 Harness 推进器 / tabletop-dialoguer 另行产出并经人在 dashboard 批准。
+  服务跑团车道（成员事件的草稿是跑团草稿、status 全 11）。洗稿车道（成员事件是轻小说、status 全 1）的节级 ink 由 Harness 的洗稿器 ink-washer 产出，不经本 skill；plot-design 按 status 取值分流。
   在需要为某节产定稿台词、或定稿含 llm: 占位需填充时使用（由 plot-design 编排触发）。
 argument-hint: <section_id>
 arguments:
@@ -13,6 +14,8 @@ allowed-tools: Read, Bash, Write, Edit
 > **status=-1 = 作废重做**：当本节 `Section.status` 被重置为 `-1` 时（如 Section/Chapter 属性变更沿 has_section/produces 级联、成员事件草稿在 dashboard 被驳回或撤回〔dashboard 会一并作废所在节的定稿〕、事件草稿指纹 stale、或人工在 dashboard 驳回定稿），即使 `台词.ink` 已落盘，也**必须重新创作并覆盖**（定稿后写回 10 待审）。`-1` 明确表示有旧产物要覆盖，**禁止因文件已存在而跳过，也禁止读旧台词内容**，直接以当前图节点数据 + 创作土壤（成员事件的已批草稿——须先过指纹自检）为唯一来源重新创作。
 
 # 节细节对话（Section 定稿态 · status=0/-1/10/11）
+
+> **本 skill 服务跑团车道**：输入是成员事件**已批的跑团草稿**（`Event.status = 11`）。成员事件全是 `1`（轻小说已交）的节走洗稿车道——节级 `台词.ink` 由工作区 Harness 的洗稿器 `ink-washer` 从轻小说洗出（推进器派发，或入口 skill `ink-washer` 直触），不经本 skill。
 
 剧情创作流程的**定稿段**（节级第二环；第一环 tabletop-dialoguer 产跑团草稿——chapter-novelist 已软删 2026-11-20）。读创作土壤（本节**成员事件**的已批草稿**跑团草稿.md**——拍头【场景…｜block】行即拓扑契约），**从草稿打磨重写**逐句对话，产出节级 **`台词.ink`**——人读/人改的定稿 ink 方言（**机器可解析**：人工批准后由 section-voice-publisher 拆分进图）。
 
