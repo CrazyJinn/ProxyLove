@@ -36,7 +36,7 @@ room:
     - 0
     - 90
     - 0
-    desc: 整面落地窗,上午日光
+    desc: 整面落地窗,朝向庭院
   deco: 别墅客厅,沙发面对壁挂大屏,空旷像样板间
   floor_material: 浅色大板砖
   wall_material: 乳胶漆
@@ -153,6 +153,54 @@ scenes:
     - 0
     color: '#3a3f46'
     intensity: 0.3
+  objects_delta:
+    add: []
+    remove: []
+    replace: []
+  text_passthrough: []
+- id: livingroom_night
+  scene_id: 0575549291000001
+  scene_name: 林梦家-客厅
+  spot: 林梦家-客厅
+  camera:
+    pos:
+    - 0.5
+    - 1.55
+    - 2.3
+    look_at:
+    - 0.5
+    - 1.0
+    - -2.4
+    fov: 60
+  lights:
+  - type: point
+    pos:
+    - -2.8
+    - 2.2
+    - 0
+    color: '#a8c4e0'
+    intensity: 0.3
+  - type: point
+    pos:
+    - 0.5
+    - 2.6
+    - -1.0
+    color: '#ffe2b8'
+    intensity: 1.6
+  - type: point
+    pos:
+    - 0.5
+    - 1.5
+    - -2.6
+    color: '#8fb4e0'
+    intensity: 1.2
+  - type: ambient
+    pos:
+    - 0
+    - 2.0
+    - 0
+    color: '#1a1e28'
+    intensity: 0.15
   objects_delta:
     add: []
     remove: []

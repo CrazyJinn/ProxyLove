@@ -1,0 +1,42 @@
+[
+ {
+  "check": "I2_new_event",
+  "priority": "medium",
+  "reason": "新事件 季棠来网吧量队服：2024-06-28 13:00:00~14:00:00，交流，锚 网咖(05406c1e0cc00003)，involved 季棠(0507e713eac00003)、沈暮雪(047e85bdc4000006)、陈默(047e85bdc4000002)、Wings 3/4/5 号位；condition 三选一选了沈暮雪 → 现查 Choice 0520c86e42400050 label 字典序 回拨沈暮雪入队=1；挂线 沈暮雪线(053a685442800000)；因果 沈暮雪深夜给闺蜜打电话(05673205eb800005) → 本事件。图上实查：06-28 [1] 周目全空；季棠 has_info 服装店店员、06-03 陈默置装六百八(0520c86e42400009，无 condition) 她在场，见过陈默；季棠→沈暮雪 relation 边既有；季棠认知仅 BELIEVES「对一个比她小的男孩有了好感」TOLD forms←电话，对确定关系零认知——用户设定「沈暮雪一开始不知情」成立。Wings 三人无着装节点，沿既有惯例 involved 不挂 appears_as。从严不立 Info：本事件无持久事实翻盘，只追加季棠认知。严检无改写。",
+  "content": "新 Event 节点 季棠来网吧量队服；定位边 → 网咖；参与边 季棠/沈暮雪/陈默/Wings×3；挂线边 沈暮雪线 → Event；因果边 沈暮雪深夜给闺蜜打电话 → Event",
+  "cypher": "MERGE (e:Event {id:'05753b566b400000'}) ON CREATE SET e.title='季棠来网吧量队服', e.start_time='2024-06-28 13:00:00', e.end_time='2024-06-28 14:00:00', e.type='交流', e.condition='choice:0520c86e42400050[1]';\nMATCH (e:Event {id:'05753b566b400000'}) MATCH (l:Location {id:'05406c1e0cc00003'}) MERGE (e)-[r:occurs_at]->(l) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'0507e713eac00003'}) MATCH (e:Event {id:'05753b566b400000'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000006'}) MATCH (e:Event {id:'05753b566b400000'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000002'}) MATCH (e:Event {id:'05753b566b400000'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'0567042c0f000000'}) MATCH (e:Event {id:'05753b566b400000'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'0567042c0f000001'}) MATCH (e:Event {id:'05753b566b400000'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'0567042c0f000002'}) MATCH (e:Event {id:'05753b566b400000'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (a:StoryArc {id:'053a685442800000'}) MATCH (e:Event {id:'05753b566b400000'}) MERGE (a)-[r:comprises]->(e) ON CREATE SET r.sync=false;\nMATCH (x:Event {id:'05673205eb800005'}) MATCH (e:Event {id:'05753b566b400000'}) MERGE (x)-[r:leads_to]->(e) ON CREATE SET r.sync=false;\n",
+  "source": "event-ideator"
+ },
+ {
+  "check": "R4_cognition",
+  "priority": "low",
+  "reason": "季棠认知追加（用户裁定从严停在 SUSPECTS）：type SUSPECTS，title「让沈暮雪动心的就是陈默」≠ Info title 故必填；about 沈暮雪对陈默产生了好感(05745729eec00000)；channel WITNESS；forms 锚本事件 05753b566b400000（同轮生成，依赖 #1）。三元 (季棠, 05745729eec00000, forms=本事件) 图上不存在——旧条 forms 锚 06-25 电话，零改动。不升到「确定关系」：沈暮雪全程没承认。严检无改写。",
+  "content": "新 Cognition（季棠 SUSPECTS 让沈暮雪动心的就是陈默），持有边 季棠 → Cognition，指向边 → 沈暮雪对陈默产生了好感，成因边 本事件 → Cognition",
+  "cypher": "MERGE (c:Cognition {id:'05753b566b400001'}) ON CREATE SET c.type='SUSPECTS', c.channel='WITNESS', c.title='让沈暮雪动心的就是陈默';\nMATCH (ch:Character {id:'0507e713eac00003'}) MATCH (c:Cognition {id:'05753b566b400001'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'05753b566b400001'}) MATCH (i:Info {id:'05745729eec00000'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'05753b566b400000'}) MATCH (c:Cognition {id:'05753b566b400001'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;\n",
+  "source": "event-ideator"
+ },
+ {
+  "check": "S2_subevent",
+  "priority": "medium",
+  "reason": "SubEvent 皮尺和笔记本 13:00–13:20，父 = 季棠来网吧量队服(05753b566b400000)；anchored_at 网咖-训练区·白天(Scene 0540eb5467400001，既有)；appears_as 继承 季棠 0510f67f61800000、沈暮雪 0565d6dba2400004、陈默 05665b2221000000；零占位。契约自检 3 分句转述无引号无数字无机位名。严检无改写。",
+  "content": "新 SubEvent 皮尺和笔记本；机位 → 网咖-训练区（白天）；着装 季棠/沈暮雪/陈默（继承）",
+  "cypher": "MATCH (e:Event {id:'05753b566b400000'})\nMERGE (sub:SubEvent {id:'05753b566b400002'})\nON CREATE SET sub.title='皮尺和笔记本', sub.start_time='2024-06-28 13:00:00', sub.end_time='2024-06-28 13:20:00',\n              sub.description='季棠拎着皮尺和笔记本走进训练区，嘴上说队服要做就像样的，挨个量肩宽记尺码；她的目光在打野那排停了一下没说话；沈暮雪在白板前没抬头'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true\nSET e.status = coalesce(e.status, 0);\nMATCH (sub:SubEvent {id:'05753b566b400002'}) MATCH (scn:Scene {id:'0540eb5467400001'})\nMERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false;\nMATCH (sub:SubEvent {id:'05753b566b400002'}) MATCH (il:IllusDesign {id:'0510f67f61800000'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：季棠既有 米白T恤卡其裤（上班装）';\nMATCH (sub:SubEvent {id:'05753b566b400002'}) MATCH (il:IllusDesign {id:'0565d6dba2400004'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：沈暮雪网咖工作装 米色风衣黑短裙';\nMATCH (sub:SubEvent {id:'05753b566b400002'}) MATCH (il:IllusDesign {id:'05665b2221000000'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：陈默 黑连帽卫衣束脚裤';\n",
+  "source": "event-stager"
+ },
+ {
+  "check": "S2_subevent",
+  "priority": "medium",
+  "reason": "SubEvent 六百八的那位 13:20–13:40（回扣 06-03 置装事件，陈默认出店员；反转：问的不是位置），父 05753b566b400000；锚/着装同上。契约自检 3 分句。严检无改写。",
+  "content": "新 SubEvent 六百八的那位；机位/着装同上",
+  "cypher": "MATCH (e:Event {id:'05753b566b400000'})\nMERGE (sub:SubEvent {id:'05753b566b400003'})\nON CREATE SET sub.title='六百八的那位', sub.start_time='2024-06-28 13:20:00', sub.end_time='2024-06-28 13:40:00',\n              sub.description='量到陈默时她说上次那件衬衫没退吧，陈默愣了一下认出她是服装店的店员；她顺口问你们队里是不是都这么小，沈暮雪答他是打野，她说问的不是位置；沈暮雪耳根红了脸没动，接着讲BP'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true\nSET e.status = coalesce(e.status, 0);\nMATCH (sub:SubEvent {id:'05753b566b400003'}) MATCH (scn:Scene {id:'0540eb5467400001'})\nMERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false;\nMATCH (sub:SubEvent {id:'05753b566b400003'}) MATCH (il:IllusDesign {id:'0510f67f61800000'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：季棠既有 米白T恤卡其裤（上班装）';\nMATCH (sub:SubEvent {id:'05753b566b400003'}) MATCH (il:IllusDesign {id:'0565d6dba2400004'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：沈暮雪网咖工作装 米色风衣黑短裙';\nMATCH (sub:SubEvent {id:'05753b566b400003'}) MATCH (il:IllusDesign {id:'05665b2221000000'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：陈默 黑连帽卫衣束脚裤';\n",
+  "source": "event-stager"
+ },
+ {
+  "check": "S2_subevent",
+  "priority": "medium",
+  "reason": "SubEvent 比电话里说的好看 13:40–14:00（揭示：沈暮雪此刻才明白闺蜜来意，收在「队服的事」不否认不承认），父 05753b566b400000；锚/着装同上。契约自检 3 分句。严检无改写。",
+  "content": "新 SubEvent 比电话里说的好看；机位/着装同上",
+  "cypher": "MATCH (e:Event {id:'05753b566b400000'})\nMERGE (sub:SubEvent {id:'05753b566b400004'})\nON CREATE SET sub.title='比电话里说的好看', sub.start_time='2024-06-28 13:40:00', sub.end_time='2024-06-28 14:00:00',\n              sub.description='量完她不走，坐在旁边看两人讲BP时隔着的距离；临走在门口对沈暮雪说比那天电话里说的好看，沈暮雪问什么电话，她说队服回去打版就走了；沈暮雪在门口站了一下才回去，陈默问那是谁，她说队服的事'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true\nSET e.status = coalesce(e.status, 0);\nMATCH (sub:SubEvent {id:'05753b566b400004'}) MATCH (scn:Scene {id:'0540eb5467400001'})\nMERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false;\nMATCH (sub:SubEvent {id:'05753b566b400004'}) MATCH (il:IllusDesign {id:'0510f67f61800000'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：季棠既有 米白T恤卡其裤（上班装）';\nMATCH (sub:SubEvent {id:'05753b566b400004'}) MATCH (il:IllusDesign {id:'0565d6dba2400004'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：沈暮雪网咖工作装 米色风衣黑短裙';\nMATCH (sub:SubEvent {id:'05753b566b400004'}) MATCH (il:IllusDesign {id:'05665b2221000000'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：陈默 黑连帽卫衣束脚裤';\n",
+  "source": "event-stager"
+ }
+]

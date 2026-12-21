@@ -1,0 +1,18 @@
+[
+ {
+  "check": "I2_new_event",
+  "priority": "medium",
+  "reason": "新事件 星耀战前夜陈默送硬盘上门：2024-06-26 22:00:00~22:40:00，交流，锚 沈暮雪家(054c00682e800001)，involved 陈默(047e85bdc4000002)、沈暮雪(047e85bdc4000006)；condition 三选一选了沈暮雪（战队支线）→ 现查 Choice 0520c86e42400050 option label 字典序 回拨沈暮雪入队=1；挂线 沈暮雪线(053a685442800000)；因果边已按用户裁定撤销。图上实查：次战 20:10 拍「沈暮雪合上笔记本让大家照常备战」，[1] 周目 06-26 20:10 后全空；06-25 深夜已由上药事件（05750fade7800000）与闺蜜电话占满，用户裁定本事件移到烧烤之后、落星耀战前夜；06-26 12:00 她送鸡汤、22:00 他回送硬盘与晚饭构成对仗。从严不立 Info：地址队员已知（05750fade7800001 承载），无持久事实翻盘。严检无改写。",
+  "content": "新 Event 节点 星耀战前夜陈默送硬盘上门；定位边 Event → 沈暮雪家；参与边 陈默、沈暮雪 → Event；挂线边 沈暮雪线 → Event",
+  "cypher": "MERGE (e:Event {id:'0575149cfa800000'}) ON CREATE SET e.title='星耀战前夜陈默送硬盘上门', e.start_time='2024-06-26 22:00:00', e.end_time='2024-06-26 22:40:00', e.type='交流', e.condition='choice:0520c86e42400050[1]';\nMATCH (e:Event {id:'0575149cfa800000'}) MATCH (l:Location {id:'054c00682e800001'}) MERGE (e)-[r:occurs_at]->(l) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000002'}) MATCH (e:Event {id:'0575149cfa800000'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000006'}) MATCH (e:Event {id:'0575149cfa800000'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (a:StoryArc {id:'053a685442800000'}) MATCH (e:Event {id:'0575149cfa800000'}) MERGE (a)-[r:comprises]->(e) ON CREATE SET r.sync=false;\n",
+  "source": "event-ideator"
+ },
+ {
+  "check": "S2_subevent",
+  "priority": "medium",
+  "reason": "单 SubEvent 他没坐（用户裁定单 sub 承载全程 22:00~22:40），父 = 定稿I2「星耀战前夜陈默送硬盘上门」（同轮生成 0575149cfa800000）；anchored_at 沈暮雪家-客厅(Scene 05673205eb800001，既有，Spot 05673205eb800000)；玄关无 Spot，门口拍并进客厅不建占位；appears_as 继承 06-26 次战拍陈默 黑连帽卫衣束脚裤(05665b2221000000)、沈暮雪居家休闲取既有 格子衬衫阔腿裤(04aa42b9d8400001)（网咖工作装米色风衣不进家门、睡衣留 06-25 深夜独处）；零占位。description 4 分句按 SubEvent.md 契约：转述无引号台词、无数字、无机位名、无名单。父事件入管线 SET status=coalesce(status,0)。严检无改写。",
+  "content": "新 SubEvent 他没坐，refines ← 星耀战前夜陈默送硬盘上门（父事件入管线 status=0）；机位边 SubEvent → 沈暮雪家-客厅；着装边 SubEvent → 陈默黑连帽卫衣束脚裤、沈暮雪格子衬衫阔腿裤（继承）",
+  "cypher": "MATCH (e:Event {id:'0575149cfa800000'})\nMERGE (sub:SubEvent {id:'0575149cfa800001'})\nON CREATE SET sub.title='他没坐', sub.start_time='2024-06-26 22:00:00', sub.end_time='2024-06-26 22:40:00',\n              sub.description='她回家拆星耀录像才发现硬盘落在网咖，微信问谁还没走，他回了自己送；门开时她接过硬盘，看见他另一手拎着的便利店袋子说他晚饭没吃，她没接话侧身让开了门，昨晚那双客用拖鞋还摆在玄关；两人在客厅站着过了一遍星耀的BP，他没坐；走时她在门口说了句路上小心，关上了门'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true\nSET e.status = coalesce(e.status, 0);\nMATCH (sub:SubEvent {id:'0575149cfa800001'}) MATCH (scn:Scene {id:'05673205eb800001'})\nMERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false;\nMATCH (sub:SubEvent {id:'0575149cfa800001'}) MATCH (il:IllusDesign {id:'05665b2221000000'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：同日 次战拍 陈默 黑连帽卫衣束脚裤';\nMATCH (sub:SubEvent {id:'0575149cfa800001'}) MATCH (il:IllusDesign {id:'04aa42b9d8400001'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：既有居家休闲 沈暮雪 格子衬衫阔腿裤';\n",
+  "source": "event-stager"
+ }
+]

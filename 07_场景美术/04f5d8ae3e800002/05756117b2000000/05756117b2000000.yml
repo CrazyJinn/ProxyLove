@@ -1,0 +1,220 @@
+# Room DSL v3 —— 南滨路·江边树下（外景·open shell）
+# 真源文件:改这里,图节点字段是编译投影(不一致=图落后,重新编译落图)
+# 坐标:米;原点=树下餐座地面中心;X右 Y上 Z朝步道侧(+Z),江侧为 -Z;树在餐座与护栏之间
+# 外景说明:shell=open 无墙无天花;floor=树下步道区;ground=江面(y=-3.0);sky=天色
+# 粒度:只建不移动的固定大件;可移动小物不建几何,其表现写入图 Scene.deco
+# 文字归图:deco/atmosphere/time_of_day 等 Scene 文字字段在图节点(本文件 scene 条目只留 camera/lights/objects_delta)
+location:
+  id: 04f5d8ae3e800002
+  name: 南滨路
+  description: 晨跑偶遇苏晓禾的路线
+room:
+  shell: open
+  floor:
+  - 14.0
+  - 12.0
+  height: 7.0
+  floor_color: '#9a958c'
+  ground:
+    y: -3.0
+    color: '#7a8a94'
+    desc: 江面,映着天光
+  sky:
+    color: '#d8c9a8'
+    desc: 步道上空的天色,随时间变化
+  deco: 滨江步道旁的临江大树与树下露天餐座,江风微凉
+  floor_material: 花岗岩
+objects:
+- id: tree_trunk
+  spot: 江边树下
+  name: 临江大树下段树干
+  type: cylinder
+  pos:
+  - -1.4
+  - 1.6
+  - -3.6
+  size:
+  - 0.6
+  - 3.2
+  rot:
+  - 0
+  - 0
+  - 0
+  color: '#5a4a3c'
+  desc: 两人合抱的临江大树树干,树皮深褐
+  material: 原木
+- id: tree_canopy
+  spot: 江边树下
+  name: 临江大树树冠
+  type: sphere
+  pos:
+  - -1.4
+  - 5.2
+  - -3.6
+  size:
+  - 7.0
+  - 3.2
+  - 7.0
+  rot:
+  - 0
+  - 0
+  - 0
+  color: '#4e6b45'
+  desc: 浓密树冠罩住整片餐座,叶缝漏下光斑
+  material: 原木
+- id: dining_table
+  spot: 江边树下
+  name: 树下餐桌
+  type: box
+  pos:
+  - 0.6
+  - 0.37
+  - -0.2
+  size:
+  - 1.2
+  - 0.74
+  - 0.8
+  rot:
+  - 0
+  - 0
+  - 0
+  color: '#7b6a55'
+  desc: 树荫下的双人餐桌,桌面浅木色
+  material: 原木
+- id: chair_left
+  spot: 江边树下
+  name: 餐椅(左)
+  type: box
+  pos:
+  - -0.3
+  - 0.45
+  - -0.2
+  size:
+  - 0.45
+  - 0.9
+  - 0.45
+  rot:
+  - 0
+  - 90
+  - 0
+  color: '#4a4d50'
+  desc: 餐桌左侧的折叠椅,面向江面
+  material: 金属
+- id: chair_right
+  spot: 江边树下
+  name: 餐椅(右)
+  type: box
+  pos:
+  - 1.5
+  - 0.45
+  - -0.2
+  size:
+  - 0.45
+  - 0.9
+  - 0.45
+  rot:
+  - 0
+  - -90
+  - 0
+  color: '#4a4d50'
+  desc: 餐桌右侧的折叠椅,背对江面
+  material: 金属
+- id: railing_near
+  spot: 江边树下
+  name: 临江护栏近段
+  type: box
+  pos:
+  - -4.6
+  - 0.55
+  - -5.4
+  size:
+  - 4.6
+  - 1.1
+  - 0.18
+  rot:
+  - 0
+  - 0
+  - 0
+  color: '#4d5154'
+  desc: 临江金属护栏近段
+  material: 金属
+- id: railing_mid
+  spot: 江边树下
+  name: 临江护栏中段
+  type: box
+  pos:
+  - 0
+  - 0.55
+  - -5.4
+  size:
+  - 4.6
+  - 1.1
+  - 0.18
+  rot:
+  - 0
+  - 0
+  - 0
+  color: '#4d5154'
+  desc: 临江金属护栏中段
+  material: 金属
+- id: railing_far
+  spot: 江边树下
+  name: 临江护栏远段
+  type: box
+  pos:
+  - 4.6
+  - 0.55
+  - -5.4
+  size:
+  - 4.6
+  - 1.1
+  - 0.18
+  rot:
+  - 0
+  - 0
+  - 0
+  color: '#4d5154'
+  desc: 临江金属护栏远段,延伸向对岸灯火
+  material: 金属
+scenes:
+- id: tree_noon
+  scene_id: 05756117b2000001
+  scene_name: 南滨路-江边树下
+  spot: 江边树下
+  camera:
+    pos:
+    - 0.6
+    - 1.5
+    - 4.2
+    look_at:
+    - 0.6
+    - 1.0
+    - -1.5
+    fov: 60
+  lights:
+  - type: point
+    pos:
+    - 3.0
+    - 6.0
+    - 2.0
+    color: '#fff0d0'
+    intensity: 2.4
+  - type: point
+    pos:
+    - 0.6
+    - 3.0
+    - -6.0
+    color: '#d8e6f2'
+    intensity: 1.0
+  - type: ambient
+    pos:
+    - 0
+    - 3.0
+    - 0
+    color: '#5d6a72'
+    intensity: 0.3
+  objects_delta:
+    add: []
+    remove: []
+    replace: []
+  text_passthrough: []

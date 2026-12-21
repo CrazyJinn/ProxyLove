@@ -17,11 +17,11 @@ room:
   ground:
     y: -6.0
     color: '#7a8a94'
-    desc: 江面,浮着薄雾般的晨光
+    desc: 江面,映着天光
   sky:
     color: '#d8c9a8'
-    desc: 清晨薄雾天光,低角度暖阳
-  deco: 沿江跑步道,跑者稀疏,栏杆上凝着露水,江风微凉
+    desc: 步道上空的天色,随时间变化
+  deco: 沿江跑步道,跑者稀疏,临江栏杆,江风微凉
   floor_material: 塑胶跑道
 objects:
 - id: railing_near
@@ -153,4 +153,49 @@ scenes:
     add: []
     remove: []
     replace: []
+  text_passthrough: []
+- id: track_night
+  scene_id: 05755bb4f1000000
+  scene_name: 南滨路-滨江步道
+  spot: 滨江步道
+  camera:
+    pos:
+    - 3.5
+    - 1.55
+    - 0.2
+    look_at:
+    - -10.0
+    - 1.1
+    - -1.2
+    fov: 60
+  lights:
+  - type: point
+    pos:
+    - -2.0
+    - 4.35
+    - -1.6
+    color: '#ffd9a8'
+    intensity: 2.0
+  - type: point
+    pos:
+    - -14
+    - 3.5
+    - -4
+    color: '#3a4a60'
+    intensity: 0.3
+  - type: ambient
+    pos:
+    - 0
+    - 3.0
+    - 0
+    color: '#141c26'
+    intensity: 0.15
+  objects_delta:
+    add: []
+    remove: []
+    replace:
+    - id: lamp_head
+      desc: 亮着暖黄光的路灯
+    - id: railing_far
+      desc: 临江金属护栏远段,延伸向对岸灯火
   text_passthrough: []

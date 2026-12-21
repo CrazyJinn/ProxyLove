@@ -1,0 +1,66 @@
+[
+  {
+    "check": "I2_new_event",
+    "priority": "medium",
+    "reason": "新事件 烧烤散场沈暮雪带陈默回家上药：2024-06-25 23:00:00~23:40:00，交流，锚 沈暮雪家(054c00682e800001)，involved 陈默(047e85bdc4000002)、沈暮雪(047e85bdc4000006)；condition 三选一选了沈暮雪（战队支线）→ 现查 Choice 0520c86e42400050 三 option label 字典序 回拨沈暮雪入队=1；挂线 沈暮雪线(053a685442800000)；因果 沈暮雪请大家吃烧烤庆祝(052535a5fc400000) → 本事件（用户裁定与冲突事件建立因果）。图上实查：烧烤 end_time 22:30 即路灯下挡混混拍，拍文未写伤，擦伤由本事件带出；23:50 闺蜜电话锚沈暮雪家，时间线自洽。项目口径：线氛围「深夜的迟来道谢」首次承载，上药形态本轮用户点名复活。严检无改写。",
+    "content": "新 Event 节点 烧烤散场沈暮雪带陈默回家上药；定位边 Event → 沈暮雪家；参与边 陈默、沈暮雪 → Event；挂线边 沈暮雪线 → Event；因果边 沈暮雪请大家吃烧烤庆祝 → Event",
+    "cypher": "MERGE (e:Event {id:'05750fade7800000'}) ON CREATE SET e.title='烧烤散场沈暮雪带陈默回家上药', e.start_time='2024-06-25 23:00:00', e.end_time='2024-06-25 23:40:00', e.type='交流', e.condition='choice:0520c86e42400050[1]';\nMATCH (e:Event {id:'05750fade7800000'}) MATCH (l:Location {id:'054c00682e800001'}) MERGE (e)-[r:occurs_at]->(l) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000002'}) MATCH (e:Event {id:'05750fade7800000'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000006'}) MATCH (e:Event {id:'05750fade7800000'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (a:StoryArc {id:'053a685442800000'}) MATCH (e:Event {id:'05750fade7800000'}) MERGE (a)-[r:comprises]->(e) ON CREATE SET r.sync=false;\nMATCH (x:Event {id:'052535a5fc400000'}) MATCH (e:Event {id:'05750fade7800000'}) MERGE (x)-[r:leads_to]->(e) ON CREATE SET r.sync=false;\n",
+    "source": "event-ideator"
+  },
+  {
+    "check": "I3_new_info",
+    "priority": "low",
+    "reason": "新事件 Info 沈暮雪家离战队训练的网咖很近（kl 2），establishes ← 沈暮雪带三名队员进驻(0567042c0f00000e)。图上实查：同义对照池仅「沈暮雪自建战队封闭式训练，吃住都在训练地点」(056eed4b9b400000)——不同侧面（那条说队员吃住，本条说她本人通勤距离）；进驻事件图上无既有 establishes Info，无同载体撞题；title 归一化与既有 Info 不同名。用户裁定：挂靠进驻事件、进驻场次全员得知；06-21 两拍不补文字，留 LLM 发挥。严检无改写。",
+    "content": "新 Info 节点 沈暮雪家离战队训练的网咖很近；成立边 沈暮雪带三名队员进驻 → Info",
+    "cypher": "MERGE (f:Info {id:'05750fade7800001'}) ON CREATE SET f.title='沈暮雪家离战队训练的网咖很近', f.content='沈暮雪住在离战队训练网咖很近的高层公寓，步行两个路口即到；战队自 2024-06-21 进驻该网咖起成立', f.knowledge_level=2;\nMATCH (ev:Event {id:'0567042c0f00000e'}) MATCH (f:Info {id:'05750fade7800001'}) MERGE (ev)-[r:establishes]->(f) ON CREATE SET r.sync=false;\n",
+    "source": "event-ideator"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "low",
+    "reason": "陆择的认知：KNOWS，指向 沈暮雪家离战队训练的网咖很近（同轮生成 05750fade7800001），不带命题，来路 WITNESS，forms 锚 沈暮雪带三名队员进驻(0567042c0f00000e)。用户裁定：进驻场次全员得知。锚事件 start_time 2024-06-21 12:00:00 = 成立时刻，不早于成立。项目口径：穿越后主语记陆择。新 Info 无既有认知，三元不重复。严检无改写。",
+    "content": "新 Cognition 节点，持有边 陆择 → Cognition，指向边 Cognition → Info，成因边 沈暮雪带三名队员进驻 → Cognition；不挂来源边",
+    "cypher": "MERGE (c:Cognition {id:'05750fade7800003'}) ON CREATE SET c.type='KNOWS', c.channel='WITNESS';\nMATCH (ch:Character {id:'047e85bdc4000000'}) MATCH (c:Cognition {id:'05750fade7800003'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'05750fade7800003'}) MATCH (i:Info {id:'05750fade7800001'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'0567042c0f00000e'}) MATCH (c:Cognition {id:'05750fade7800003'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;\n",
+    "source": "event-ideator"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "low",
+    "reason": "李想的认知：KNOWS，指向 沈暮雪家离战队训练的网咖很近（同轮生成 05750fade7800001），不带命题，来路 WITNESS，forms 锚 沈暮雪带三名队员进驻(0567042c0f00000e)。用户裁定：进驻场次全员得知。锚不早于成立。严检无改写。",
+    "content": "新 Cognition 节点，持有边 李想 → Cognition，指向边 Cognition → Info，成因边 沈暮雪带三名队员进驻 → Cognition；不挂来源边",
+    "cypher": "MERGE (c:Cognition {id:'05750fade7800004'}) ON CREATE SET c.type='KNOWS', c.channel='WITNESS';\nMATCH (ch:Character {id:'053b5cd59fc00001'}) MATCH (c:Cognition {id:'05750fade7800004'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'05750fade7800004'}) MATCH (i:Info {id:'05750fade7800001'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'0567042c0f00000e'}) MATCH (c:Cognition {id:'05750fade7800004'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;\n",
+    "source": "event-ideator"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "low",
+    "reason": "Wings战队3号位的认知：KNOWS，指向 沈暮雪家离战队训练的网咖很近（同轮生成 05750fade7800001），不带命题，来路 WITNESS，forms 锚 沈暮雪带三名队员进驻(0567042c0f00000e)。用户裁定：进驻场次全员得知。锚不早于成立。严检无改写。",
+    "content": "新 Cognition 节点，持有边 Wings战队3号位 → Cognition，指向边 Cognition → Info，成因边 沈暮雪带三名队员进驻 → Cognition；不挂来源边",
+    "cypher": "MERGE (c:Cognition {id:'05750fade7800005'}) ON CREATE SET c.type='KNOWS', c.channel='WITNESS';\nMATCH (ch:Character {id:'0567042c0f000000'}) MATCH (c:Cognition {id:'05750fade7800005'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'05750fade7800005'}) MATCH (i:Info {id:'05750fade7800001'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'0567042c0f00000e'}) MATCH (c:Cognition {id:'05750fade7800005'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;\n",
+    "source": "event-ideator"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "low",
+    "reason": "Wings战队4号位的认知：KNOWS，指向 沈暮雪家离战队训练的网咖很近（同轮生成 05750fade7800001），不带命题，来路 WITNESS，forms 锚 沈暮雪带三名队员进驻(0567042c0f00000e)。用户裁定：进驻场次全员得知。锚不早于成立。严检无改写。",
+    "content": "新 Cognition 节点，持有边 Wings战队4号位 → Cognition，指向边 Cognition → Info，成因边 沈暮雪带三名队员进驻 → Cognition；不挂来源边",
+    "cypher": "MERGE (c:Cognition {id:'05750fade7800006'}) ON CREATE SET c.type='KNOWS', c.channel='WITNESS';\nMATCH (ch:Character {id:'0567042c0f000001'}) MATCH (c:Cognition {id:'05750fade7800006'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'05750fade7800006'}) MATCH (i:Info {id:'05750fade7800001'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'0567042c0f00000e'}) MATCH (c:Cognition {id:'05750fade7800006'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;\n",
+    "source": "event-ideator"
+  },
+  {
+    "check": "R4_cognition",
+    "priority": "low",
+    "reason": "Wings战队5号位的认知：KNOWS，指向 沈暮雪家离战队训练的网咖很近（同轮生成 05750fade7800001），不带命题，来路 WITNESS，forms 锚 沈暮雪带三名队员进驻(0567042c0f00000e)。用户裁定：进驻场次全员得知。锚不早于成立。严检无改写。",
+    "content": "新 Cognition 节点，持有边 Wings战队5号位 → Cognition，指向边 Cognition → Info，成因边 沈暮雪带三名队员进驻 → Cognition；不挂来源边",
+    "cypher": "MERGE (c:Cognition {id:'05750fade7800007'}) ON CREATE SET c.type='KNOWS', c.channel='WITNESS';\nMATCH (ch:Character {id:'0567042c0f000002'}) MATCH (c:Cognition {id:'05750fade7800007'}) MERGE (ch)-[r:has_cognition]->(c) ON CREATE SET r.sync=false;\nMATCH (c:Cognition {id:'05750fade7800007'}) MATCH (i:Info {id:'05750fade7800001'}) MERGE (c)-[r:about]->(i) ON CREATE SET r.sync=false;\nMATCH (ev:Event {id:'0567042c0f00000e'}) MATCH (c:Cognition {id:'05750fade7800007'}) MERGE (ev)-[f:forms]->(c) ON CREATE SET f.sync=false;\n",
+    "source": "event-ideator"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "reason": "单 SubEvent 手轻了下来（用户裁定单 sub 承载全程 23:00~23:40），父 = 定稿I2「烧烤散场沈暮雪带陈默回家上药」（同轮生成 05750fade7800000）；anchored_at 沈暮雪家-客厅(Scene 05673205eb800001，既有，Spot 05673205eb800000，time_of_day 夜晚)；appears_as 继承同夜 22:30「路灯下挡下纠缠」拍两套既有 IllusDesign——陈默 05665b2221000000 黑连帽卫衣束脚裤、沈暮雪 04aa42b9d8400001 格子衬衫阔腿裤（23:50 闺蜜电话拍她已换睡衣，换装在本事件结束后）；零占位。description 4 分句按 SubEvent.md 契约：无台词引号、无数字、无道具细节、无机位名、无名单。父事件入管线 SET status=coalesce(status,0)。严检无改写。",
+    "content": "新 SubEvent 手轻了下来，refines ← 烧烤散场沈暮雪带陈默回家上药（父事件入管线 status=0）；机位边 SubEvent → 沈暮雪家-客厅；着装边 SubEvent → 陈默黑连帽卫衣束脚裤、沈暮雪格子衬衫阔腿裤（继承）",
+    "cypher": "MATCH (e:Event {id:'05750fade7800000'})\nMERGE (sub:SubEvent {id:'05750fade7800002'})\nON CREATE SET sub.title='手轻了下来', sub.start_time='2024-06-25 23:00:00', sub.end_time='2024-06-25 23:40:00',\n              sub.description='散场时她瞥见他挡人时蹭破的小臂，没说什么只说跟我来，带他走回自家客厅；她替他处理伤口动作利落手却重，他嘶了一声她力道轻了下来，两人都没再说话；收拾时她背对着他道了谢；他应了一声起身走到门口，她在身后补了一句明天集合的时间'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true\nSET e.status = coalesce(e.status, 0);\nMATCH (sub:SubEvent {id:'05750fade7800002'}) MATCH (scn:Scene {id:'05673205eb800001'})\nMERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false;\nMATCH (sub:SubEvent {id:'05750fade7800002'}) MATCH (il:IllusDesign {id:'05665b2221000000'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：同夜 路灯下挡下纠缠 拍 陈默 黑连帽卫衣束脚裤';\nMATCH (sub:SubEvent {id:'05750fade7800002'}) MATCH (il:IllusDesign {id:'04aa42b9d8400001'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：同夜 路灯下挡下纠缠 拍 沈暮雪 格子衬衫阔腿裤';\n",
+    "source": "event-stager"
+  }
+]
