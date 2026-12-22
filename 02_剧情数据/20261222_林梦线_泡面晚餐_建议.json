@@ -1,0 +1,18 @@
+[
+ {
+  "check": "I2_new_event",
+  "priority": "medium",
+  "source": "event-ideator",
+  "content": "新 Event 林梦邀请陈默进家吃晚餐 2024-06-23 19:40~20:40；occurs_at 林梦家；involved 林梦/陈默；condition [2]；leads_to 散步→本事件；comprises 林梦线",
+  "reason": "图上实查：散步事件 19:00~19:35 收于林梦家-院门口，之后本线无事件，次日 22:30 公会私信无重叠。用户裁定：父亲不在家、建 leads_to。不立 Info。I2 语句补 condition 与 comprises（模板缺项）。",
+  "cypher": "MERGE (e:Event {id:'05768fb688c00000'}) ON CREATE SET e.title='林梦邀请陈默进家吃晚餐', e.start_time='2024-06-23 19:40:00', e.end_time='2024-06-23 20:40:00', e.type='交流', e.condition='choice:0520c86e42400050[2]';\nMATCH (e:Event {id:'05768fb688c00000'}) MATCH (l:Location {id:'04f5d8ae3e80000a'}) MERGE (e)-[r:occurs_at]->(l) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000005'}) MATCH (e:Event {id:'05768fb688c00000'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (c:Character {id:'047e85bdc4000002'}) MATCH (e:Event {id:'05768fb688c00000'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;\nMATCH (a:Event {id:'0564d4eda7c00011'}) MATCH (e:Event {id:'05768fb688c00000'}) MERGE (a)-[r:leads_to]->(e) ON CREATE SET r.sync=false;\nMATCH (a:StoryArc {id:'053a685442800001'}) MATCH (e:Event {id:'05768fb688c00000'}) MERGE (a)-[r:comprises]->(e) ON CREATE SET r.sync=false;"
+ },
+ {
+  "check": "S2_subevent",
+  "priority": "medium",
+  "source": "event-stager",
+  "content": "单 SubEvent 泡面晚餐：锚 林梦家-客厅(夜晚) 既有；appears_as 继承同夜两套",
+  "reason": "图上实查 Scene 0575549291000001 status=1、IllusDesign 两套既有。用户裁定单 sub、泡面方向。description 3 分句节拍级，无台词/机位/名单。",
+  "cypher": "MATCH (e:Event {id:'05768fb688c00000'})\nMERGE (sub:SubEvent {id:'05768fb688c00001'})\nON CREATE SET sub.title='泡面晚餐', sub.start_time='2024-06-23 19:40:00', sub.end_time='2024-06-23 20:40:00',\n              sub.description='林梦把陈默让进客厅，自己去厨房忙了一阵，端出来的却只是泡面；两人窝在沙发上端着碗吃，她嘴上嫌弃他的吃相，却把自己碗里的配料拨给他；饭后两人谁都没起身，林梦比散场路上松了些，陈默也没急着走'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true\nSET e.status = coalesce(e.status, 0);\nMATCH (sub:SubEvent {id:'05768fb688c00001'}) MATCH (scn:Scene {id:'0575549291000001'})\nMERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false;\nMATCH (sub:SubEvent {id:'05768fb688c00001'}) MATCH (il:IllusDesign {id:'053cbe6bd9800002'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：同夜散步事件同装';\nMATCH (sub:SubEvent {id:'05768fb688c00001'}) MATCH (il:IllusDesign {id:'0507fd5da9400000'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：同夜散步事件同装';"
+ }
+]
