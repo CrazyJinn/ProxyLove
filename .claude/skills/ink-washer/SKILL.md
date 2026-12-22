@@ -21,8 +21,7 @@ allowed-tools: Read, Bash
 ## 0. 入场
 
 - **洗事件的单位是事件**：轻小说已交（`Event.status = 1`），事件已入节且所在的节已组章。
-- **拼节的单位是节**：节在待定稿（`0` / `-1`）且已组章，成员事件的事件级 ink 全部已批（`Event.status = 11`）；按周目各拼一份，Choice 没落子的周目跳过。
-- 没有分支的节也可以一次洗成（`wash --section`）；含多条支线的节必须走两段。
+- **拼节的单位是节**：节在待定稿（`0` / `-1`）且已组章，成员事件的事件级 ink 全部已批（`Event.status = 11`）、信封新鲜；按周目各拼一份，Choice 没落子的周目跳过。
 - 拒绝入场、门禁没过、让路各是什么意思、该做什么：见 Harness 的 `ink-washer/SKILL.md`。常见的四种——
   `novel_missing`（轻小说没到齐：回 dashboard 事件页出信封 / 交稿）、`envelope_stale`（信封过期——图在出信封之后变过：只指路，
   到 dashboard 事件页点「出信封」按新图重出、对照新信封核对轻小说，不要替人重出）、`novel_unconfirmed`（信封重出过、轻小说没重新交稿：
@@ -39,7 +38,6 @@ python $R status                                 # 节的清单：轻小说到�
 python $R wash --event <event_id> [--dry-run]     # 洗事件：轻小说 → 事件级 ink，Event 1 → 10 待审（--dry-run 产物只落状态仓）
 python $R wash --events-ready                     # 图上轻小说已交的事件挨个洗
 python $R assemble --section <section_id> [--chain 周目] [--no-polish] [--dry-run]   # 拼节：成员 ink 已批的节 → 节级 ink，Section 0 / -1 → 10
-python $R wash --section <section_id>             # 一次洗成节级 ink（没有分支的节）
 python $R check --event <event_id>                # 对事件级 ink 跑门禁（零 LLM）
 python $R check --section <section_id>            # 对节级 ink 跑门禁（零 LLM）
 ```
@@ -52,7 +50,7 @@ python $R check --section <section_id>            # 对节级 ink 跑门禁（�
 
 | 字段 | 含义 | 该做什么 |
 |---|---|---|
-| `outcome=published` | 洗事件：事件级 ink 已落盘、`Event.status` 已是 10——提醒到 dashboard 事件页批准或驳回。拼节：`variants`（每个周目一份：`script_path`、`events`、`changes` 增 / 改 / 删计数、`changes_report`）、`chains`（跳过的周目与原因）——**改动报告逐条转述给用户**，提醒到定稿查看页对照「润色改动」批准或驳回。一次洗节：报 `stats` 与 `autofixed_hides`，提醒到定稿查看页 |
+| `outcome=published` | 洗事件：事件级 ink 已落盘、`Event.status` 已是 10——提醒到 dashboard 事件页批准或驳回。拼节：`variants`（每个周目一份：`script_path`、`events`、`changes` 增 / 改 / 删计数、`changes_report`）、`chains`（跳过的周目与原因）——**改动报告逐条转述给用户**，提醒到定稿查看页对照「润色改动」批准或驳回 |
 | `outcome=dry_run` | 试洗 / 试拼，产物在 `ink_path` / `variants[].ink_path`（洗稿器状态仓） | 把路径给用户过目；满意再真做 |
 | `outcome=gate_blocked` | 洗了 `attempts` 遍仍有硬门禁问题，没有落盘、没有写图 | 逐条转述 `errors`，把 `run_dir` 给用户（里面有每一版的 ink、门禁结果、骨架与请求留档） |
 | `outcome=refused` | 入场被拒 | 按 `reason` 指路（见上），原样转述 `detail` |
@@ -63,4 +61,4 @@ python $R check --section <section_id>            # 对节级 ink 跑门禁（�
 - **不手写、不手改 ink 来过门禁**：硬门禁拦下的是结构问题，要么让洗稿器再洗一遍，要么是骨架 / 轻小说的问题（报给用户）。
 - **不改图**：事件 / 节的状态与 script_path 只由洗稿器写。批准、驳回在 dashboard。
 - **重做的前提**：事件在 `10` / `11` 时 `wash --event` 拒绝、节在 `10` / `11` 时 `assemble` 拒绝——要重做先由人在 dashboard 驳回 / 撤回。
-- **通常不用本 skill**：成员轻小说齐的节由 Harness 推进器派发（或 dashboard 事件页「洗 ink」/ 看板「拼节」按钮）。plot-design 只在用户直呼推进时调它兜底。
+- **通常不用本 skill**：轻小说已交的事件、成员事件 ink 全批的节都由 Harness 推进器派发（或 dashboard 事件页「洗 ink」/ 看板「拼节」按钮）。plot-design 只在用户直呼推进一个成员事件 ink 全批的节时，调它兜底拼节。
