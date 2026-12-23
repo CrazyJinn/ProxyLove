@@ -98,6 +98,10 @@ python 99_game/tools/merge_sections_to_chapter.py \
 python 99_game/tools/validate_chapter.py '99_game/data/chapters/<stem>.json' 99_game/data/剧本.schema.json
 #   validate FAIL → 中断发布，报警（剧本 schema 不合，回 台词.ink 修对应节并重新走拆分/审批）
 #   注：合并工具内置 scene-block id 章内唯一性校验（重复则报错）——若报 id 重复，说明图数据/上游产物引用了重复块 id，需回上游修正。
+#   注：合并工具做章级分支校验——标签名章内唯一、每个跳转去向（选择行 / 条件分流行的 to、跳转行的 to）都落得到
+#       本章的标签上；落不到就拒绝合并（回 台词.ink 修对应节，或等去向所在的节就绪）。
+#   注：带 branch_pruned=true 的节（裁剪预览：选择里有的选项还没有已批的稿、没写进选择行）不能正式发布，
+#       合并工具拒绝。只想先看效果加 --preview，并把 -o 指到 .tmp/ 下——预览产物不得当发布物、不得上传。
 
 # (b) 立绘：透明原图直通 + 头位归一化 → 99_game/assets/portraits/<hexid(stand_id)>.png
 #     立绘由生成端直出透明 PNG（提示词英文透明措辞驱动）；本步不抠图，

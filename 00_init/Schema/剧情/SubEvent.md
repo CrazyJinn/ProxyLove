@@ -10,11 +10,12 @@
 | title | 标题 | string | 是 | `<叙事短名>`——该演出段的叙事副题，贴切为先、不拘字数（如 `塞满唠叨`、`一个人的游戏`）；**不带父事件 title**（父事件只由 refines 边承载，写进 title 即第二套事实，父事件改名必漂移）；**不用机位名**（机位信息只走 anchored_at 边，Scene 改名零漂移） |
 | start_time | 开始时间 | string(datetime) | 是 | 继承父事件或时间插值；点演出段与 end_time 同值 |
 | end_time | 结束时间 | string(datetime) | 是 | 同 start_time 格式 |
-| type | 展示方式 | enum | 是 | 本拍在游戏里的呈现载体。`normal` 普通演绎（场景 + 立绘 + 对话框，进跑团与「信封 → 小说 → 事件 ink」流程）/ `video` 视频过场 / `comic` 连环画（多格静帧分镜 + 旁白/台词框，1 格即单张 CG）/ `narration` 旁白过场（纯文字，时间跳跃/转场/独白）。**非 normal 拍不进跑团与「信封 → 小说 → 事件 ink」流程**，等对应推进流程消化；description 契约不随 type 变（见下节） |
+| type | 展示方式 | enum | 是 | 本拍在游戏里的呈现载体。`normal` 普通演绎（场景 + 立绘 + 对话框，进跑团与「信封 → 小说 → 事件 ink」流程）/ `video` 视频过场 / `comic` 连环画（多格静帧分镜 + 旁白/台词框，1 格即单张 CG）/ `narration` 旁白过场（纯文字，时间跳跃/转场/独白）。**非 normal 拍不进跑团与「信封 → 小说 → 事件 ink」流程**：信封里只留占位、事件级 ink 里只留一行过场记号（`cutscene: <类型> // <拍 id>`），等过场流程生成；description 契约不随 type 变（见下节） |
 | description | 描述 | string | 否 | 演出内容——节拍级 2~4 分句（撰写契约见下节） |
 
 - SubEvent **无** status / ending_kind / condition / involved / occurs_at——叙事身份（时间、人物、地点、因果、分支）全部在父 Event 层；sub 只承载 `anchored_at→Scene` 与 `appears_as→IllusDesign` 两边。
 - **type 是演出域决策**：归 event-stager 拆拍时定，默认 `normal`，用户点名或事件明示过场性质才取非 normal 值；event-ideator 不写。**非 normal 拍的挂接**：anchored_at 取观看这段过场的人所在 Scene；appears_as 挂**参与者**（过场画面里出场的人）的着装，不挂观看者——观看者怎么表达另定。
+- **非 normal 拍本身就是过场本体**：过场以这一个 SubEvent 为锚，不另建节点。过场产物怎么落、怎么回图（给它加属性还是别的）等过场流程落地时再定，届时在本表加字段。
 - **时间轴查询只碰 Event**（label 隔离——SubEvent 不干扰 Event 时间轴/时间窗查询）。
 - 删父 Event 必须连带删其全部 sub。
 

@@ -4,13 +4,19 @@ section-voice-publisher 第一步「拆分进图」的唯一实现。把已确�
 台词.ink，人读 ink 方言——规范见 chapter-dialoguer references/ink方言规范.md）幂等
 拆分为图节点：
 
-  parse_ink 解析 台词.ink（方言 v3，标准合法 ink：ASCII knot/stitch 标识符、knot 行尾
+  parse_ink 解析 台词.ink（方言 v4，标准合法 ink：ASCII knot/stitch 标识符、knot 行尾
             注释载 Scene 名/时段、结局两行式=落点内容行+行尾 ending tag+裸 -> END；
             存量 v1 === 行双格式兼容；音频三型 sfx:（点状→transition）/ bed+ bed-（音床
             起止→bed_start/bed_end，文件级配对校验）/ 旧环境音两型废止报错；llm: 占位
             不产行（split 门禁拒绝含占位定稿））→ 行序列（say/narrate/transition/
-            bed_start/bed_end/label/ending/choice（连续 * / + 选择行聚合一条，去向三种：
-            = stitch 名→to / === 场景块 id→scene / END+ending 注释→leads_to_ending+kind；
+            bed_start/bed_end/label/ending/divert（行首 -> <stitch>→to）/
+            choice（连续 * / + 选择行聚合一条，去向四种：= stitch 名→to / === 场景块 id→scene /
+            END+ending 注释→leads_to_ending+kind / END // next→next；尾注可带 choice:<id>[<n>]→cond；
+            去向的 stitch 名可以在同章别的节里——section_external 从图上算好放行，章合并时核）/
+            gate（连续的条件分流行 * {<cond>} -> <stitch> 聚合一条，options=[{cond,to|scene}]，
+            不给玩家看、运行时按条件分流）；
+            cutscene（过场记号行 cutscene: 类型 // 拍 id——过场拍在 ink 里的留位，不写内容：
+            kind=展示方式、sub_id=拍 id）；
             解析失败抛 ValueError 带行号；实现在同目录的 ink_parser.py——纯标准库、不认项目根，
             工作区 Harness 的 ink-washer 逐字节拷贝它做洗稿门禁，本文件 re-export 这些名字）
   align     定稿行 vs 图已有行 difflib 对齐（签名 = op+who+text）→ 保留/更新/新建/删除
@@ -66,12 +72,34 @@ from ink_parser import (  # noqa: E402,F401
     SAY_DEFAULT_POS,
     _block_pos_map,
     _stage_lint,
+    branch_stitch,
+    cond_stitch,
     ensure_no_placeholders,
+    external_stitches,
     parse_ink,
     parse_ink_text,
+    rejoin_stitch,
 )
 
 ORDER_STEP = 1000          # 初始间距
+
+
+# 本节成员事件呈现的每个选择的全套选项（去向在不在本节都要给全——选项序号按 label 字典序排，少给就错位）。
+# {sec} 处放 Section id 的 Cypher 字符串字面量：主线经 cypher_exec 传内联字面量，dashboard 传 '$sec' 走参数化
+EXTERNAL_OPTIONS_CYPHER = (
+    "MATCH (sec:Section {{id:{sec}}})-[:includes]->(p:Event)-[:presents]->(c:Choice)-[o:option]->(t:Event) "
+    "RETURN c.id AS choice_id, o.label AS label LIMIT 2000")
+
+
+def external_options_cypher(sec_literal: str) -> str:
+    """查上面那批选项的 Cypher。sec_literal：Section id 的 Cypher 字符串字面量（主线 `_q(id)`；dashboard `'$sec'`）。"""
+    return EXTERNAL_OPTIONS_CYPHER.format(sec=sec_literal)
+
+
+def section_external(section_id: str) -> set:
+    """本节的选择行可以跳去的 stitch 名（同章别的节里的去向 br_…；本节自己的那些与它重名，解析时本节的先命中）。
+    经 cypher_exec 查图——主线 CLI 路径用；dashboard 走自己的 GraphRepo，拿 external_options_cypher 自己跑。"""
+    return external_stitches(_run_cypher(external_options_cypher(_q(section_id))))
 
 _GEN = SnowflakeGenerator()
 
@@ -123,7 +151,7 @@ def _sig(r: dict) -> tuple:
     op = r.get("op")
     if op == "ambient":
         op = "transition"
-    if op == "choice":
+    if op in ("choice", "gate"):
         # 图行 options 是 JSON 字符串、script 行是 list——归一为同构再序列化，防对齐断裂
         opts = r.get("options")
         if isinstance(opts, str):
@@ -131,9 +159,12 @@ def _sig(r: dict) -> tuple:
                 opts = json.loads(opts)
             except (TypeError, json.JSONDecodeError):
                 opts = []
-        return ("choice", "", json.dumps(opts or [], ensure_ascii=False))
+        return (op, "", json.dumps(opts or [], ensure_ascii=False))
     if op == "ending":
         return ("ending", "", (r.get("kind") or "") + "——" + (r.get("text") or ""))
+    if op == "cutscene":
+        # 过场记号行：签名 = 展示方式 + 拍 id（text 同为拍 id；图行老数据缺 sub_id 时退回 text）
+        return ("cutscene", r.get("kind") or "", r.get("sub_id") or r.get("text") or "")
     if op in ("bed_start", "bed_end"):
         return (op, r.get("bed") or "", r.get("text") or "")
     if op == "narrate":
@@ -336,7 +367,11 @@ def _set_props(m: dict) -> str:
     bed_end/choice）=11。pos 恒 null——舞台调度（say 立绘位）不落图，合成期由
     merge_sections_to_chapter 从 ink 座位算法现算（null 顺带自愈存量脏值）；
     name/ambient_text 已废属性由 update 语句的 REMOVE 子句清除（不进 SET）；
-    options 仅 choice 行有值，其余恒 null（全量 SET 自愈脏值）。"""
+    options 仅 choice / gate 行有值，其余恒 null（全量 SET 自愈脏值）。
+    过场记号行（op=cutscene）：kind=展示方式（video / comic / narration）、sub_id=拍 id（过场拍的 SubEvent id，
+    只在这一种行上有值，其余恒 null）、text 同为拍 id；非音频行，拆分即 11。
+    gate 行 options=[{cond, to}]（条件分流行聚合，不给玩家看）；divert 行 text=去向 stitch 名；都是非音频行，
+    拆分即 11。"""
     return ", ".join([
         f"l.op={_q(m['op'])}",
         f"l.who={_q(m.get('who'))}",
@@ -344,6 +379,7 @@ def _set_props(m: dict) -> str:
         f"l.text={_q(m.get('text'))}",
         f"l.kind={_q(m.get('kind'))}",
         f"l.bed={_q(m.get('bed'))}",
+        f"l.sub_id={_q(m.get('sub_id'))}",
         f"l.scene_block_id={_q(m.get('scene_block_id'))}",
         f"l.options={_q(json.dumps(m['options'], ensure_ascii=False)) if m.get('options') is not None else 'null'}",
         f"l.text_sha1={_q(text_sha1(m.get('text') or ''))}",
@@ -452,7 +488,7 @@ def split(section_id: str, dry_run: bool = False) -> dict:
         raise ValueError(f"Section.status={st}（须 11 定稿已确认才能拆分进图）")
     if not script_path:
         raise ValueError("Section.script_path 为空")
-    parsed = parse_ink(script_path)
+    parsed = parse_ink(script_path, external=section_external(section_id))   # 去向在同章别的节的 stitch 名放行
     ensure_no_placeholders(parsed)  # llm: 占位定稿拒绝拆分（防占位内容静默丢失）
     script_rows, blocks = parsed["rows"], parsed["blocks"]
     # 舞台 lint（纯 ink 层，先于图操作）：ERROR（覆盖换绘/双轨同框）拒绝拆分，WARNING 进报告
@@ -465,7 +501,7 @@ def split(section_id: str, dry_run: bool = False) -> dict:
     graph_rows = _run_cypher(
         "MATCH (sec:Section {id:'" + section_id + "'})-[p:produces]->(l:LineAudio) "
         "RETURN l.id AS id, l.op AS op, l.who AS who, l.pos AS pos, "
-        "l.text AS text, l.kind AS kind, l.bed AS bed, l.scene_block_id AS scene_block_id, "
+        "l.text AS text, l.kind AS kind, l.bed AS bed, l.sub_id AS sub_id, l.scene_block_id AS scene_block_id, "
         "l.ambient_text AS ambient_text, l.options AS options, "
         "l.status AS status, l.voice_key AS voice_key, "
         "l.ambient_track AS ambient_track, l.master_path AS master_path, "

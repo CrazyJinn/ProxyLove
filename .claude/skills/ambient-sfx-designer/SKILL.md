@@ -11,7 +11,7 @@ allowed-tools: Read, Bash, Write, Edit, Skill
 
 # 音频环境层产出（sfx 点状实录 + bed 音床声景）
 
-台词.ink 方言 v3 的音频行型（`sfx: <语义>` 点状 → op=transition；`bed+ <id> // <语义>` 音床起 → op=bed_start）
+台词.ink 方言的音频行型（`sfx: <语义>` 点状 → op=transition；`bed+ <id> // <语义>` 音床起 → op=bed_start）
 拆分进图后均为待产行（status=0）——本 skill 把它们产出为音频资产，走行级审批（10→11）。
 
 **双通道分工**：
