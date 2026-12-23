@@ -47,15 +47,15 @@ OUTPUT_DIR="02_剧情数据"
 **撰写契约（LLM 判定，违例改写留痕）**：
 
 - Event.title：一句话可独立成立的事实句（主谓宾）；
-- Event：无 description 字段——条目里的 `description 要点` 是 event-stager 的拆拍依据，只留在文档里，组装 I2 的 cypher 时不写该属性；
+- Event：无 description 字段——条目里的 `description 要点` 是 event-stager 的拆拍依据，只留在文档里，组装 I2 的 cypher 时不写该属性；Event 也无 type 字段——条目里出现的 `type` 行不落图；
 - Info.title/content：干净事实陈述，禁备忘/推导/编号引用/归属标注；knowledge_level 必填（1/2/3）。**两种标题契约**——固有 Info（挂 has_info）写描述性文字、不带宿主名、一条一事（如「热爱美食」）；事件 Info（挂 establishes 或 origin_of）是带主语的完整事实句；content 默认不填；
 - **Info 挂靠互斥（机器项）**：每条 Info 的挂靠入边只属一类——事件 Info 恰 1 条 establishes（使之成立的动作在这场戏里发生）或 ≥1 条 origin_of（动作在戏外或那场戏未建，出处为 Character/Location；开始为真的时刻记在 Info 的 start_time）；固有 Info ≥1 条 has_info。三类挂靠入边跨类并存或一类都没有 → 报错退回；
 - StoryArc.description：主旨+氛围两段式（「主旨：」「氛围：」引导），值内换行写 `\n` 转义（禁物理换行），段内不写时间戳、不复述情节；
-- SubEvent.title：`<叙事短名>`（不带父 title 前缀、非机位名）；description 节拍级粒度，对照 SubEvent.md 撰写契约正反例。
+- SubEvent.title：`<叙事短名>`（不带父 title 前缀、非机位名）；description 节拍级粒度，对照 SubEvent.md 撰写契约正反例（契约不随 type 变，非 normal 拍同样只写节拍链）；SubEvent.type 必填，`normal` / `video` / `comic` / `narration`——S2 条目缺「展示方式」行按 Schema 默认 `normal` 补写并留痕，值在枚举外报错退回；
 
 **机器项（cypher 现查，不靠记忆）**：
 
-- 枚举/格式：type（行动/交流/转折/状态变化）、ending_kind（BE/TE/HE/NE）、time `yyyy-MM-dd HH:mm:ss`、knowledge_level 1-3、scene_type/kind、**priority（Character P0~P5 / Location P0~P3）**、**at.type（居住/工作/暂驻）**；
+- 枚举/格式：ending_kind（BE/TE/HE/NE）、**SubEvent.type（normal/video/comic/narration）**、time `yyyy-MM-dd HH:mm:ss`、knowledge_level 1-3、scene_type/kind、**priority（Character P0~P5 / Location P0~P3）**、**at.type（居住/工作/暂驻）**；
 - **at 起止合法性（细化块机器项）**：start_time/end_time 必填——`yyyy-MM-dd HH:mm:ss` 或哨兵 `开篇前`（久远/无法推导）/ `至今`（持续中）；细化块写语义（「一直住这」）→ 换算为 `开篇前`→`至今`，具体日期语义按文档推算，推不出问用户；
 - **condition 序号换算**：文档只写语义（如「三选一选了苏晓禾」）→ 现查该 Choice 全部 option 按 label 字典序的 1 基序号，写 `choice:<id>[<n>]`；文档直接写序号的也**现查复核**；
 - 既有实体 id 存在性：文档内联的全部 id 逐个 MATCH 验在图；故事线成员逐个验（MATCH 落空=静默丢边，缺失即报错回上游层，不静默丢弃）；
@@ -89,11 +89,11 @@ OUTPUT_DIR="02_剧情数据"
 
 汇报附**跨条目依赖清单**（如「#5 S1 依赖 #1 I1 的生成 id」），提示执行/人工采纳按序全采、勿只采一半。check/priority 沿用：
 
-- ideator 域：I1_placeholder_entity（占位 Character 节点，细化块有 priority 则并入本项 SET；占位 Location 节点恒 priority=P3）/ I2_new_event（结局/转折 high 否则 medium）/ I3_new_info（low）/ I4_new_story_arc（medium；扩线注明、省略 CREATE 句）/ I5_story_arc_update（low，唯一改既有节点属性的例外，仅 StoryArc.description）；
+- ideator 域：I1_placeholder_entity（占位 Character 节点，细化块有 priority 则并入本项 SET；占位 Location 节点恒 priority=P3）/ I2_new_event（结局事件 high，否则 medium）/ I3_new_info（low）/ I4_new_story_arc（medium；扩线注明、省略 CREATE 句）/ I5_story_arc_update（low，唯一改既有节点属性的例外，仅 StoryArc.description）；
 - refiner 域（I1 细化块物化，source='entity-refiner'）：R1_anchor_at（保留名占位 Location 节点 + at 边，随人物一项，medium）/ R2_char_info（基础固有 Info 节点 + has_info 边，每条一项，low；项名沿用）/ R3_char_priority（点名轮既有 Character 补写或改判 priority，low）；
 - cognition 域（共识/定稿/点名稿含认知条目，source 按文档来源）：R4_cognition（Cognition 节点 + has_cognition/about/forms 三边 + 可选 source_of，新建与追加同款——态度转变即追加新条目（forms 锚转变事件），主语换挂建新条目后汇报提示旧链人工摘除；叙事关键 medium 否则 low）；
 - stager 域：S1_placeholder_node（high）/ S2_subevent / S3_gap_fix；
-- novelist 域：N1_novel_new_entity（新 Event/Info + 定位边，priority 按事件类型同 I2）；
+- novelist 域：N1_novel_new_entity（新 Event/Info + 定位边，priority 同 I2）；
 - arc→new 事件：I2 项 cypher 末尾追加 comprises 挂线语句（不为挂边单独立项）；
 - reason 保留文档的依据标注（图上实查 vs 常识推断分离），含严检改写说明。
 
@@ -109,7 +109,7 @@ OUTPUT_DIR="02_剧情数据"
 - **执行机制**：
   1. JSON 内全部 cypher 按序写入 `.tmp/consumer/<主题>_执行.cypher`（每语句 `;` 结尾、依赖有序）；
   2. `cypher_exec.py -f <file> --multi` **单事务**执行——全成或全败无半写状态，MERGE 幂等可安全重跑；
-  3. **读回验证**（写后必读回）：逐类节点/边 MATCH 计数对照 JSON 条目数；抽查 refines sync=true、anchored_at/appears_as 挂 SubEvent 不挂 Event、占位节点最小启动集与 status=0、每个新建 IllusDesign 下恰有一个 static=1 的锚点占位、本轮新建 SubEvent 的父事件 `status = 0`；
+  3. **读回验证**（写后必读回）：逐类节点/边 MATCH 计数对照 JSON 条目数；抽查 refines sync=true、anchored_at/appears_as 挂 SubEvent 不挂 Event、占位节点最小启动集与 status=0、每个新建 IllusDesign 下恰有一个 static=1 的锚点占位、本轮新建 SubEvent 的父事件 `status = 0` 且每个新建 SubEvent 的 type 在四值内；
   4. 验证通过 → 删临时文件（`.tmp/` 用后即删）；验证不符 → 保留临时文件并报路径。
 - **失败处置**：事务失败或读回不符 → 原样报错停下，**不擅自重试、不擅自修补**——修复决策交用户（可改共识/定稿重走，或人工 dashboard 处置）。
 - **与 dashboard 通道幂等共存**：雪花 id 固定 + MERGE + `ON CREATE SET`——即使执行后 dashboard 再采纳同一 JSON 也不会重复建节点；两通道互不冲突。
@@ -130,7 +130,7 @@ MERGE (c:Character {id:'<snowflake>'}) ON CREATE SET c.name='<姓名>', c.vibe='
 // 占位 Location（裸节点：name/description + priority 恒 P3；空间链不在创建域）
 MERGE (l:Location {id:'<snowflake>'}) ON CREATE SET l.name='<名称>', l.description='<一句话定位>', l.priority='P3';
 // 新事件
-MERGE (e:Event {id:'<snowflake>'}) ON CREATE SET e.title='<title>', e.start_time='<yyyy-MM-dd HH:mm:ss>', e.end_time='<yyyy-MM-dd HH:mm:ss 点事件同值>', e.type='<type>';
+MERGE (e:Event {id:'<snowflake>'}) ON CREATE SET e.title='<title>', e.start_time='<yyyy-MM-dd HH:mm:ss>', e.end_time='<yyyy-MM-dd HH:mm:ss 点事件同值>';
 MATCH (e:Event {id:'<event_id>'}) MATCH (l:Location {id:'<loc_id>'}) MERGE (e)-[r:occurs_at]->(l) ON CREATE SET r.sync=false;
 MATCH (c:Character {id:'<char_id>'}) MATCH (e:Event {id:'<event_id>'}) MERGE (c)-[r:involved]->(e) ON CREATE SET r.sync=false;
 // 仅文档明说因果时（方向 = 因 → 果）
@@ -201,9 +201,10 @@ CREATE (an:StandingIllustration {id:'<snowflake>'}) SET an.variant_label='平静
 MATCH (idn:IllusDesign {id:'<snowflake_同上>'}) MATCH (an:StandingIllustration {id:'<snowflake_同上>'}) MERGE (idn)-[r:expands_to]->(an) ON CREATE SET r.sync=true;
 // SubEvent：本体+refines+父事件入管线 一体语句；anchored_at / appears_as 各自独立语句
 // 末句不可省（lint R7）：事件一有 SubEvent 就是已细化，父事件此刻入管线——还没有 status 才写 0，已有值不动
+// sub.type 必写且在四值内（lint R8）：normal / video / comic / narration，展示方式见 SubEvent.md
 MATCH (e:Event {id:'<parent_id>'})
 MERGE (sub:SubEvent {id:'<snowflake>'})
-ON CREATE SET sub.title='<叙事短名>', sub.start_time='<插值时间>', sub.end_time='<同值>',
+ON CREATE SET sub.title='<叙事短名>', sub.start_time='<插值时间>', sub.end_time='<同值>', sub.type='<normal / video / comic / narration>',
               sub.description='<节拍链，规范见 SubEvent.md 撰写契约>'
 MERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true
 SET e.status = coalesce(e.status, 0);

@@ -138,7 +138,7 @@ ORDER BY st LIMIT 20;
 | # | 维度 | 推荐答案来源 |
 |---|---|---|
 | 1 | 弧线贡献（**删除测试**：删了弧线塌吗） | 图上角色事件序列 / 因果链 + 时间窗邻接事件 |
-| 2 | title + 一句话概述 + type（行动/交流/转折/状态变化） | 候选字段 |
+| 2 | title + 一句话概述 | 候选字段 |
 | 3 | **time 锚点** | 时间窗邻接查询 |
 | 4 | **occurs_at**（含占位提案确认） | 只读查图 / 占位 |
 | 5 | **involved**（逐人确认参与；含占位确认） | 只读查图 / 占位 |
@@ -185,7 +185,7 @@ ORDER BY st LIMIT 20;
 1. **主题** = char 名（+ base event 短题）；故事线支线时主题 = arc title。
 2. **组装共识条目**（顺序：先占位实体后事件——节点先于边）：
    - 占位实体条目（类型 I1）：`[占位 Character]`/`[占位 Location]`——名称 + 一句话氛围人设/定位；
-   - 事件条目（类型 I2）：title + type + start_time（跨时段事件补 end_time，点事件省略）+ occurs_at（既有 id 或占位指称）+ involved（逐人：id 或占位指称）+ condition 语义 + description 要点（钉子细节 1-3 句，自然语言）+ 因果（仅用户明说）+ ending_kind（仅结局事件）；
+   - 事件条目（类型 I2）：title + start_time（跨时段事件补 end_time，点事件省略）+ occurs_at（既有 id 或占位指称）+ involved（逐人：id 或占位指称）+ condition 语义 + description 要点（钉子细节 1-3 句，自然语言）+ 因果（仅用户明说）+ ending_kind（仅结局事件）；
    - Info 条目（类型 I3）：title + content + knowledge_level + 挂靠（三选一：**事件 Info** 写成立承载事件——establishes，默认本事件，既有 id 或 `定稿I2「<title>」`，恰一个；**事件 Info·成立动作在戏外或那场戏未建** 写出处与开始为真的时刻——origin_of + Info 的 start_time（Character/Location 的既有 id；时刻不晚于通知那场）；**固有 Info** 写宿主——has_info，Character/Location 的既有 id 或占位指称；title 写描述性文字、不带宿主名）+ 全量认知条目（知情者/偏差者逐人：type / title(仅偏差) / 来处——forms 锚哪个事件，或标「前史」/ 来路 channel，TOLD 时加来源是谁）——知晓分布由认知条目逐人显式承载，与挂靠方式无关（挂 condition 的分支事件照常出本类条目，有效性由跑团端按周目过滤，见 §3 分支纪律）；
    - 故事线条目（类型 I4）：title + description 草案（主旨/氛围）+ 逐成员「event id + title」（建线/扩线注明）；
    - 对账条目（类型 I5）：线 id + 重写后的 description 全文草案；
@@ -261,7 +261,6 @@ ORDER BY st LIMIT 20;
 
 ## [I2 事件] 苏晓禾陪陈默书店买护理教材
 - time: 2024-06-23 18:00:00
-- type: 交流
 - occurs_at: [占位：书店]（上条）
 - involved: 陈默(047e85bdc4000002)、苏晓禾(047e85bdc4000004)
 - condition: 三选一选了苏晓禾

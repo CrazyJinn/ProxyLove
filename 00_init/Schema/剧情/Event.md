@@ -14,7 +14,6 @@
 | title | 标题 | string | 是 | `陆择加入星耀电竞`。一句话可独立成立的事实句（主谓宾）；检验：能否直接当「已发生的事」陈述出来 |
 | start_time | 开始时间 | string(datetime) | 是 | `yyyy-MM-dd HH:mm:ss`（如 `2024-06-14 19:00:00`），**自时间锚点推算**（锚点见 [游戏概览.md](../游戏概览.md) 基本信息）；事件起点，字符串序即时间序（排序/时间窗查询一律用本字段），计算用 `datetime(e.start_time)` 现场转换 |
 | end_time | 结束时间 | string(datetime) | 是 | 同 start_time 格式；点事件与 start_time 同值，跨时段事件填终止时刻（如 连麦复盘 19:30~23:00）。Event 恒为已发生事实，不使用哨兵值。**事件不跨天**：end_time 日期 = start_time 日期；长期/持续性事实不建 Event——在故事开始时为真的事实归固有 Info（`has_info`，判例：陈默长期做代练）、双边关系区间用 `relation` 边；前史事件只在真要演回忆（闪回）时才建，建则用**同日点事件** |
-| type | 类型 | enum | 否 | `行动` |
 | ending_kind | 结局类型 | enum | 否 | `BE` / `TE` / `HE` / `NE`（非结局留空） |
 | condition | 条件判断 | string | 否 | 条件表达式（语法见下方「condition 条件表达式」）；空/缺省 = 无条件，主线默认可激活 |
 | status | 草稿状态 | int | 否 | 事件草稿的状态（枚举见下方「status 枚举」）。**细化入库时置 `0`**：建 SubEvent 的那条语句一并写（`SET e.status = coalesce(e.status, 0)`，父事件还没有 status 才写）——入管线是细化的职责，不等谁来补。之后由 Harness 的信封工具、跑团守护进程与 dashboard 写入。建事件时（还没有 SubEvent）不写 |
@@ -42,12 +41,6 @@
 - 节的就绪判据看成员事件的取值：洗稿车道成员事件的事件级 ink 全 `11` = 可拼节，跑团车道全 `11` = 可打磨定稿，混着或含 `0` / 空 / `-1` / `10` = 草稿未就绪。`1` 只有洗稿车道用；`10` / `11` 两条车道同值，靠 `draft_path` 所在目录区分——事件工坊下的是事件级 ink，`24_跑团草稿/` 下的是跑团草稿。
 - 入管线判据 = 有 SubEvent（已细化）；与建 SubEvent 同一条语句落图，不看 condition。补存量的唯一入口是 Harness 推进器的 `migrate --apply`（M1），`run` 不做这一步。分支事件另受周目落子门禁（`choice:` 条件未落子的支线不跑）。
 - 草稿不设「已出、未送审」的中间态：`2` 为保留值、不写。
-
-**type 枚举**：
-- `行动`：具体的物理行为，如跳江、转账、报警
-- `交流`：对话、发帖、聊天记录等沟通行为
-- `转折`：改变事态走向的关键节点
-- `状态变化`：人物状态或关系状态的改变，如分手、确诊
 
 **ending_kind 枚举**（结局事件标记，可选）：`BE` Bad Ending / `TE` True Ending / `HE` Happy Ending / `NE` Normal Ending。非结局事件不填。结局事件由下文 `Choice -[option {leads_to_ending:true}]-> Event` 指向。
 

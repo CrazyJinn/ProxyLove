@@ -1,0 +1,66 @@
+[
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "reason": "〔用户指令〕「陈默去还饭盒」加一拍连环画：陈默不小心绊倒、在沙发上压住沈暮雪。原拍 2 的desc 里「摔倒抱在一起」一节移出为过场拍，其后「邀请去美术馆」拆为新 normal 拍保持时序。",
+    "content": "新建 SubEvent「绊倒压在沙发上」type=comic，22:20~22:25，父 Event 0575149cfa800000",
+    "cypher": "MATCH (e:Event {id:'0575149cfa800000'})\nMERGE (sub:SubEvent {id:'0577f8009ac00000'})\nON CREATE SET sub.title='绊倒压在沙发上', sub.start_time='2024-06-26 22:20:00', sub.end_time='2024-06-26 22:25:00', sub.type='comic', sub.description='沈暮雪在沙发上坐下示意他坐；陈默绕过茶几时脚尖绊到地毯边缘一个踉跄；整个人扑倒在沙发上压住了她；两人僵在原地谁都没先动'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true\nSET e.status = coalesce(e.status, 0);\n"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "reason": "连环画锚观看者：陈默此刻在沈暮雪家客厅（与兄弟拍 05753625ad400003 同机位）。",
+    "content": "anchored_at → 沈暮雪家-客厅（05673205eb800001）",
+    "cypher": "MATCH (sub:SubEvent {id:'0577f8009ac00000'}) MATCH (scn:Scene {id:'05673205eb800001'})\nMERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false;\n"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "reason": "观看者着装：继承兄弟拍的陈默 IllusDesign（黑连帽卫衣束脚裤）。",
+    "content": "appears_as → 陈默 黑连帽卫衣束脚裤（05665b2221000000）",
+    "cypher": "MATCH (sub:SubEvent {id:'0577f8009ac00000'}) MATCH (il:IllusDesign {id:'05665b2221000000'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：兄弟拍 05753625ad400003 着装';\n"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "reason": "连环画之后的新 normal 拍：原拍 2 末节「邀请去美术馆」顺延到过场之后，保时序。",
+    "content": "新建 SubEvent「美术馆的邀约」type=normal，22:25~22:40，父 Event 0575149cfa800000",
+    "cypher": "MATCH (e:Event {id:'0575149cfa800000'})\nMERGE (sub:SubEvent {id:'0577f8009ac00001'})\nON CREATE SET sub.title='美术馆的邀约', sub.start_time='2024-06-26 22:25:00', sub.end_time='2024-06-26 22:40:00', sub.type='normal', sub.description='沈暮雪从陈默身下撑起身，顺势提起美术馆的新展邀他同去；陈默慌忙让开连声答应'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true\nSET e.status = coalesce(e.status, 0);\n"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "reason": "与兄弟拍同机位同着装。",
+    "content": "anchored_at → 沈暮雪家-客厅（05673205eb800001）；appears_as → 陈默 黑连帽卫衣（05665b2221000000）、沈暮雪 酒红睡衣（053d084813c00000）",
+    "cypher": "MATCH (sub:SubEvent {id:'0577f8009ac00001'}) MATCH (scn:Scene {id:'05673205eb800001'})\nMERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false;\nMATCH (sub:SubEvent {id:'0577f8009ac00001'}) MATCH (il:IllusDesign {id:'05665b2221000000'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false;\nMATCH (sub:SubEvent {id:'0577f8009ac00001'}) MATCH (il:IllusDesign {id:'053d084813c00000'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false;\n"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "reason": "〔用户指令〕「陈默煲鸡汤上门探望苏晓禾」加一拍连环画：苏晓禾看到鸡汤扑上来抱住陈默。发生在开门之后、落座喝汤之前；原拍 2「客厅喝汤说笑」起点顺延到 11:15。",
+    "content": "新建 SubEvent「扑上来抱住」type=comic，11:10~11:15，父 Event 0549441f52800003",
+    "cypher": "MATCH (e:Event {id:'0549441f52800003'})\nMERGE (sub:SubEvent {id:'0577f8009ac00002'})\nON CREATE SET sub.title='扑上来抱住', sub.start_time='2024-06-28 11:10:00', sub.end_time='2024-06-28 11:15:00', sub.type='comic', sub.description='苏晓禾掀开桶盖看清是鸡汤；她顾不上问就扑上来抱住陈默；陈默一手护着保温桶一手不知道往哪放'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true\nSET e.status = coalesce(e.status, 0);\n"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "reason": "连环画锚观看者：陈默还在进门处（与兄弟拍 0556573bad000000 同机位）。",
+    "content": "anchored_at → 苏晓禾家-进门处（0556573b81400000）",
+    "cypher": "MATCH (sub:SubEvent {id:'0577f8009ac00002'}) MATCH (scn:Scene {id:'0556573b81400000'})\nMERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false;\n"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "reason": "观看者着装：继承兄弟拍的陈默 IllusDesign（米白衬衫休闲裤）。",
+    "content": "appears_as → 陈默 米白衬衫休闲裤（0507fd5da9400000）",
+    "cypher": "MATCH (sub:SubEvent {id:'0577f8009ac00002'}) MATCH (il:IllusDesign {id:'0507fd5da9400000'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：兄弟拍 0556573bad000000 着装';\n"
+  }
+]

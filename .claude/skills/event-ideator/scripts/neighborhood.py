@@ -81,7 +81,7 @@ def pair(char_id: str, base_id: str) -> dict:
 def single_char(char_id: str) -> dict:
     events = run_cypher(
         f"MATCH (c:Character {{id:{q(char_id)}}})-[:involved]->(e:Event) "
-        f"RETURN e.title AS title, e.start_time AS start_time, e.type AS type "
+        f"RETURN e.title AS title, e.start_time AS start_time "
         f"ORDER BY e.start_time DESC LIMIT 10")
     at = run_cypher(
         f"MATCH (c:Character {{id:{q(char_id)}}})-[r:at]->(l:Location) "

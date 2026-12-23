@@ -40,6 +40,10 @@ re.split(r";[ \t]*(?:\\r?\\n|$)")（不复用 cypher_exec.split_cypher_statement
                              SET e.status = coalesce(e.status, 0)（父事件还没有 status 才写 0）。
                              并在同一条语句里：一个事件有几个 sub 就有几条这样的语句，并进去照模板抄
                              就不会漏。只引用既有 SubEvent（MATCH 绑定后挂边）不触发
+  R8_subevent_type_invalid   语句级：新建了 SubEvent 节点，这条语句却没有把它的 type 写成四值之一
+                             （normal / video / comic / narration——Schema 剧情/SubEvent.md 展示方式，
+                             必填）→ FAIL。写法固定为建拍语句的 ON CREATE SET 里 sub.type='<值>'。
+                             只引用既有 SubEvent（MATCH 绑定后挂边）不触发
 
 防误报关键语义：
   - MERGE 节点模式绑定的变量，在同语句后续 MERGE 边中裸引用合法（正确写法即此形态）；
@@ -172,6 +176,7 @@ RULE_R4 = "R4_bare_merge_node"
 RULE_R5 = "R5_unsupported_clause"
 RULE_R6 = "R6_illus_without_anchor"
 RULE_R7 = "R7_subevent_without_enlist"
+RULE_R8 = "R8_subevent_type_invalid"
 
 MSG_R1 = ("边 pattern 端点变量 `{var}` 未在本语句内声明——`;` 分隔的语句间变量不延续，"
           "MERGE/CREATE 会挂错节点或新建幽灵节点。修法：把该端点写成本语句内的 "
@@ -193,6 +198,11 @@ MSG_R7 = ("本语句新建了 SubEvent，却没有同时让父事件入管线—
           "Event.status 此刻起应为 0。修法：在这条语句末尾加一句 SET e.status = coalesce(e.status, 0)"
           "（父事件还没有 status 才写 0，已有值不动；模板见 suggest-consumer 的 stager 域）。"
           "只引用既有 SubEvent（MATCH 绑定后挂边）不触发本规则。")
+MSG_R8 = ("本语句新建了 SubEvent，却没有把它的 type 写成四值之一（normal / video / comic / narration）"
+          "——SubEvent.type（展示方式）必填。修法：在建拍语句的 ON CREATE SET 里加 sub.type='<值>'"
+          "（模板见 suggest-consumer 的 stager 域）。只引用既有 SubEvent（MATCH 绑定后挂边）不触发本规则。")
+# Schema 剧情/SubEvent.md 的 type 枚举——三个仓库互不 import（Dashboard node_fields / Harness pd_rules 各一份字面量），改一处要同步另两处
+SUBEVENT_TYPES = ("normal", "video", "comic", "narration")
 
 # ── pattern 提取（在 mask 后文本上）──
 
@@ -291,8 +301,40 @@ def _r7_enlisted(masked: str) -> bool:
                for m in _R7_ENLIST_RE.finditer(masked))
 
 
+def _created_subevent_vars(masked: str) -> set:
+    """CREATE / MERGE 治理的独立节点模式里标签为 SubEvent 的变量名（R8 用；匿名节点记 None）。"""
+    clauses = _clause_walk(masked)
+    path_spans = [(m.start(), m.end()) for m in _PATH_RE.finditer(masked)]
+    vars_ = set()
+    for nm in re.finditer(r"\(([^()]*)\)", masked):
+        if any(s <= nm.start() < e for s, e in path_spans):
+            continue
+        parsed = _parse_node(nm.group(1))
+        if not parsed:
+            continue
+        if _governing_at(clauses, nm.start()) in ("CREATE", "MERGE") and _label_of(nm.group(1)) == "SubEvent":
+            vars_.add(parsed[0])
+    return vars_
+
+
+def _r8_type_errors(stmt: str, masked: str) -> list:
+    """R8：本语句新建的每个 SubEvent 变量都要在同语句里写 type='四值之一'。
+    值从原文 stmt 取（mask 会把字面量抹成空格）。返回 [(var, 写了的值 | None)]。"""
+    errors = []
+    for var in _created_subevent_vars(masked):
+        if not var:
+            errors.append(("", None))
+            continue
+        m = re.search(r"\b" + re.escape(var) + r"\.type\s*=\s*['\"]([^'\"]*)['\"]", stmt)
+        if not m:
+            errors.append((var, None))
+        elif m.group(1) not in SUBEVENT_TYPES:
+            errors.append((var, m.group(1)))
+    return errors
+
+
 def lint_statement(stmt: str) -> dict:
-    """单条语句检测（R1/R2/R4/R5/R7；R3 全文级在 lint_cypher 归并）。"""
+    """单条语句检测（R1/R2/R4/R5/R7/R8；R3 全文级在 lint_cypher 归并）。"""
     violations = []
     masked = mask(stmt)
     preview = re.sub(r"\s+", " ", stmt.strip())[:60]
@@ -304,6 +346,11 @@ def lint_statement(stmt: str) -> dict:
     # R7：新建 SubEvent 的语句必须同时让父事件入管线
     if "SubEvent" in _created_standalone_labels(masked) and not _r7_enlisted(masked):
         violations.append({"rule": RULE_R7, "var": "", "at": preview, "message": MSG_R7})
+
+    # R8：新建 SubEvent 的语句必须同时写 type，且值在四值内
+    for var, val in _r8_type_errors(stmt, masked):
+        violations.append({"rule": RULE_R8, "var": var,
+                           "at": preview if val is None else f"{var}.type='{val}'", "message": MSG_R8})
 
     clauses = _clause_walk(masked)
     # 边 pattern span（含链式）与端点
@@ -363,7 +410,7 @@ def lint_statement(stmt: str) -> dict:
 
 
 def lint_cypher(text: str) -> list:
-    """整段 cypher：R3 全文级（按分号位置归属语句）+ 拆条后逐语句 R1/R2/R4/R5 + 条目级 R6。"""
+    """整段 cypher：R3 全文级（按分号位置归属语句）+ 拆条后逐语句 R1/R2/R4/R5/R7/R8 + 条目级 R6。"""
     text = text.strip().rstrip(";")
     stmts = split_statements(text)
     # 各语句在原文中的起始 offset（用于 R3 违规归属）
@@ -503,7 +550,7 @@ CORRECT_STAGER = (
     "CREATE (sp:Spot {id:'SP2'}) SET sp.name='临江公园-观景台', sp.kind='zone', sp.status=0;\n"
     "MATCH (l:Location {id:'L2'}) MATCH (sp:Spot {id:'SP2'}) MERGE (l)-[r:part_of]->(sp) ON CREATE SET r.sync=false;\n"
     "MATCH (e:Event {id:'E2'}) MERGE (sub:SubEvent {id:'SUB2'})\n"
-    "ON CREATE SET sub.title='清晨告白 · 开场', sub.start_time='07:00', sub.end_time='07:00', sub.description='寒暄'\n"
+    "ON CREATE SET sub.title='清晨告白 · 开场', sub.start_time='07:00', sub.end_time='07:00', sub.type='normal', sub.description='寒暄'\n"
     "MERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true\n"
     "SET e.status = coalesce(e.status, 0);\n"
     "MATCH (sub:SubEvent {id:'SUB2'}) MATCH (scn:Scene {id:'SCN2'})\n"
@@ -520,7 +567,7 @@ CORRECT_TEMPLATE = (
     "// Info 知晓边\n"
     "MATCH (e:Event {id:'E3'})\n"
     "MERGE (sub:SubEvent {id:'SUB3'})\n"
-    "ON CREATE SET sub.title='内心独白', sub.start_time='09:00', sub.end_time='09:00', sub.description='忐忑'\n"
+    "ON CREATE SET sub.title='内心独白', sub.start_time='09:00', sub.end_time='09:00', sub.type='normal', sub.description='忐忑'\n"
     "MERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true\n"
     "SET e.status = coalesce(e.status, 0);\n"
     "MATCH (sub:SubEvent {id:'SUB3'}) MATCH (scn:Scene {id:'SCN3'})\n"
@@ -536,18 +583,18 @@ CORRECT_IDEATOR = (
 # R7 语料：建 SubEvent 的自包含语句，入管线那一句有 / 无 / 写错了对象
 R7_WITHOUT_ENLIST = (
     "MATCH (e:Event {id:'EV7'}) MERGE (sub:SubEvent {id:'SUB7'})\n"
-    "ON CREATE SET sub.title='隔壁桌凑近', sub.start_time='18:42:00', sub.end_time='18:42:00', sub.description='嗤笑出声'\n"
+    "ON CREATE SET sub.title='隔壁桌凑近', sub.start_time='18:42:00', sub.end_time='18:42:00', sub.type='normal', sub.description='嗤笑出声'\n"
     "MERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true;\n"
 )
 R7_WITH_ENLIST = (
     "MATCH (e:Event {id:'EV7'}) MERGE (sub:SubEvent {id:'SUB7'})\n"
-    "ON CREATE SET sub.title='隔壁桌凑近', sub.start_time='18:42:00', sub.end_time='18:42:00', sub.description='嗤笑出声'\n"
+    "ON CREATE SET sub.title='隔壁桌凑近', sub.start_time='18:42:00', sub.end_time='18:42:00', sub.type='normal', sub.description='嗤笑出声'\n"
     "MERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true\n"
     "SET e.status = coalesce(e.status, 0);\n"
 )
 R7_WRONG_TARGET = (
     "MATCH (e:Event {id:'EV7'}) MERGE (sub:SubEvent {id:'SUB7'})\n"
-    "ON CREATE SET sub.title='隔壁桌凑近', sub.start_time='18:42:00', sub.end_time='18:42:00', sub.description='嗤笑出声'\n"
+    "ON CREATE SET sub.title='隔壁桌凑近', sub.start_time='18:42:00', sub.end_time='18:42:00', sub.type='normal', sub.description='嗤笑出声'\n"
     "MERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true\n"
     "SET sub.status = coalesce(sub.status, 0);\n"
 )
@@ -555,7 +602,7 @@ R7_WRONG_TARGET = (
 SELFTEST_CASES = [
     # (名称, cypher, 期望 FAIL 的规则列表——list 保留重复，一个端点一处违规)
     ("incident_form1_dangling_var", INCIDENT_FORM1, [RULE_R1]),
-    ("incident_form2_merge_unbound", INCIDENT_FORM2, [RULE_R2, RULE_R2, RULE_R7]),
+    ("incident_form2_merge_unbound", INCIDENT_FORM2, [RULE_R2, RULE_R2, RULE_R7, RULE_R8]),
     ("correct_stager_pass", CORRECT_STAGER, []),
     ("correct_template_pass", CORRECT_TEMPLATE, []),
     ("ideator_forms_pass", CORRECT_IDEATOR, []),
@@ -583,6 +630,28 @@ SELFTEST_CASES = [
     ("r7_enlist_wrong_target_fail", R7_WRONG_TARGET, [RULE_R7]),
     ("r7_reference_only_pass",
      "MATCH (sub:SubEvent {id:'SUB9'}) MATCH (scn:Scene {id:'SCN7'}) MERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false;\n",
+     []),
+    # R8：新建 SubEvent 必须同时写 type，且值在 normal/video/comic/narration 内（R7 语料都带 type='normal'，两条规则互不串扰）
+    ("r8_without_type_fail",
+     "MATCH (e:Event {id:'EV8'}) MERGE (sub:SubEvent {id:'SUB8'})\n"
+     "ON CREATE SET sub.title='漫展vlog', sub.start_time='20:10:00', sub.end_time='20:20:00', sub.description='cos 亮相入场；展厅扫谷；主舞台合影'\n"
+     "MERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true\n"
+     "SET e.status = coalesce(e.status, 0);\n",
+     [RULE_R8]),
+    ("r8_bad_type_fail",
+     "MATCH (e:Event {id:'EV8'}) MERGE (sub:SubEvent {id:'SUB8'})\n"
+     "ON CREATE SET sub.title='漫展vlog', sub.start_time='20:10:00', sub.end_time='20:20:00', sub.type='cutscene', sub.description='cos 亮相入场；展厅扫谷；主舞台合影'\n"
+     "MERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true\n"
+     "SET e.status = coalesce(e.status, 0);\n",
+     [RULE_R8]),
+    ("r8_video_type_pass",
+     "MATCH (e:Event {id:'EV8'}) MERGE (sub:SubEvent {id:'SUB8'})\n"
+     "ON CREATE SET sub.title='漫展vlog', sub.start_time='20:10:00', sub.end_time='20:20:00', sub.type='video', sub.description='cos 亮相入场；展厅扫谷；主舞台合影'\n"
+     "MERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true\n"
+     "SET e.status = coalesce(e.status, 0);\n",
+     []),
+    ("r8_reference_only_pass",
+     "MATCH (sub:SubEvent {id:'SUB9'}) SET sub.type='normal';\n",
      []),
 ]
 

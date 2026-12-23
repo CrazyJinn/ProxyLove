@@ -1,0 +1,26 @@
+[
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "reason": "〔用户裁定〕「对话–视频–对话」节奏：林梦发来链接(normal) → 漫展vlog(video 过场) → 跟班的观后感(normal)。非 normal 拍锚观看者：机位=陈默所在的八楼出租屋电脑桌、着装=陈默卫衣；时间=故事里的观看时长 20:10~20:20；description 留空——视频具体内容由用户后续处理。",
+    "content": "新建 SubEvent「漫展vlog」type=video，20:10~20:20，父 Event 0564d4eda7c00012（林梦发布漫展vlog小圈出圈）",
+    "cypher": "MATCH (e:Event {id:'0564d4eda7c00012'})\nMERGE (sub:SubEvent {id:'0577f2dfc1400000'})\nON CREATE SET sub.title='漫展vlog', sub.start_time='2024-06-22 20:10:00', sub.end_time='2024-06-22 20:20:00', sub.type='video'\nMERGE (e)-[r:refines]->(sub) ON CREATE SET r.sync=true\nSET e.status = coalesce(e.status, 0);\n"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "reason": "观看者机位：陈默在八楼出租屋电脑桌看视频（与兄弟拍 0564d4eda7c00030 同机位，既有 Scene status=1）。",
+    "content": "anchored_at → 八楼出租屋-电脑桌直播位-更新设备后（05141b8c24c00000）",
+    "cypher": "MATCH (sub:SubEvent {id:'0577f2dfc1400000'}) MATCH (scn:Scene {id:'05141b8c24c00000'})\nMERGE (sub)-[a:anchored_at]->(scn) ON CREATE SET a.sync=false;\n"
+  },
+  {
+    "check": "S2_subevent",
+    "priority": "medium",
+    "source": "event-stager",
+    "reason": "观看者着装：继承兄弟拍 0564d4eda7c00030 的陈默 IllusDesign（起球卫衣褪色长裤）。",
+    "content": "appears_as → 陈默 起球卫衣褪色长裤（0507db1d86400000）",
+    "cypher": "MATCH (sub:SubEvent {id:'0577f2dfc1400000'}) MATCH (il:IllusDesign {id:'0507db1d86400000'})\nMERGE (sub)-[ap:appears_as]->(il) ON CREATE SET ap.sync=false, ap.detail='继承：兄弟拍 0564d4eda7c00030 着装';\n"
+  }
+]
