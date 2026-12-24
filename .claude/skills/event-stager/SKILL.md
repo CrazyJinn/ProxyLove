@@ -55,6 +55,14 @@ OUTPUT_DIR="02_剧情数据"
 - 占位节点属性 = 最小启动集（Spot: name/kind/description 无 status 骨架；Scene: name/scene_type；CostumeStyle: name/vibe；IllusDesign: 裸节点；StandingIllustration 锚点占位: variant_label='平静'/static=1/status=0——后四者流水线 status=0 起点，含义是"待生产"非"占位标记"）；其余字段由消化方（scene-designer / char-design 链）按各自 Schema 补全。
 - 占位 Scene 后续改名/改字段不造成 sub 漂移（title/description 不引用机位信息，见 §2 规范）。
 
+## 返修入口（推进器拉起的无人值守会话）
+
+指令形如「返修：event_id=<id>」加一段 dashboard 的驳回意见时走这里：图模式 preflight 这一个事件 → **按意见重拆它的拍**（可改既有拍的
+description / title / 时间、增拍、删拍；可补这个事件的 Info 与认知）→ 落 `<日期>_<主题>_定稿.md`（主题写「返修」）→ 同轮零停等连推
+suggest-consumer 的**返修模式**（见其 SKILL §5b）。与平时重拆的差别只有三条：① 不逐事件问确认（没有人在另一端）；② 可以改既有节点属性——
+仅限这个事件子树里的拍 / 事实 / 认知（平时红线「不改既有节点属性」的返修例外）；③ 不改父事件的 title / start_time / end_time / condition，
+意见要求改这些的写进汇报 needs_user。父事件 status 不动（推进器随后重出信封、重写小说、洗 ink）。
+
 ## 工作流（四步）
 
 ### 1. 前置核验（发现确定性缺口）——双入口

@@ -71,7 +71,7 @@ OUTPUT_DIR="02_剧情数据"
 
 - ideator：不建 SubEvent/Spot/Scene/CostumeStyle/IllusDesign/Choice，不改既有节点属性（I5 的 StoryArc.description 除外）；
 - refiner（I1 细化块）：只产 Character.priority、at 边（type=居住/工作，挂保留名占位或点名轮既有 Location id）、基础固有 Info + has_info 边（节点标签 `Info`）；不建 Event/事件 Info/Choice/Spot/Scene/SubEvent/CostumeStyle/IllusDesign，不改 vibe/name/事件条目；
-- stager：不建 Event/Info/Choice/Location/Character；Event 直挂 anchored_at/appears_as 为违规（EA5）；建 IllusDesign 占位时必须同时建它的锚点占位（StandingIllustration static=1 + expands_to，见模板——R6 lint 会拦）；**不改既有节点属性，唯一例外是父事件入管线**——S2 建 SubEvent 的语句末尾带 `SET e.status = coalesce(e.status, 0)`，父事件还没有 status 才写 `0`，已有值不动（R7 lint 会拦缺这句的）。入管线是细化的职责：事件一有 SubEvent 就是已细化，`Event.status` 此刻起是 `0`（两条车道共同的起点），不等推进器来置；I2 新建事件（还没有 SubEvent）不写 status；
+- stager：不建 Event/Info/Choice/Location/Character；Event 直挂 anchored_at/appears_as 为违规（EA5）；**返修模式**（§5b，推进器拉起的无人值守会话）放开子树内的修改——既有 SubEvent 的 SET / DETACH DELETE、新 Info 与认知，仍禁建 Event/Choice/Location/Character、禁改父事件的 title / 时间 / condition / status；建 IllusDesign 占位时必须同时建它的锚点占位（StandingIllustration static=1 + expands_to，见模板——R6 lint 会拦）；**不改既有节点属性，唯一例外是父事件入管线**——S2 建 SubEvent 的语句末尾带 `SET e.status = coalesce(e.status, 0)`，父事件还没有 status 才写 `0`，已有值不动（R7 lint 会拦缺这句的）。入管线是细化的职责：事件一有 SubEvent 就是已细化，`Event.status` 此刻起是 `0`（两条车道共同的起点），不等推进器来置；I2 新建事件（还没有 SubEvent）不写 status；
 - novelist（N1）：只提新 Event/Info + 定位边（occurs_at/involved/leads_to/establishes）与认知条目（has_cognition/about/forms），**禁改既有实体属性、禁夹带校验节点、不建固有 Info**。
 
 **违例处置**：可无损改写的（措辞越界、格式、序号、转义）就地改写，**before/after 逐条记入汇报**；改写会改变叙事语义的 → 停下问用户。
@@ -113,6 +113,22 @@ OUTPUT_DIR="02_剧情数据"
   4. 验证通过 → 删临时文件（`.tmp/` 用后即删）；验证不符 → 保留临时文件并报路径。
 - **失败处置**：事务失败或读回不符 → 原样报错停下，**不擅自重试、不擅自修补**——修复决策交用户（可改共识/定稿重走，或人工 dashboard 处置）。
 - **与 dashboard 通道幂等共存**：雪花 id 固定 + MERGE + `ON CREATE SET`——即使执行后 dashboard 再采纳同一 JSON 也不会重复建节点；两通道互不冲突。
+
+### 5b. 返修模式（推进器拉起的无人值守会话，执行确认门的唯一例外）
+
+入参来自推进器以 `event-design` 身份起的会话：`返修：event_id=<id>` + 一段 dashboard 的驳回意见（没有人在另一端，问了也没人答）。
+本模式下**执行确认门对「范围内的语句」放行**，范围由脚本判、不由人判：
+
+- 产出与平时一样：event-stager（图模式 · 重拆）定稿 → 本 skill 严检组装 `<主题>_建议.json` → lint 全 PASS。
+  条目的 `source` 仍写 `event-stager`；**允许的修改类语句只有这个事件子树里的**：SubEvent 的 `description / title / start_time / end_time`
+  的 SET、拍的 `DETACH DELETE`、新拍、新 Info + `establishes` / `origin_of`、新 Cognition + 三边、事件自己的 `occurs_at / involved / leads_to` 边。
+  不写改 `Event.title / start_time / end_time / condition / status` 的语句，不动别的事件 / 角色 / 地点（这类意见写进汇报的 needs_user）。
+- 执行走 `REJECT_REPAIR="python ${CLAUDE_SKILL_DIR}/../../scripts/reject_repair.py"`：
+  `$REJECT_REPAIR scope --event <id> <建议.json>` 先看分类；`$REJECT_REPAIR apply --event <id> <建议.json>` 把范围内的语句单事务执行、
+  越界的跳过，旁边落 `<建议>.applied.json`（执行 / 跳过的语句与原因、子树前后计数——留档）。lint 没全 PASS 它什么都不执行（退出码 3）。
+- 汇报：建议 JSON 路径 + applied / skipped 各几条、越界原因逐条、`.applied.json` 路径；末尾 json 代码块里除 `nodes` 外给
+  `applied`（执行了的语句数组）、`skipped`（[{cypher, why}]）、`suggestion`（建议 JSON 路径）、`needs_user`——推进器靠它们归档与点名。
+  意见说的问题图上改不了的（是写稿 / 洗 ink 的问题）：不产语句，`applied` 给空数组、needs_user 说明。
 
 ### 6. 汇报
 

@@ -104,6 +104,8 @@ RETURN l.name AS loc, l.id AS loc_id, count(e) AS ungrouped ORDER BY ungrouped D
 - BgmTrack：`0` 待设计 → `1` 描述已产出（等用户手动生成 wav 归档）→ `2` 音频已归档（completion，无审批）。
 - 审批专属 `10`/`11`；驳回归 `0`
 
+**驳回重做**（指令末尾带「【上一轮驳回】」块——Harness 推进器把 dashboard 的驳回意见拼进来时）：先按意见改图上**意见点名的那个设计字段**（Scene 的 name / scene_type / time_of_day / vibe / deco，SceneLayer 的 name / layer_type——这是本 agent 唯一允许自己写图的情形：`cypher_exec.py` 改完读回），再照常走该节点的生产 skill 重新生成覆盖（`-1` 必须重新生成）。意见没点名字段、只是产物本身的 → 不改图，直接重走 skill（汇报里注明「按驳回意见重做」）。
+
 **依赖顺序**：scene-designer（Spot 归组 + 建 Scene，Location 粒度入口）→ scene-layer-designer / bgm-designer（并列，均锚定 Scene 粒度）
 
 **节点由 skill 创建**：agent 不直接创建任何图节点或边；节点/边由各 skill 在「保存结果」步用 MERGE 兜底创建（BgmTrack 缺口由 `bgm-designer` 自行兜底建节点 + has_bgm 边），status 由该步统一写入。子 skill（scene-prompt-assembler / infra-image-generator）与 DSL 投影脚本（`slice_scenes.py --emit-prompt`，scene-layer-designer 模式 E 直调）为**纯产出层**——只产 prompt/图片文件、不读写图、不写 status。

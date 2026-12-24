@@ -35,6 +35,7 @@ suggest-consumer      → 同名 _建议.json（lint 全 PASS）
 | 图中事件：event id/title 列表或时间窗；用户说「细化」「重拆」「补拆这批事件」 | `Skill event-stager <id/title/时间窗>`（图模式） |
 | 待消费：用户说「消费草稿」「组装建议」「严检定稿」「执行写回」 | `Skill suggest-consumer <文档路径>`（无路径时按该 skill 的扫描规则找最新文档） |
 | 占位人物细化：共识/定稿路径（由本 agent 在推进中自行检测，或用户说「细化占位」「细化这个人物」「给 X 补常驻地」）；char 名/id 点名（存量治理） | `Skill entity-refiner <文档路径 或 char 名/id>` |
+| **驳回返修**：指令以「返修：event_id=」开头、带一段驳回意见（Harness 推进器拉起的无人值守会话；人或 dashboard 也可以这样点名） | `Skill event-stager <事件 id>`（返修入口）→ 同轮连推 `Skill suggest-consumer <返修定稿>`（返修模式） |
 
 分诊歧义（既像新想法又像细化）→ AskUserQuestion 问用户一句，不猜。
 
@@ -45,6 +46,7 @@ suggest-consumer      → 同名 _建议.json（lint 全 PASS）
 - **consumer 到执行确认门必停等用户本人**——明确同意才执行写回，agent 不代答；用户暂缓 → 汇报 dashboard 备选通道话术后结束本轮。
 - **执行完成** → agent 只读复查读回（逐类节点/边计数对 JSON 条目数，与 consumer 的读回验证交叉核对）→ 汇报「已写回：新事件 N / SubEvent M / 占位 K。**执行写回后方可分节推进**（chapter-structurer 建章分节 / plot-design 单节聚焦）；演出占位可跑 char-design / scene-design 消化——本 agent 不跨链调用」。
 - **skill 报错回退**（如 stager preflight 报「回 event-ideator 修共识」）→ 原样转达用户并停（共识要不要改是用户决策），不擅自改共识/定稿内容。
+- **驳回返修不设执行确认门**（无人值守，问了也没人答）：返修模式下 suggest-consumer 走 `reject_repair.py`——只执行被驳事件子树范围内的语句、越界的跳过；本 agent 只读复查读回后汇报，json 代码块里给 applied / skipped / suggestion / needs_user。有人在场时点名「返修某事件」同样走这条（范围护栏替代确认门）。
 
 ## 边界
 
