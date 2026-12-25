@@ -43,6 +43,12 @@ python .claude/scripts/cypher_exec.py -c "..." --json          # JSON 输出
 python .claude/scripts/cypher_exec.py -f path/import.cypher --multi   # 多语句单事务（导入场景）
 python .claude/scripts/cypher_exec.py -c "..." --raw           # 裸标量，供管道取 id
 echo "MATCH (n) RETURN count(n) AS c" | python .claude/scripts/cypher_exec.py --stdin --json
+
+# ── 场景背景出图链（Blender 5.2 LTS；用 D:/python/python.exe——PATH 上的 python 是 Dashboard 的 venv，缺 requests / numpy / PIL）──
+D:/python/python.exe .claude/scripts/blend_run.py all --loc <loc_hexid>       # build → check → render → prompt，不花钱
+D:/python/python.exe .claude/scripts/blend_run.py status --loc <loc_hexid>    # 逐机位：门禁结论、指纹、迁移标记
+D:/python/python.exe .claude/scripts/blend_run.py i2i --loc <loc> --scene <scene> --yes   # 付费出图，缺省只 dry-run；归 scene-layer-designer
+python -m pytest .claude/scripts/test_blend_rules.py .claude/scripts/test_migrate_room_yml.py -q   # 纯逻辑单测
 ```
 
 ### 2. Schema 是唯一事实来源
@@ -143,7 +149,7 @@ python "${CLAUDE_SKILL_DIR}/../../scripts/snowflake_base62.py" -n 1 -q        # 
 python .claude/scripts/snowflake_base62.py -x <id1> <id2>                     # 批量 id → hexid
 ```
 
-引用已有叙事节点时通过**名称查 ID**（`MATCH (c:Character {name:'陆择'}) RETURN c.id`），不靠前缀推断。六域目录规范：`06_角色美术/<char>/<ds>/<costume>/立绘/<stand>`、`06_角色美术/<char>/<ds>/<costume>/立绘视频/<video>`、`07_场景美术/<loc>/<spot>/<spot>.yml` 与 `…/<scene>/<layer_type>/`、`13_BGM/<bgm>/<bgm>.md|.wav`、`14_声音设计/<char>/ref.wav`、`15_声音/<ch>/<block>/<行>.wav`、`25_剧本/ch<NN>/sec<MM>/`（编号目录——人读区例外，title 改名零漂移）。
+引用已有叙事节点时通过**名称查 ID**（`MATCH (c:Character {name:'陆择'}) RETURN c.id`），不靠前缀推断。六域目录规范：`06_角色美术/<char>/<ds>/<costume>/立绘/<stand>`、`06_角色美术/<char>/<ds>/<costume>/立绘视频/<video>`、`07_场景美术/<loc>/<loc>.build.py` 与 `07_场景美术/<loc>/<spot>/<spot>.build.py`（空间脚本）及 `…/<scene>/<layer_type>/`、`13_BGM/<bgm>/<bgm>.md|.wav`、`14_声音设计/<char>/ref.wav`、`15_声音/<ch>/<block>/<行>.wav`、`25_剧本/ch<NN>/sec<MM>/`（编号目录——人读区例外，title 改名零漂移）。
 
 ## 常用命令速查
 
@@ -176,7 +182,7 @@ python 99_game/tools/deploy_r2.py      # brotli 上传 R2；--dry-run 只看计�
 - 要给已批准的立绘出「锚点 → 立绘」的视频（StandingVideo）、或重做被级联作废 / 在 dashboard 被驳回的立绘视频 → `char-stand-video`（传立绘 id、视频 id 或节 id；立绘 `status=11` 才推进，视频节点不存在时兜底建；**只给 priority 为 P0 / P1 的角色出**（未评级按 P2，不出；门只管生成，已有的视频不受影响）；**流程到 `status=10` 为止**——不抠像、不进游戏，人在 dashboard 看绿底原视频审批；**不出任何图**：锚点（平静立绘 `static=1`，图由 char-stand-designer 出、dashboard 批准）只做前置检查，不是「已批准（11）且合格」的着装跳过并给出对应命令；调度方待定，目前用户直触）。
 - 锚点立绘（每套着装一张平静站姿，立绘视频的首帧）：占位 → `char-illus-designer`（出设计图时 ensure 兜底；也可直跑 `standing_anchor.py ensure --illus <id,…>`）；出图 → `char-stand-designer <锚点立绘 id,…>`（批量可并发；过机器判据后 status=10，dashboard 批准）。状态与判据的口径在 `.claude/scripts/standing_anchor.py`（`check --pending` 会直接给出该出的立绘 id）。已有立绘视频的着装不自动重出锚点，只报告。
 - 立绘视频在 dashboard 批准之后要抠像并装进正式游戏、被驳回 / 作废的要从游戏里下架、抠像算法变了要重做抠像 → `standing-video-finish`（入参可选：视频 / 立绘 / 节 id，不给 = 全部；只动已批准的段，对图的唯一写入是 `frames_path`，不审批、不改 status；重做抠像不用重新审批）。
-- 要推进某场景的美术或 BGM → 调 `scene-design` agent（BgmTrack 缺口由其编排 `bgm-designer` 兜底建并产描述；wav 由用户手动生成归档）。
+- 要推进某场景的美术或 BGM → 调 `scene-design` agent（BgmTrack 缺口由其编排 `bgm-designer` 兜底建并产描述；wav 由用户手动生成归档）。**场景背景出图走 Blender 链**：空间脚本是真源（`07_场景美术/<loc>/<loc>.build.py` 与 `<spot>/<spot>.build.py`，Spot 的 `dsl_path` 以 `.build.py` 结尾），`blend_run.py` 组装 → 标量门禁 → 渲染参考图 → 脚本拼提示词 → 以渲染图为参考出图；门禁 FAIL 挡那个 Scene，agent 读门禁改脚本自修至多 5 轮。写脚本前必读 scene-designer 的 `references/blend-build-v1.md`；规矩、设计与术语见 [02_剧情数据/2026-12-25_场景背景出图链_实施文档.md](02_剧情数据/2026-12-25_场景背景出图链_实施文档.md)。推进器运行内的出图自动出，此外手动出图先说明；环境变量 `SCENE_BG_NO_I2I=1` 可把关掉出图（只 dry-run）。旧链 room.yml 已全部迁移、冻结留档。
 - 要推进某一节的定稿 / 配音 / 环境音 → 调 `plot-design` agent（传节 id；节在待定稿时按成员事件的草稿状态分流：**洗稿车道不挂条件的成员事件级 ink 全是 11 调入口 skill `ink-washer` 拼节（没批的支线先不写，节标裁剪预览），跑团车道的跑团草稿全是 11 调 chapter-dialoguer 定稿**；没全到位它只指路——没交轻小说的去 dashboard 事件页出信封 / 交稿，轻小说已交而事件级 ink 没洗的去事件页洗 ink，待审的（事件级 ink 或跑团草稿）去事件页批，没出的交给推进器；洗稿器报信封过期 / 重出后没重新交稿的，去事件页重出信封、核对轻小说后重新交稿；plot-design 不拉跑团、不出信封、不洗 ink、不替人批、不替人重出信封或重新交稿）。
 - 要为某个已细化的事件产跑团草稿（跑团车道）、查看跑团进度或上线前自检 → `tabletop-dialoguer`（本仓库里的 skill 只是入口说明，实现是工作区 `Harness/tabletop-dialoguer/` 下的独立工具；守护进程脚本 `tabletop_runner.py`：`run --event <事件id>`（`--dry-run` 零 LLM 先看结构）/ `consume` / `status` / `pick` / `abort` / `doctor`。**agent 只拉起命令并转述 JSON，不自己演**；产 跑团草稿.md（落盘工作区 `Harness/24_跑团草稿/`）并置 Event.status 0 / -1 → 10、记 draft_path（唯一图写入），草稿要人在 dashboard 审；通常由 Harness 推进器按事件调度，直触亦可）。
 - 要把不挂条件的成员事件级 ink 已全批的节拼成台词、看哪些节能拼、或洗稿器报错 → `ink-washer`（本仓库里的 skill 只是入口说明，实现是工作区 `Harness/ink-washer/`；`ink_runner.py status` / `assemble --section <节id> [--dry-run]` / `check --section <节id>`；**agent 只拉起命令并转述 JSON，不自己写 ink**；拼成后节置 10 定稿待审，人在 dashboard 定稿查看页对照润色改动审。通常由 Harness 推进器派发或 dashboard 看板「拼节」按钮直触）。洗事件级 ink（`wash --event <事件id>`）同理，入口在 dashboard 事件页「洗 ink」；出信封、交稿在 dashboard 事件页或 Harness 推进器，本仓库没有对应的 skill。

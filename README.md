@@ -167,7 +167,7 @@ sequenceDiagram
     rect rgb(255, 248, 240)
     Note over CD,SD: ④ 消化占位产资产（两链并行，各自完整生产链见 §4 / §5）
     CD->>DB: 入口查询圈占位（IllusDesign/CostumeStyle status=0；占位 Character 按缺外貌链结构判据圈定）
-    SD->>DB: 入口查询圈 status=0 占位（Spot/Scene + room.yml 细化）
+    SD->>DB: 入口查询圈 status=0 占位（Spot/Scene + 空间脚本细化）
     CD-->>U: IllusDesign → 10 待审 ⏸（见 §2 审批流程）
     SD-->>U: Scene → 1（无审批）/ SceneLayer → 10 待审 ⏸（见 §2 审批流程）
     end
@@ -295,11 +295,11 @@ sequenceDiagram
     Note over A,BGM: ② 逐 Location 按依赖顺序委派 Skill
     loop 每个待办 Location
         A->>Scene: Skill scene-designer location_id
-        Note right of Scene: 定位 Location → 聚合 occurs_at 事件<br/>→ Spot 够用性推理 + anchored_at 直挂 Scene(归组即拍机位)<br/>（新增 zone / 歧义点提问敲定）<br/>→ 按事件复用/新建 Scene（新建立机位）<br/>→ 维护 room.yml（--check 校验，不重切）<br/>→ MERGE 写 status + Spot 登记 dsl_path
+        Note right of Scene: 定位 Location → 聚合 occurs_at 事件<br/>→ Spot 够用性推理 + anchored_at 直挂 Scene(归组即拍机位)<br/>（新增 zone / 歧义点提问敲定）<br/>→ 按事件复用/新建 Scene（新建立机位）<br/>→ 写 build 脚本（blend_run.py all：组装、门禁、渲染）<br/>→ MERGE 写 status + Spot 登记 dsl_path
         Scene-->>A: Scene → 1
 
         A->>Layer: Skill scene-layer-designer scene_id
-        Note right of Layer: DSL 链：slice_scenes.py --emit-prompt<br/>现场投影直写 prompt.md → infra-image-generator 出图<br/>（dsl_path 空的存量走 assembler 模式 A 自由文本）
+        Note right of Layer: Blender 链：blend_run.py 渲染参考图 + 脚本拼 prompt.md<br/>→ 图生图出 background.png<br/>（dsl_path 空的存量走 assembler 模式 A 自由文本）
         Layer-->>A: SceneLayer → 10 待审
         Note over A: ⏸ 待审 → 批准 11（见 §2 审批流程）
 
@@ -441,9 +441,9 @@ sequenceDiagram
 
 | Skill | 阶段 | 功能 | 主要产出 | 读写图 / 写 status |
 |-------|------|------|---------|-------------------|
-| scene-designer | ① 场景（Location 粒度入口） | 定位 Location → 聚合 occurs_at 事件 → Spot 够用性推理 + anchored_at 直挂 Scene（新增 zone / 歧义点提问敲定；归组即拍机位）→ 按事件复用/新建 Scene（新建立机位）→ 维护 room.yml（--check 校验，不重切派生） | Scene 字段 + room.yml + anchored_at 归组 | ✅ |
+| scene-designer | ① 场景（Location 粒度入口） | 定位 Location → 聚合 occurs_at 事件 → Spot 够用性推理 + anchored_at 直挂 Scene（新增 zone / 歧义点提问敲定；归组即拍机位）→ 按事件复用/新建 Scene（新建立机位）→ 写 build 脚本并过门禁（blend_run.py，自修至多 5 轮） | Scene 字段 + build 脚本 + anchored_at 归组 | ✅ |
 | scene-layer-designer | ② 图层 | 场景图层（文生图/图生图） | SceneLayer prompt + 图 | ✅ |
-| scene-prompt-assembler | 纯产出 | 组装场景提示词（模式 A 自由文本——服务 dsl_path 为空的存量；DSL 链由 slice_scenes.py --emit-prompt 现场投影直写） | prompt 文件 | ❌ |
+| scene-prompt-assembler | 纯产出 | 组装场景提示词（模式 A 自由文本——服务 dsl_path 为空的存量；Blender 链的提示词由 blend_run.py 脚本拼出） | prompt 文件 | ❌ |
 
 ### 剧情层（Chapter + Section 产物链 → 运行时）
 
@@ -476,7 +476,7 @@ sequenceDiagram
 代恋/
 ├── .claude/                          # Claude Code 自动化层
 │   ├── agents/                       # 编排 agent：char-design / scene-design / plot-design
-│   ├── scripts/                      # 公用脚本：cypher_exec.py · snowflake_base62.py（-x hexid 转换）· slice_scenes.py（room.yml 投影/校验）· suggest_round.py · migrate_id_anchoring.py（一次性迁移）
+│   ├── scripts/                      # 公用脚本：cypher_exec.py · snowflake_base62.py（-x hexid 转换）· 场景背景 Blender 链（blend_run.py / blend_lib.py / blend_check.py / blend_render.py / migrate_room_yml.py）· slice_scenes.py（旧链，冻结）· suggest_round.py · migrate_id_anchoring.py（一次性迁移）
 │   └── skills/                       # 全部生产 skill（见 §7 全部 Skill 功能概述）
 │
 ├── 00_init/                          # 创作输入 + Schema（唯一事实来源）
@@ -501,8 +501,9 @@ sequenceDiagram
 │
 ├── 07_场景美术/                      # 场景美术产出（目录=hexid 段：location→spot→scene）
 │   └── <location_id>/                # hexid(Location.id)
+│       ├── <location_id>.build.py   # 总平面脚本（房间摆放、门窗；同一层的 .blend 与渲染图不入库）
 │       └── <spot_id>/                # hexid(Spot.id)
-│           ├── <spot_id>.yml         # 3D 布局真源（room.yml v3；内部 scene_name 等人读字段为非权威注记）
+│           ├── <spot_id>.build.py     # Spot 脚本，空间事实真源（物件、灯与相机）；同目录的 <spot_id>.yml 是旧链留档
 │           └── <scene_id>/           # hexid(Scene.id)（机位）
 │               └── background/       # 图层目录：prompt.md + background.png 同层配对
 │

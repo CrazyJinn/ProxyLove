@@ -1,50 +1,7 @@
 游戏对话背景图。
 
-以下 YAML 描述一张游戏场景背景图的画幅布局：坐标百分比，原点=画幅左上角，x 向右、y 向下（图像像素坐标系）；objects 的 bbox [x,y,w,h] 为物件包围盒左上角位置与宽高，列表由远及近（遮挡序）；room_regions 为房间/环境结构的画面区域；lights 为光源位置与颜色（out_of_frame 表示光源在画外但光照有效）；time_of_day 为时段；deco 与 vibe 为氛围与细节描述；物件与地面/墙面可含 material 材质词，材质质感以该词为准。请严格按此布局生成图片：物件位置/大小/颜色以 YAML 为准，场景无角色。
-
-scene_name: 连锁咖啡店-座位区
-scene_id: 04fb57c301c00000
-canvas: 百分比布局（原点=画幅左上角，x 向右、y 向下；depth=距相机米数，列表由远及近=遮挡序）
-room_regions:
-  floor: [10, 63, 90, 37]
-  back_wall: [57, 0, 43, 100]
-  left_wall: [9, 27, 48, 45]
-  ceiling: [9, 0, 91, 34]
-  floor_material: 浅木复合地板
-lights:
-- name: 光源
-  pos: [61, 27]
-  color: '#f5f2ea'
-  intensity: 2.0
-objects:
-- id: booth
-  name: 长条卡座
-  spot: 座位区
-  material: 布艺卡座
-  bbox: [59, 55, 22, 18]
-  depth: 7.11
-- id: table_pair
-  name: 双人对桌
-  spot: 座位区
-  material: 原木
-  bbox: [34, 57, 9, 12]
-  depth: 7.07
-- id: w1
-  name: 窗
-  bbox: [70, 22, 30, 46]
-  depth: 6.39
-  kind: opening
-  desc: 北面大窗,白天柔光
-  clipped: 右缘越出
-- id: table4_b
-  name: 四人方桌二
-  spot: 座位区
-  material: 原木
-  bbox: [99, 64, 1, 28]
-  depth: 5.48
-  clipped: 右缘越出
-deco: 桌面两杯美式与笔记本电脑；纸巾折角
-vibe: 标准化连锁店的整洁亮堂，日常例行的松弛感
-time_of_day: 白天
-
+以参考图的机位、透视、家具位置与明暗关系为准：不改构图、不增减大件、不移动相机。
+参考图是色块布局图，各色块是什么（位置按画面方向）：中中：墙面装饰画、双人对桌、卡座长桌；中下：四人方桌一；右中：长条卡座、窗；右下：窗边吧台。
+时段：白天。氛围：标准化连锁店的整洁亮堂，日常例行的松弛感。
+陈设：桌面两杯美式与笔记本电脑；纸巾折角。
 油画风格，大色块平涂，忽略细节，冷色调，明亮通透，手绘厚涂质感，游戏美术，无角色，图面无描述性文字。

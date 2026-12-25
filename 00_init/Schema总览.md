@@ -386,7 +386,7 @@ MATCH (c:Character) WHERE c.name='角色名' RETURN c.id AS id
     ↓ 细化为
 什么氛围什么样子（Scene 三件套：vibe 恒定调性 + deco 常驻陈设 + time_of_day 时段）
     ↓ 物化为
-画出来（SceneLayer 按 scene_type 分层；构图与光影由 room.yml 机位投影承载）
+画出来（SceneLayer 按 scene_type 分层；构图与光影由空间脚本的相机与灯承载）
 ```
 
 **信息分层的载体对照**（每类信息只住一个载体）：
@@ -400,12 +400,12 @@ MATCH (c:Character) WHERE c.name='角色名' RETURN c.id AS id
 | 剧情语境（谁在这里发生过什么） | anchored_at 边（归组语义） |
 | 一次性演出物（那一次发生的事） | SubEvent |
 | 角色持物（人物手里的东西） | IllusDesign / StandingIllustration |
-| 构图/光影数值 | room.yml 机位投影 |
+| 构图/光影数值 | 空间脚本（build 脚本）的相机与灯 |
 | 全局画风/配色 | 美术风格.md |
 
 **字段判定基准**：任何 Spot/Scene 字段新增或改写前问——它属于哪个信息层？与上表既有载体的语义重叠即违背设计意图，须归位到对应载体。
 
-> **id 锚定**：产物目录/文件名一律用节点 id 的 **hexid**（`to_hexid(id)`，16 位小写 hex，`snowflake_base62.py`）——Location/Spot/Scene 改名零漂移，name 只作人读。目录结构：`07_场景美术/<location_id>/<spot_id>/<spot_id>.yml`（room.yml 真源）与 `07_场景美术/<location_id>/<spot_id>/<scene_id>/<layer_type>/…`（图层产物）。room.yml **内部**的 `location.name`/`objects[].spot`/`scenes[].scene_name` 等人读字段保留为非权威注记（改名不迁移，仅展示）；机位条目定位一律 `scenes[].scene_id` = Scene.id。
+> **id 锚定**：产物目录/文件名一律用节点 id 的 **hexid**（`to_hexid(id)`，16 位小写 hex，`snowflake_base62.py`）——Location/Spot/Scene 改名零漂移，name 只作人读。目录结构：`07_场景美术/<location_id>/<location_id>.build.py`（总平面脚本）与 `07_场景美术/<location_id>/<spot_id>/<spot_id>.build.py`（Spot 脚本，空间事实真源）、`07_场景美术/<location_id>/<spot_id>/<scene_id>/<layer_type>/…`（图层产物）。脚本里的人读注释与 desc 保留为非权威注记（改名不迁移，仅展示），机位一律以相机所属的 Scene id 定位。同目录下留着不动的 `.yml` 是迁移前的旧链留档。
 
 > **Event 驱动化（已实施）**：`anchored_at` 端点由 Spot 上移到 Scene（迁移规则 = 存量边沿 `Spot─realizes→Scene` 一跳重挂）；`part_of` 方向翻转为 `Location → Spot`（父→子，与全局上游→下游约定统一）。
 
