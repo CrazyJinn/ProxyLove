@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-27 -15 54 64">
+  <g id="plan">
+    <!-- 游乐园总平面：场地 + 分区。1 单位 = 1 m；入口在图上方（+z），过山车在图下方。改布局只改这里。 -->
+    <g class="floor" data-level="1" data-height="6">
+      <rect id="0548a32ad9000000" class="room open" data-kind="open" data-spot="0548a32ad9000000" data-name="游乐园-游乐园" data-height="6" data-floor="#c3bbab:混凝土" x="-26" y="-14" width="52" height="62"/>
+      <!-- 入园与出口 -->
+      <rect id="plaza_front" class="zone" data-type="plaza" data-name="园前广场" x="4" y="-14" width="13" height="13"/>
+      <rect id="ticket" class="zone" data-type="booth" data-name="售票亭" data-h="3.2" x="0" y="-9" width="3.5" height="4"/>
+      <rect id="locker" class="zone" data-type="booth" data-name="寄存处" data-h="2.8" x="0" y="-4" width="3" height="2"/>
+      <rect id="gate_in" class="zone" data-type="gate" data-name="入园闸机" data-h="1.2" data-spot="0548a32ad9000000" x="7.4" y="-0.9" width="9.2" height="0.8"/>
+      <rect id="gate_out" class="zone" data-type="gate" data-name="出口闸机" data-h="1.2" x="-6" y="-0.9" width="5" height="0.8"/>
+      <rect id="parking" class="zone" data-type="parking" data-name="停车场" x="18" y="-13.5" width="7.5" height="5"/>
+      <!-- 步道与广场 -->
+      <rect id="plaza_in" class="zone" data-type="plaza" data-name="入园广场" x="4" y="0" width="12" height="8"/>
+      <rect id="path_main" class="zone" data-type="path" data-name="中央步道" x="10" y="0" width="4" height="18"/>
+      <rect id="path_cross" class="zone" data-type="path" data-name="横向步道" x="2" y="8" width="12.5" height="3"/>
+      <!-- 游乐设施（Spot 脚本里已刻画） -->
+      <circle id="carousel" class="zone" data-type="ride" data-name="旋转木马" data-h="3.6" data-spot="0548a32ad9000000" cx="5.5" cy="3.5" r="3.9"/>
+      <rect id="ferris" class="zone" data-type="ride" data-name="摩天轮" data-h="9.0" data-spot="0548a32ad9000000" x="15.3" y="5.3" width="0.4" height="8.4"/>
+      <rect id="coaster_station" class="zone" data-type="ride" data-name="过山车站台" data-h="4.4" data-spot="0548a32ad9000000" x="-0.1" y="18.2" width="4.2" height="6.3"/>
+      <rect id="coaster_queue" class="zone" data-type="plaza" data-name="过山车排队区" data-spot="0548a32ad9000000" x="4.3" y="18.2" width="5" height="6.1"/>
+      <polyline id="coaster_track" class="zone" data-type="track" data-name="过山车轨道" data-spot="0548a32ad9000000" points="1.6,22.5 1.6,46.5 -23,44.5 -23,33 -22.9,21.5 0.3,21.5"/>
+      <!-- 摊位（已刻画） -->
+      <rect id="game_booth" class="zone" data-type="booth" data-name="游戏摊位" data-h="2.6" data-spot="0548a32ad9000000" x="16" y="1.5" width="3" height="2"/>
+      <rect id="snack_booth" class="zone" data-type="booth" data-name="小吃摊" data-h="2.4" data-spot="0548a32ad9000000" x="16.3" y="4.5" width="3" height="2"/>
+      <!-- 休息区与绿化 -->
+      <rect id="rest" class="zone" data-type="lawn" data-name="树荫休息区" data-spot="0548a32ad9000000" x="18" y="-8" width="6" height="8"/>
+      <rect id="lawn_west" class="zone" data-type="lawn" data-name="西侧草坪" x="-24" y="-12" width="23" height="16"/>
+      <rect id="lawn_east" class="zone" data-type="lawn" data-name="东侧草坪" x="20" y="20" width="5.5" height="26"/>
+      <!-- 服务设施（只占位） -->
+      <rect id="toilet" class="zone" data-type="service" data-name="卫生间" data-h="3.0" x="-8" y="6" width="5" height="4"/>
+      <rect id="service" class="zone" data-type="service" data-name="服务中心·医务室" data-h="3.0" x="-8" y="11" width="5" height="3"/>
+      <!-- 餐饮区（只占位） -->
+      <rect id="food" class="zone" data-type="plaza" data-name="餐饮区" x="18" y="12" width="6" height="6"/>
+      <rect id="food_booth" class="zone" data-type="booth" data-name="美食亭" data-h="2.6" x="18.5" y="12.5" width="2.5" height="2"/>
+      <rect id="drink_booth" class="zone" data-type="booth" data-name="冷饮亭" data-h="2.6" x="21.5" y="12.5" width="2.5" height="2"/>
+    </g>
+  </g>
+  <g id="overlay"/>
+</svg>

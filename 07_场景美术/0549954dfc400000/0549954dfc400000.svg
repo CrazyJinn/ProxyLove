@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-7 -3.8 14 23.75">
+  <g id="plan">
+    <g class="floor" data-level="1" data-height="2.6">
+      <rect id="0556573b87800000" class="room" data-spot="0556573b87800000" data-name="电影院-门口" data-height="3.6" data-wall="#4a4a54:金属" data-floor="#3c3c46:瓷砖" x="-4" y="-2.75" width="8" height="5.5"/>
+      <rect id="0549f03e11000000" class="room" data-spot="0549f03e11000000" data-name="电影院-电影厅" data-height="6" data-wall="#3a3a44:布艺" data-floor="#5a3a3a:地毯" x="-6" y="2.95" width="12" height="16"/>
+      <line class="door" id="door" data-name="影城入口玻璃门" data-height="2.8" data-panel="#a8c0d0:玻璃" x1="-1.8" y1="-2.8" x2="1.8" y2="-2.8"/>
+      <line class="door" id="passage_halls" data-name="影厅通道口" data-height="2.6" x1="-1.6" y1="2.8" x2="1.6" y2="2.8"/>
+    </g>
+  </g>
+  <g id="overlay"/>
+</svg>

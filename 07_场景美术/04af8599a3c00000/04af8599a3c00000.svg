@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -8 26 16">
+  <g id="plan">
+    <g class="floor" data-level="1" data-height="2.6">
+      <rect id="05179be0ef00000d" class="room open" data-spot="05179be0ef00000d" data-name="灵魂夹缝-未细分" data-kind="open" data-height="3" data-floor="#6f7d86:默认" data-ground="-0.4" x="0" y="-7" width="24" height="14"/>
+    </g>
+  </g>
+  <g id="overlay"/>
+</svg>

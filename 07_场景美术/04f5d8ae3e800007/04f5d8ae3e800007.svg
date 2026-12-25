@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -10 130 20">
+  <g id="plan">
+    <g class="floor" data-level="1" data-height="2.6">
+      <rect id="05319467c6c00008" class="room open" data-spot="05319467c6c00008" data-name="登山步道-全线" data-kind="open" data-height="7" data-floor="#6f7d5e:混凝土" x="0" y="-9" width="14" height="18"/>
+      <rect id="053d0e7275400000" class="room open" data-spot="053d0e7275400000" data-name="登山步道-山顶" data-kind="open" data-height="7" data-floor="#7a8a96:混凝土" data-ground="-4" x="114" y="-7" width="14" height="14"/>
+    </g>
+  </g>
+  <g id="overlay"/>
+</svg>

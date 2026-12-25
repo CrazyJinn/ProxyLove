@@ -1,32 +1,26 @@
 # 马路 / 马路-路口  (Blender 5.2 LTS)
-# 站在路口东南侧的路面上朝西北看：对面北路人行道上的红绿灯与路灯，路口四周的临街楼与霓虹招牌，
-# 雨幕里的湿路面反光。斑马线与积水洼是路面本身，不建几何（留给 deco）。
-import blend_lib as L
+# 由 migrate_build_kit.py 从 blend_lib 脚本转成 scene_kit：物件、灯、相机与原脚本一一对应，坐标是平面图坐标。
+import bpy, scene_kit as K
 
-S = L.spot("05179be0ef000015", room="05179be0ef000015")
+S = K.spot("05179be0ef000015")    # 马路-路口
 
-# ── 固定大件 ──
-# 人行道：比路面高 0.24 的路缘台
-S.box("sidewalk_near", "南侧人行道", pos=(0.0, 0.12, 7.6), size=(20.0, 0.24, 2.4), color="#5a5c5e", material="混凝土", desc="南侧路缘人行道,打伞等红灯的行人")
-S.box("sidewalk_far", "北侧人行道", pos=(0.0, 0.12, -7.6), size=(20.0, 0.24, 2.4), color="#5a5c5e", material="混凝土", desc="北侧路缘人行道")
-S.box("sidewalk_left", "西侧人行道", pos=(-8.6, 0.12, 0.0), size=(2.4, 0.24, 12.8), color="#5a5c5e", material="混凝土", desc="西侧路缘人行道")
-S.box("sidewalk_right", "东侧人行道", pos=(8.6, 0.12, 0.0), size=(2.4, 0.24, 12.8), color="#5a5c5e", material="混凝土", desc="东侧路缘人行道")
-# 对面北路上的灯：红绿灯在西北角、路灯在中段
-S.cylinder("traffic_pole", "红绿灯杆", pos=(-7.8, 0.24, -7.0), dia=0.3, h=5.5, color="#3a3d40", material="金属", desc="西北角的路口红绿灯杆")
-S.sphere("traffic_head", "绿灯", pos=(-7.8, 5.54, -7.0), dia=0.5, color="#58d882", material="发光", glow=1.3, desc="正亮着的绿灯,雨幕里一团冷光")
-S.cylinder("lamp_post", "路灯杆", pos=(0.0, 0.24, -7.0), dia=0.25, h=4.5, color="#43464a", material="金属", desc="北侧人行道的路灯杆")
-S.sphere("lamp_head", "冷白路灯光", pos=(0.0, 4.86, -7.0), dia=0.5, color="#cfe0ee", material="发光", glow=1.0, desc="冷白路灯光,雨雾中晕开")
-# 临街楼：路口北面与西面的商住楼，楼底坐在人行道面上
-S.box("bldg_nw", "商住楼·西北角", pos=(-10.6, 4.74, -11.6), size=(4.8, 9.0, 4.8), color="#5e626a", material="混凝土", desc="西北角的商住楼,瓷砖外墙")
-S.box("bldg_n", "商住楼·北侧", pos=(-4.25, 4.74, -12.7), size=(6.5, 9.0, 6.6), color="#666a72", material="瓷砖", desc="北路对面的临街商住楼")
-S.box("bldg_ne", "商住楼·东北", pos=(3.5, 5.74, -12.2), size=(7.0, 11.0, 5.6), color="#585c64", material="混凝土", desc="东北侧更高的商住楼")
-S.box("bldg_w", "商住楼·西侧", pos=(-13.75, 5.24, -4.5), size=(6.5, 10.0, 7.0), color="#62666e", material="瓷砖", desc="西路对面的临街商住楼")
-# 霓虹招牌：贴在楼朝路口的一面
-S.box("neon_nw", "霓虹招牌·冷蓝", pos=(-10.6, 5.2, -9.12), size=(2.4, 0.8, 0.15), color="#4fc3e8", material="发光", glow=1.3, desc="西北角楼面的冷蓝霓虹招牌")
-S.box("neon_n", "霓虹招牌·粉紫", pos=(-4.25, 6.0, -9.32), size=(3.0, 0.9, 0.15), color="#e86ab8", material="发光", glow=1.3, desc="北侧楼面的粉紫霓虹招牌")
-# 远景：雨雾里的远处楼群剪影（不进色块对照），正对机位
-S.silhouette("skyline_far", "远处楼群剪影", pos=(-36.17, 12.0, -33.15), size=(160.0, 25.0), rot=47.2, color="#767c86", glow=0.9)
+# ── 物件 ──  pos = (x, 离地高度, 图纸 y)
+S.mesh("sidewalk_near", "南侧人行道", *K.box(20, 0.24, 2.4), pos=(10, 0.12, -7.6), color="#5a5c5e", material="混凝土")
+S.mesh("sidewalk_far", "北侧人行道", *K.box(20, 0.24, 2.4), pos=(10, 0.12, 7.6), color="#5a5c5e", material="混凝土")
+S.mesh("sidewalk_left", "西侧人行道", *K.box(2.4, 0.24, 12.8), pos=(1.4, 0.12, 0), color="#5a5c5e", material="混凝土")
+S.mesh("sidewalk_right", "东侧人行道", *K.box(2.4, 0.24, 12.8), pos=(18.6, 0.12, 0), color="#5a5c5e", material="混凝土")
+S.mesh("traffic_pole", "红绿灯杆", *K.cylinder(0.3, 5.5), pos=(2.2, 0.24, 7), color="#3a3d40", material="金属", smooth=True)
+S.mesh("traffic_head", "绿灯", *K.sphere(0.5), pos=(2.2, 5.54, 7), color="#58d882", glow=1.3, material="发光", smooth=True)
+S.mesh("lamp_post", "路灯杆", *K.cylinder(0.25, 4.5), pos=(10, 0.24, 7), color="#43464a", material="金属", smooth=True)
+S.mesh("lamp_head", "冷白路灯光", *K.sphere(0.5), pos=(10, 4.86, 7), color="#cfe0ee", material="发光", smooth=True)
+S.mesh("bldg_nw", "商住楼·西北角", *K.box(4.8, 9, 4.8), pos=(-0.6, 4.74, 11.6), color="#5e626a", material="混凝土")
+S.mesh("bldg_n", "商住楼·北侧", *K.box(6.5, 9, 6.6), pos=(5.75, 4.74, 12.7), color="#666a72", material="瓷砖")
+S.mesh("bldg_ne", "商住楼·东北", *K.box(7, 11, 5.6), pos=(13.5, 5.74, 12.2), color="#585c64", material="混凝土")
+S.mesh("bldg_w", "商住楼·西侧", *K.box(6.5, 10, 7), pos=(-3.75, 5.24, 4.5), color="#62666e", material="瓷砖")
+S.mesh("neon_nw", "霓虹招牌·冷蓝", *K.box(2.4, 0.8, 0.15), pos=(-0.6, 5.2, 9.12), color="#4fc3e8", glow=1.3, material="发光")
+S.mesh("neon_n", "霓虹招牌·粉紫", *K.box(3, 0.9, 0.15), pos=(5.75, 6, 9.32), color="#e86ab8", glow=1.3, material="发光")
+S.mesh("skyline_far", "远处楼群剪影", *K.box(160, 25, 0.02), pos=(-26.17, 12, 33.15), rot=47.2, color="#767c86", glow=0.9, material="发光", kind="far")
 
 # ── 灯与机位（每个 Scene 一组）──
-S.lights("04a4d6069f800000", tod="白天", points=[((0.0, 4.86, -7.0), "#cfe0ee", 0.84)], ambient=("#6b7078", 0.8))
-S.camera("04a4d6069f800000", "马路-路口", viewpoint="standing", zone="free", pos=(4.2, 1.6, 4.2), look_at=(-2.5, 0.9, -2.0), fov=60.0, note="站在路口东南侧的路面上朝西北看：对面北路人行道上的红绿灯与路灯，路口四周的临街楼与霓虹招牌，雨幕里湿路面反光")
+K.lights(S.hexid, "04a4d6069f800000", "白天", points=[((10, 4.86, 7), "#cfe0ee", 0.84)], ambient=("#6b7078", 0.8))
+K.camera(S.hexid, "04a4d6069f800000", "马路-路口", pos=(14.2, 1.6, -4.2), look_at=(7.5, 0.9, 2), fov=60, viewpoint="standing", note="站在路口东南侧的路面上朝西北看：对面北路人行道上的红绿灯与路灯，路口四周的临街楼与霓虹招牌，雨幕里湿路面反光")

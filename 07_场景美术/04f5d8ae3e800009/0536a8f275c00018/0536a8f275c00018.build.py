@@ -1,28 +1,30 @@
 # 漫展会场 / 漫展会场-入口区  (Blender 5.2 LTS)
-# 展馆外的入口广场（外景）：蛇形围栏夹着排队通道，闸机与主题拱门在通道尽头，正对着展馆正门。
-import blend_lib as L
+# 由 migrate_build_kit.py 从 blend_lib 脚本转成 scene_kit：物件、灯、相机与原脚本一一对应，坐标是平面图坐标。
+import bpy, scene_kit as K
 
-S = L.spot("0536a8f275c00018", room="0536a8f275c00018")
+S = K.spot("0536a8f275c00018")    # 漫展会场-入口区
 
-# ── 固定大件 ──
-S.box("arch", "漫展主题拱门", pos=(-4.25, 3.2, -8.3), size=(1.5, 6.4, 1.2), color="#c8452f", material="金属", desc="广场尽头的主题拱门左立柱，本届主题插画喷绘")
-S.box("arch_r", "漫展主题拱门", pos=(4.25, 3.2, -8.3), size=(1.5, 6.4, 1.2), color="#c8452f", material="金属", desc="广场尽头的主题拱门右立柱，本届主题插画喷绘")
-S.box("arch_top", "漫展主题拱门", pos=(0.0, 5.6, -8.3), size=(10.0, 1.6, 1.2), color="#c8452f", material="金属", desc="广场尽头的主题拱门顶梁，本届主题插画喷绘")
-S.box("gate_l", "验票闸机·左", pos=(-3.2, 0.55, -6.2), size=(2.2, 1.1, 0.6), color="#5b6672", material="金属", desc="左侧闸机组，扇门与指示灯")
-S.box("gate_c", "验票闸机·中", pos=(0.0, 0.55, -6.2), size=(2.2, 1.1, 0.6), color="#5b6672", material="金属", desc="中部闸机组")
-S.box("gate_r", "验票闸机·右", pos=(3.2, 0.55, -6.2), size=(2.2, 1.1, 0.6), color="#5b6672", material="金属", desc="右侧闸机组")
-S.box("security_desk", "安检台", pos=(6.2, 0.4, -6.4), size=(1.8, 0.8, 0.9), color="#454b55", material="金属", desc="闸机右侧的安检传送台")
-S.box("fence_l_near", "排队围栏·左前", pos=(-4.6, 0.5, 1.5), size=(0.08, 1.0, 5.0), color="#d8d3ca", material="金属", desc="左侧蛇形围栏前段，挂主题指示牌")
-S.box("fence_l_far", "排队围栏·左后", pos=(-4.6, 0.5, -4.0), size=(0.08, 1.0, 5.0), color="#cfcabf", material="金属", desc="左侧蛇形围栏后段")
-S.box("fence_r_near", "排队围栏·右前", pos=(4.6, 0.5, 1.5), size=(0.08, 1.0, 5.0), color="#d8d3ca", material="金属", desc="右侧蛇形围栏前段")
-S.box("fence_r_far", "排队围栏·右后", pos=(4.6, 0.5, -4.0), size=(0.08, 1.0, 5.0), color="#cfcabf", material="金属", desc="右侧蛇形围栏后段")
-S.box("hall_wall_l", "场馆外墙", pos=(-6.5, 4.0, -8.8), size=(3.0, 8.0, 0.4), color="#cfd2d6", material="乳胶漆", desc="展馆正门左侧的浅灰外墙")
-S.box("hall_wall_r", "场馆外墙", pos=(6.5, 4.0, -8.8), size=(3.0, 8.0, 0.4), color="#cfd2d6", material="乳胶漆", desc="展馆正门右侧的浅灰外墙")
-S.box("flag_board_l", "彩旗立牌", pos=(-6.6, 1.2, -3.0), size=(0.9, 2.4, 0.12), color="#f0c04a", material="发光", desc="广场左侧的彩旗立牌，主题色灯箱面")
-S.box("flag_board_r", "彩旗立牌", pos=(6.6, 1.2, -3.0), size=(0.9, 2.4, 0.12), color="#f0c04a", material="发光", desc="广场右侧的彩旗立牌，主题色灯箱面")
-S.silhouette("skyline_l", "远处城市楼群", pos=(-15.0, 8.0, -14.0), size=(16.0, 20.0), color="#b9c3cc", rot=90.0, scenes={"0536a8f275c00019"}, glow=0.6)
-S.silhouette("skyline_r", "远处城市楼群", pos=(15.0, 8.0, -14.0), size=(16.0, 20.0), color="#b9c3cc", rot=90.0, scenes={"0536a8f275c00019"}, glow=0.6)
+# ── 物件 ──  pos = (x, 离地高度, 图纸 y)
+S.mesh("arch", "漫展主题拱门", *K.box(1.5, 6.4, 1.2), pos=(0.75, 3.2, -7.9), color="#c8452f", material="金属")
+S.mesh("arch_r", "漫展主题拱门", *K.box(1.5, 6.4, 1.2), pos=(9.25, 3.2, -7.9), color="#c8452f", material="金属")
+S.mesh("arch_top", "漫展主题拱门", *K.box(10, 1.6, 1.2), pos=(5, 5.6, -7.9), color="#c8452f", material="金属")
+S.mesh("gate_l", "验票闸机·左", *K.box(2.2, 1.1, 0.6), pos=(1.8, 0.55, -10), color="#5b6672", material="金属")
+S.mesh("gate_c", "验票闸机·中", *K.box(2.2, 1.1, 0.6), pos=(5, 0.55, -10), color="#5b6672", material="金属")
+S.mesh("gate_r", "验票闸机·右", *K.box(2.2, 1.1, 0.6), pos=(8.2, 0.55, -10), color="#5b6672", material="金属")
+S.mesh("security_desk", "安检台", *K.box(1.8, 0.8, 0.9), pos=(11.2, 0.4, -9.8), color="#454b55", material="金属")
+S.mesh("fence_l_near", "排队围栏·左前", *K.box(0.08, 1, 5), pos=(0.4, 0.5, -17.7), color="#d8d3ca", material="金属")
+S.mesh("fence_l_far", "排队围栏·左后", *K.box(0.08, 1, 5), pos=(0.4, 0.5, -12.2), color="#cfcabf", material="金属")
+S.mesh("fence_r_near", "排队围栏·右前", *K.box(0.08, 1, 5), pos=(9.6, 0.5, -17.7), color="#d8d3ca", material="金属")
+S.mesh("fence_r_far", "排队围栏·右后", *K.box(0.08, 1, 5), pos=(9.6, 0.5, -12.2), color="#cfcabf", material="金属")
+S.mesh("hall_wall_l", "场馆外墙", *K.box(3, 8, 0.4), pos=(-1.5, 4, -7.4), color="#cfd2d6", material="乳胶漆")
+S.mesh("hall_wall_r", "场馆外墙", *K.box(3, 8, 0.4), pos=(11.5, 4, -7.4), color="#cfd2d6", material="乳胶漆")
+S.mesh("flag_board_l", "彩旗立牌", *K.box(0.9, 2.4, 0.12), pos=(-1.6, 1.2, -13.2), color="#f0c04a", material="发光")
+S.mesh("flag_board_r", "彩旗立牌", *K.box(0.9, 2.4, 0.12), pos=(11.6, 1.2, -13.2), color="#f0c04a", material="发光")
+S.mesh("skyline_l", "远处城市楼群", *K.box(16, 20, 0.02), pos=(-10, 8, -2.2),
+       rot=90, color="#b9c3cc", glow=0.6, material="发光", scenes=["0536a8f275c00019"], kind="far")
+S.mesh("skyline_r", "远处城市楼群", *K.box(16, 20, 0.02), pos=(20, 8, -2.2),
+       rot=90, color="#b9c3cc", glow=0.6, material="发光", scenes=["0536a8f275c00019"], kind="far")
 
 # ── 灯与机位（每个 Scene 一组）──
-S.lights("0536a8f275c00019", tod="白天", points=[((2.0, 6.0, 1.0), "#fff2dc", 1.54)], ambient=("#e8ecf0", 0.42))
-S.camera("0536a8f275c00019", "漫展会场-入口", viewpoint="standing", zone="free", pos=(0.0, 1.55, 6.4), look_at=(0.0, 1.5, -6.5), fov=60.0, note="站在排队围栏之间朝展馆方向看，闸机、主题拱门与展馆正门连成一线")
+K.lights(S.hexid, "0536a8f275c00019", "白天", points=[((7, 6, -17.2), "#fff2dc", 1.54)], ambient=("#e8ecf0", 0.42))
+K.camera(S.hexid, "0536a8f275c00019", "漫展会场-入口", pos=(5, 1.55, -22.6), look_at=(5, 1.5, -9.7), fov=60, viewpoint="standing", note="站在排队围栏之间朝展馆方向看，闸机、主题拱门与展馆正门连成一线")

@@ -1,62 +1,64 @@
 # 八楼出租屋 / 卧室  (Blender 5.2 LTS)
-# 内间卧室：北墙旧窗，窗西沿墙单人床，窗东贴墙电脑桌；坐标跟随房间（原点 = 房间地面中心，+z 朝内门）。
-import blend_lib as L
+# 由 migrate_build_kit.py 从 blend_lib 脚本转成 scene_kit：物件、灯、相机与原脚本一一对应，坐标是平面图坐标。
+import bpy, scene_kit as K
 
-DESK_BEFORE = "04fb56fa62800000"    # 电脑桌直播位-更新设备前（夜晚）
-DESK_AFTER = "05141b8c24c00000"     # 电脑桌直播位-更新设备后（夜晚）
-BED_NIGHT = "04fb56fa62800002"      # 床铺区（夜晚）
-BED_MORNING = "0568767428400000"    # 床铺区-清晨
+S = K.spot("052300baa9800000")    # 卧室
 
-S = L.spot("052300baa9800000", room="052300baa9800000")
-
-# ── 固定大件 ──
-S.box("bed", "单人床", pos=(-1.3, 0.25, -0.5), size=(1.0, 0.5, 2.0), color="#3d4854", material="布艺",
-      desc="窗左侧沿西墙，床头朝窗墙")
-S.box("duvet", "深色薄被", pos=(-1.3, 0.56, -0.2), size=(0.96, 0.12, 1.35), color="#56606c", material="布艺")
-S.box("pillow", "枕头", pos=(-1.3, 0.57, -1.25), size=(0.62, 0.14, 0.38), color="#b9bcc2", material="布艺")
-S.stool("stool", "床头小板凳", pos=(-0.68, 0.0, -1.32), size=(0.34, 0.4, 0.32), color="#7a6a52", material="原木")
-S.box("desk", "旧电脑桌", pos=(1.2, 0.375, -1.2), size=(1.2, 0.75, 0.6), color="#7a5c3e", material="原木",
-      desc="窗右贴北墙到东墙转角")
-S.chair("chair", "电竞椅", kind="gaming", pos=(1.12, 0.0, -0.5), rot=205, color="#2a2d33", accent="#c8322b",
-        material="皮革", desc="拉开 15 厘米、转 25°，显示器与主机都露出来")
-S.box("curtain", "半拉旧窗帘", pos=(-0.62, 1.4, -1.45), size=(0.55, 1.7, 0.05), color="#b8b4a8", material="布")
-S.plane("poster_1", "卷边游戏海报", pos=(-1.15, 1.85, -1.48), size=(0.42, 0.55), color="#8c93b5")
-S.plane("poster_2", "卷边游戏海报", pos=(1.2, 1.75, -1.48), size=(0.5, 0.68), color="#b39a7a")
-S.cylinder("ceiling_lamp", "天花白炽灯", pos=(0.0, 2.5, -0.3), dia=0.26, h=0.1, color="#e8e4d8", material="瓷")
-
-# ── 设备变体：更新前一套旧设备，更新后双屏 ──
-S.box("monitor_old", "旧显示器", pos=(1.2, 1.0, -1.42), size=(0.55, 0.34, 0.03), color="#9fc4ea", material="发光",
-      scenes={DESK_BEFORE}, glow=1.5)
-S.box("tower_old", "旧主机", pos=(1.66, 0.94, -1.32), size=(0.2, 0.38, 0.44), color="#3a3d42", material="金属",
-      scenes={DESK_BEFORE})
-S.box("monitor_new", "新显示器", pos=(1.12, 1.02, -1.42), size=(0.62, 0.37, 0.03), color="#cfe6ff", material="发光",
-      scenes={DESK_AFTER}, glow=2.2)
-S.box("monitor_new_2", "竖屏副屏", pos=(1.64, 1.08, -1.38), size=(0.34, 0.6, 0.03), color="#cfe6ff", material="发光",
-      scenes={DESK_AFTER}, glow=2.2)
-S.box("tower_new", "新主机", pos=(1.66, 0.95, -1.28), size=(0.22, 0.4, 0.42), color="#c9cdd3", material="金属",
-      scenes={DESK_AFTER})
-
-# ── 窗外天色卡 ──
-S.silhouette("sky_night", "深夜窗外", pos=(0.0, 1.4, -1.8), size=(1.8, 2.0), color="#0d1420",
-             scenes={DESK_BEFORE, DESK_AFTER, BED_NIGHT}, glow=0.6)
-S.silhouette("sky_morning", "清晨天光", pos=(0.0, 1.4, -1.8), size=(1.8, 2.0), color="#e6eef7",
-             scenes={BED_MORNING}, glow=0.9)
+# ── 物件 ──  pos = (x, 离地高度, 图纸 y)
+S.mesh("bed", "单人床", *K.box(1, 0.5, 2), pos=(-1.3, 0.25, 2.2), color="#3d4854", material="布艺")
+S.mesh("duvet", "深色薄被", *K.box(0.96, 0.12, 1.35), pos=(-1.3, 0.56, 1.9), color="#56606c", material="布艺")
+S.mesh("pillow", "枕头", *K.box(0.62, 0.14, 0.38), pos=(-1.3, 0.57, 2.95), color="#b9bcc2", material="布艺")
+S.mesh("stool_top", "床头小板凳", *K.box(0.34, 0.045, 0.32), pos=(-0.68, 0.378, 3.02), color="#7a6a52", material="原木")
+S.mesh("stool_leg0", "床头小板凳", *K.box(0.04, 0.355, 0.04), pos=(-0.815, 0.178, 3.145), color="#7a6a52", material="原木")
+S.mesh("stool_leg1", "床头小板凳", *K.box(0.04, 0.355, 0.04), pos=(-0.545, 0.178, 3.145), color="#7a6a52", material="原木")
+S.mesh("stool_leg2", "床头小板凳", *K.box(0.04, 0.355, 0.04), pos=(-0.545, 0.178, 2.895), color="#7a6a52", material="原木")
+S.mesh("stool_leg3", "床头小板凳", *K.box(0.04, 0.355, 0.04), pos=(-0.815, 0.178, 2.895), color="#7a6a52", material="原木")
+S.mesh("desk", "旧电脑桌", *K.box(1.2, 0.75, 0.6), pos=(1.2, 0.375, 2.9), color="#7a5c3e", material="原木")
+S.mesh("chair_arm0", "电竞椅", *K.box(0.05, 0.045, 0.27), pos=(1.057, 0.075, 2.336), rot=205, color="#3a3d42", material="金属")
+S.mesh("chair_caster0", "电竞椅", *K.cylinder(0.055, 0.06), pos=(1, 0, 2.458), rot=205, color="#1c1e22", material="塑", smooth=True)
+S.mesh("chair_arm1", "电竞椅", *K.box(0.05, 0.045, 0.27), pos=(0.971, 0.075, 2.182), rot=277, color="#3a3d42", material="金属")
+S.mesh("chair_caster1", "电竞椅", *K.cylinder(0.055, 0.06), pos=(0.837, 0, 2.165), rot=205, color="#1c1e22", material="塑", smooth=True)
+S.mesh("chair_arm2", "电竞椅", *K.box(0.05, 0.045, 0.27), pos=(1.091, 0.075, 2.053), rot=349, color="#3a3d42", material="金属")
+S.mesh("chair_caster2", "电竞椅", *K.cylinder(0.055, 0.06), pos=(1.066, 0, 1.92), rot=205, color="#1c1e22", material="塑", smooth=True)
+S.mesh("chair_arm3", "电竞椅", *K.box(0.05, 0.045, 0.27), pos=(1.251, 0.075, 2.127), rot=421, color="#3a3d42", material="金属")
+S.mesh("chair_caster3", "电竞椅", *K.cylinder(0.055, 0.06), pos=(1.369, 0, 2.062), rot=205, color="#1c1e22", material="塑", smooth=True)
+S.mesh("chair_arm4", "电竞椅", *K.box(0.05, 0.045, 0.27), pos=(1.23, 0.075, 2.302), rot=493, color="#3a3d42", material="金属")
+S.mesh("chair_caster4", "电竞椅", *K.cylinder(0.055, 0.06), pos=(1.328, 0, 2.394), rot=205, color="#1c1e22", material="塑", smooth=True)
+S.mesh("chair_lift", "电竞椅", *K.cylinder(0.05, 0.17), pos=(1.12, 0.09, 2.2), rot=205, color="#3a3d42", material="金属", smooth=True)
+S.mesh("chair_sleeve", "电竞椅", *K.cylinder(0.07, 0.08), pos=(1.12, 0.09, 2.2), rot=205, color="#1c1e22", material="塑", smooth=True)
+S.mesh("chair_seat", "电竞椅", *K.box(0.52, 0.1, 0.52), pos=(1.12, 0.47, 2.2), rot=205, color="#2a2d33", material="皮革")
+S.mesh("chair_bolster_l", "电竞椅", *K.box(0.07, 0.06, 0.46), pos=(1.342, 0.545, 2.304), rot=205, color="#c8322b", material="皮革")
+S.mesh("chair_bolster_r", "电竞椅", *K.box(0.07, 0.06, 0.46), pos=(0.898, 0.545, 2.096), rot=205, color="#c8322b", material="皮革")
+S.mesh("chair_back", "电竞椅", *K.box(0.5, 0.8, 0.09), pos=(1.23, 0.92, 1.964), rot=(-10, 205, 0), color="#2a2d33", material="皮革")
+S.mesh("chair_stripe_l", "电竞椅", *K.box(0.07, 0.66, 0.015), pos=(1.325, 0.94, 2.067), rot=(-10, 205, 0), color="#c8322b", material="皮革")
+S.mesh("chair_stripe_r", "电竞椅", *K.box(0.07, 0.66, 0.015), pos=(1.09, 0.94, 1.957), rot=(-10, 205, 0), color="#c8322b", material="皮革")
+S.mesh("chair_wing_l", "电竞椅", *K.box(0.1, 0.4, 0.16), pos=(1.467, 1.02, 2.119), rot=(-10, 205, 0), color="#2a2d33", material="皮革")
+S.mesh("chair_wing_r", "电竞椅", *K.box(0.1, 0.4, 0.16), pos=(0.959, 1.02, 1.882), rot=(-10, 205, 0), color="#2a2d33", material="皮革")
+S.mesh("chair_headrest", "电竞椅", *K.box(0.3, 0.14, 0.12), pos=(1.2, 1.2, 2.028), rot=205, color="#c8322b", material="皮革")
+S.mesh("chair_lumbar", "电竞椅", *K.box(0.34, 0.18, 0.1), pos=(1.192, 0.8, 2.046), rot=205, color="#c8322b", material="皮革")
+S.mesh("chair_armpost_l", "电竞椅", *K.box(0.05, 0.2, 0.06), pos=(1.405, 0.58, 2.311), rot=205, color="#3a3d42", material="金属")
+S.mesh("chair_armpost_r", "电竞椅", *K.box(0.05, 0.2, 0.06), pos=(0.852, 0.58, 2.053), rot=205, color="#3a3d42", material="金属")
+S.mesh("chair_armpad_l", "电竞椅", *K.box(0.08, 0.04, 0.27), pos=(1.401, 0.7, 2.32), rot=205, color="#1c1e22", material="塑")
+S.mesh("chair_armpad_r", "电竞椅", *K.box(0.08, 0.04, 0.27), pos=(0.848, 0.7, 2.062), rot=205, color="#1c1e22", material="塑")
+S.mesh("curtain", "半拉旧窗帘", *K.box(0.55, 1.7, 0.05), pos=(-0.62, 1.4, 3.15), color="#b8b4a8", material="布")
+S.mesh("poster_1", "卷边游戏海报", *K.box(0.42, 0.55, 0.02), pos=(-1.15, 1.85, 3.18), color="#8c93b5")
+S.mesh("poster_2", "卷边游戏海报", *K.box(0.5, 0.68, 0.02), pos=(1.2, 1.75, 3.18), color="#b39a7a")
+S.mesh("ceiling_lamp", "天花白炽灯", *K.cylinder(0.26, 0.1), pos=(0, 2.5, 2), color="#e8e4d8", material="瓷", smooth=True)
+S.mesh("monitor_old", "旧显示器", *K.box(0.55, 0.34, 0.03), pos=(1.2, 1, 3.12), color="#9fc4ea", glow=1.5, material="发光", scenes=["04fb56fa62800000"])
+S.mesh("tower_old", "旧主机", *K.box(0.2, 0.38, 0.44), pos=(1.66, 0.94, 3.02), color="#3a3d42", material="金属", scenes=["04fb56fa62800000"])
+S.mesh("monitor_new", "新显示器", *K.box(0.62, 0.37, 0.03), pos=(1.12, 1.02, 3.12), color="#cfe6ff", glow=2.2, material="发光", scenes=["05141b8c24c00000"])
+S.mesh("monitor_new_2", "竖屏副屏", *K.box(0.34, 0.6, 0.03), pos=(1.64, 1.08, 3.08), color="#cfe6ff", glow=2.2, material="发光", scenes=["05141b8c24c00000"])
+S.mesh("tower_new", "新主机", *K.box(0.22, 0.4, 0.42), pos=(1.66, 0.95, 2.98), color="#c9cdd3", material="金属", scenes=["05141b8c24c00000"])
+S.mesh("sky_night", "深夜窗外", *K.box(1.8, 2, 0.02), pos=(0, 1.4, 3.5),
+       color="#0d1420", glow=0.6, material="发光", scenes=["04fb56fa62800000", "04fb56fa62800002", "05141b8c24c00000"], kind="far")
+S.mesh("sky_morning", "清晨天光", *K.box(1.8, 2, 0.02), pos=(0, 1.4, 3.5), color="#e6eef7", glow=0.9, material="发光", scenes=["0568767428400000"], kind="far")
 
 # ── 灯与机位（每个 Scene 一组）──
-S.lights(DESK_BEFORE, tod="夜晚", points=[((1.15, 1.0, -1.1), "#bcd4f0", 1.6)], ambient=("#3a4450", 0.25))
-S.camera(DESK_BEFORE, "八楼出租屋-电脑桌直播位-更新设备前", pos=(-0.75, 1.6, 1.38), look_at=(1.5, 1.15, -1.2),
-         fov=60, note="站门口斜看窗右电脑桌；机位比门中线偏右 10 厘米，床整个留在左缘画外")
-
-S.lights(DESK_AFTER, tod="夜晚", points=[((1.15, 1.0, -1.15), "#dff0ff", 2.2)], ambient=("#3a4450", 0.25))
-S.camera(DESK_AFTER, "八楼出租屋-电脑桌直播位-更新设备后", pos=(-0.75, 1.6, 1.38), look_at=(1.5, 1.15, -1.2),
-         fov=60, note="站门口斜看窗右电脑桌；机位比门中线偏右 10 厘米，床整个留在左缘画外")
-
-S.lights(BED_NIGHT, tod="夜晚", points=[((0.0, 2.45, -0.2), "#e8d9b0", 0.8)], ambient=("#4a4f58", 0.2))
-S.camera(BED_NIGHT, "八楼出租屋-床铺区", pos=(0.85, 1.6, 1.35), look_at=(-1.55, 1.0, -0.9), fov=52,
-         note="站门口斜看沿西墙的单人床")
-
-S.lights(BED_MORNING, tod="清晨",
-         points=[((0.0, 1.45, -1.25), "#fff6e4", 1.2), ((-0.2, 1.9, -0.4), "#e8f2ff", 0.6)],
-         ambient=("#6b727a", 0.3), emission_boost=1.0)
-S.camera(BED_MORNING, "八楼出租屋-床铺区-清晨", pos=(1.0, 1.55, 1.35), look_at=(-1.4, 0.72, -1.35), fov=50,
-         note="站门口斜看床与窗前晨光；俯 13°，把床、枕头与床头小板凳抬到对话线以上")
+K.lights(S.hexid, "04fb56fa62800000", "夜晚", points=[((1.15, 1, 2.8), "#bcd4f0", 1.6)], ambient=("#3a4450", 0.25))
+K.lights(S.hexid, "05141b8c24c00000", "夜晚", points=[((1.15, 1, 2.85), "#dff0ff", 2.2)], ambient=("#3a4450", 0.25))
+K.lights(S.hexid, "04fb56fa62800002", "夜晚", points=[((0, 2.45, 1.9), "#e8d9b0", 0.8)], ambient=("#4a4f58", 0.2))
+K.lights(S.hexid, "0568767428400000", "清晨", points=[((0, 1.45, 2.95), "#fff6e4", 1.2), ((-0.2, 1.9, 2.1), "#e8f2ff", 0.6)], ambient=("#6b727a", 0.3))
+K.camera(S.hexid, "04fb56fa62800000", "八楼出租屋-电脑桌直播位-更新设备前", pos=(-0.75, 1.6, 0.32), look_at=(1.5, 1.15, 2.9), fov=60, viewpoint="standing", note="站门口斜看窗右电脑桌；机位比门中线偏右 10 厘米，床整个留在左缘画外")
+K.camera(S.hexid, "05141b8c24c00000", "八楼出租屋-电脑桌直播位-更新设备后", pos=(-0.75, 1.6, 0.32), look_at=(1.5, 1.15, 2.9), fov=60, viewpoint="standing", note="站门口斜看窗右电脑桌；机位比门中线偏右 10 厘米，床整个留在左缘画外")
+K.camera(S.hexid, "04fb56fa62800002", "八楼出租屋-床铺区", pos=(0.85, 1.6, 0.35), look_at=(-1.55, 1, 2.6), fov=52, viewpoint="standing", note="站门口斜看沿西墙的单人床")
+K.camera(S.hexid, "0568767428400000", "八楼出租屋-床铺区-清晨", pos=(1, 1.55, 0.35), look_at=(-1.4, 0.72, 3.05), fov=50, viewpoint="standing", note="站门口斜看床与窗前晨光；俯 13°，把床、枕头与床头小板凳抬到对话线以上")

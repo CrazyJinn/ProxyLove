@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -5 62 10">
+  <g id="plan">
+    <g class="floor" data-level="1" data-height="2.6">
+      <rect id="05179be0ef000013" class="room open" data-spot="05179be0ef000013" data-name="长江大桥-护栏段" data-kind="open" data-height="9" data-floor="#2a3644:默认" data-ground="-20" x="0" y="-4" width="60" height="8"/>
+    </g>
+  </g>
+  <g id="overlay"/>
+</svg>

@@ -1,41 +1,78 @@
 # 星耀电竞基地 / 星耀电竞基地-办公区  (Blender 5.2 LTS)
-# 经理办公室（8 m × 6 m，净高 2.9 m，吸音板墙、深灰地毯）：南墙东段开门通大厅，北墙开窗、窗两侧挂白纱帘。
-# 大班台摆在北窗前，经理转椅在桌后（背窗面门）；北墙西端一组文件柜；西墙北段整面书柜；
-# 东墙中段挂队标灯板画，画下一对洽谈椅相对、中间小边几；门侧东南角立着衣帽架。
-import blend_lib as L
+# 由 migrate_build_kit.py 从 blend_lib 脚本转成 scene_kit：物件、灯、相机与原脚本一一对应，坐标是平面图坐标。
+import bpy, scene_kit as K
 
-S = L.spot("0537db3a89400000", room="0537db3a89400000")
+S = K.spot("0537db3a89400000")    # 星耀电竞基地-办公区
 
-# ── 固定大件 ──
-S.box("manager_desk", "经理大班台", pos=(0.74, 0.36, -1.25), size=(2.0, 0.72, 0.9), color="#5b4636", material="原木",
-      desc="北窗前的深胡桃木大班台，二队合同落笔处")
-S.chair("manager_chair", "经理转椅", kind="office", pos=(0.74, 0.0, -2.2), rot=0, color="#3a2c22", accent="#6b5140",
-        desc="大班台后的经理转椅，背窗面门")
-S.box("file_cabinet", "文件柜", pos=(-1.8, 0.6, -2.7), size=(1.0, 1.2, 0.5), color="#4b4f55", material="金属",
-      desc="北墙西端的文件柜")
-S.box("bookcase_w", "书柜", pos=(-3.82, 1.1, -1.9), size=(0.36, 2.2, 2.0), color="#4a4238", material="原木",
-      desc="西墙北段整面书柜，码着战术手册与几座旧奖杯")
-S.plane("curtain_w", "白纱帘", pos=(-0.87, 1.37, -2.96), size=(0.55, 2.7), color="#f1efe8", material="布艺",
-        desc="北窗西侧的白纱帘")
-S.plane("curtain_e", "白纱帘", pos=(2.35, 1.37, -2.96), size=(0.55, 2.7), color="#f1efe8", material="布艺",
-        desc="北窗东侧的白纱帘")
-S.box("wall_art", "队标灯板画", pos=(3.97, 1.6, -1.44), size=(0.06, 1.1, 1.5), color="#1d2b45", material="亚克力灯板",
-      desc="东墙队标灯板画")
-S.chair("talk_chair_n", "洽谈椅", kind="office", pos=(3.55, 0.0, -2.35), rot=0, color="#5a4a3c", accent="#8a7460",
-        desc="东墙洽谈椅，面朝南")
-S.chair("talk_chair_s", "洽谈椅", kind="office", pos=(3.55, 0.0, -0.55), rot=180, color="#5a4a3c", accent="#8a7460",
-        desc="东墙洽谈椅，面朝北")
-S.stool("side_table", "小边几", pos=(3.7, 0.0, -1.45), size=(0.5, 0.55, 0.5), color="#4a3b2e", material="原木",
-        desc="一对洽谈椅之间的小边几")
-S.cylinder("coat_rack", "衣帽架", pos=(3.7, 0.0, 2.6), dia=0.06, h=1.75, color="#3a3d42", material="金属",
-           desc="门侧的立式衣帽架")
-
-# ── 窗外天色（每个时段一张卡，窗是墙上真开的洞）──
-S.silhouette("sky_window_n_白天", "窗外天光", pos=(0.74, 1.8, -3.2), size=(3.2, 2.0), rot=0, color="#dfe8f0", glow=0.7)
+# ── 物件 ──  pos = (x, 离地高度, 图纸 y)
+S.mesh("manager_desk", "经理大班台", *K.box(2, 0.72, 0.9), pos=(1.74, 0.36, 8.45), color="#5b4636", material="原木")
+S.mesh("manager_chair_arm0", "经理转椅", *K.box(0.05, 0.045, 0.27), pos=(1.74, 0.075, 9.25), color="#3a3d42", material="金属")
+S.mesh("manager_chair_caster0", "经理转椅", *K.cylinder(0.055, 0.06), pos=(1.74, 0, 9.115), color="#1c1e22", material="塑", smooth=True)
+S.mesh("manager_chair_arm1", "经理转椅", *K.box(0.05, 0.045, 0.27), pos=(1.883, 0.075, 9.354), rot=72, color="#3a3d42", material="金属")
+S.mesh("manager_chair_caster1", "经理转椅", *K.cylinder(0.055, 0.06), pos=(2.011, 0, 9.312), color="#1c1e22", material="塑", smooth=True)
+S.mesh("manager_chair_arm2", "经理转椅", *K.box(0.05, 0.045, 0.27), pos=(1.828, 0.075, 9.521), rot=144, color="#3a3d42", material="金属")
+S.mesh("manager_chair_caster2", "经理转椅", *K.cylinder(0.055, 0.06), pos=(1.908, 0, 9.631), color="#1c1e22", material="塑", smooth=True)
+S.mesh("manager_chair_arm3", "经理转椅", *K.box(0.05, 0.045, 0.27), pos=(1.652, 0.075, 9.521), rot=216, color="#3a3d42", material="金属")
+S.mesh("manager_chair_caster3", "经理转椅", *K.cylinder(0.055, 0.06), pos=(1.572, 0, 9.631), color="#1c1e22", material="塑", smooth=True)
+S.mesh("manager_chair_arm4", "经理转椅", *K.box(0.05, 0.045, 0.27), pos=(1.597, 0.075, 9.354), rot=288, color="#3a3d42", material="金属")
+S.mesh("manager_chair_caster4", "经理转椅", *K.cylinder(0.055, 0.06), pos=(1.469, 0, 9.312), color="#1c1e22", material="塑", smooth=True)
+S.mesh("manager_chair_lift", "经理转椅", *K.cylinder(0.05, 0.17), pos=(1.74, 0.09, 9.4), color="#3a3d42", material="金属", smooth=True)
+S.mesh("manager_chair_sleeve", "经理转椅", *K.cylinder(0.07, 0.08), pos=(1.74, 0.09, 9.4), color="#1c1e22", material="塑", smooth=True)
+S.mesh("manager_chair_seat", "经理转椅", *K.box(0.5, 0.09, 0.5), pos=(1.74, 0.47, 9.4), color="#3a2c22", material="皮革")
+S.mesh("manager_chair_back", "经理转椅", *K.box(0.48, 0.62, 0.08), pos=(1.74, 0.82, 9.65), rot=(-6, 0, 0), color="#3a2c22", material="皮革")
+S.mesh("manager_chair_armpost_l", "经理转椅", *K.box(0.05, 0.2, 0.06), pos=(1.435, 0.58, 9.42), color="#3a3d42", material="金属")
+S.mesh("manager_chair_armpost_r", "经理转椅", *K.box(0.05, 0.2, 0.06), pos=(2.045, 0.58, 9.42), color="#3a3d42", material="金属")
+S.mesh("manager_chair_armpad_l", "经理转椅", *K.box(0.08, 0.04, 0.27), pos=(1.435, 0.7, 9.41), color="#1c1e22", material="塑")
+S.mesh("manager_chair_armpad_r", "经理转椅", *K.box(0.08, 0.04, 0.27), pos=(2.045, 0.7, 9.41), color="#1c1e22", material="塑")
+S.mesh("file_cabinet", "文件柜", *K.box(1, 1.2, 0.5), pos=(-0.8, 0.6, 9.9), color="#4b4f55", material="金属")
+S.mesh("bookcase_w", "书柜", *K.box(0.36, 2.2, 2), pos=(-2.82, 1.1, 9.1), color="#4a4238", material="原木")
+S.mesh("curtain_w", "白纱帘", *K.box(0.55, 2.7, 0.02), pos=(0.13, 1.37, 10.16), color="#f1efe8", material="布艺")
+S.mesh("curtain_e", "白纱帘", *K.box(0.55, 2.7, 0.02), pos=(3.35, 1.37, 10.16), color="#f1efe8", material="布艺")
+S.mesh("wall_art", "队标灯板画", *K.box(0.06, 1.1, 1.5), pos=(4.97, 1.6, 8.64), color="#1d2b45", material="亚克力灯板")
+S.mesh("talk_chair_n_arm0", "洽谈椅", *K.box(0.05, 0.045, 0.27), pos=(4.55, 0.075, 9.4), color="#3a3d42", material="金属")
+S.mesh("talk_chair_n_caster0", "洽谈椅", *K.cylinder(0.055, 0.06), pos=(4.55, 0, 9.265), color="#1c1e22", material="塑", smooth=True)
+S.mesh("talk_chair_n_arm1", "洽谈椅", *K.box(0.05, 0.045, 0.27), pos=(4.693, 0.075, 9.504), rot=72, color="#3a3d42", material="金属")
+S.mesh("talk_chair_n_caster1", "洽谈椅", *K.cylinder(0.055, 0.06), pos=(4.821, 0, 9.462), color="#1c1e22", material="塑", smooth=True)
+S.mesh("talk_chair_n_arm2", "洽谈椅", *K.box(0.05, 0.045, 0.27), pos=(4.638, 0.075, 9.671), rot=144, color="#3a3d42", material="金属")
+S.mesh("talk_chair_n_caster2", "洽谈椅", *K.cylinder(0.055, 0.06), pos=(4.718, 0, 9.781), color="#1c1e22", material="塑", smooth=True)
+S.mesh("talk_chair_n_arm3", "洽谈椅", *K.box(0.05, 0.045, 0.27), pos=(4.462, 0.075, 9.671), rot=216, color="#3a3d42", material="金属")
+S.mesh("talk_chair_n_caster3", "洽谈椅", *K.cylinder(0.055, 0.06), pos=(4.382, 0, 9.781), color="#1c1e22", material="塑", smooth=True)
+S.mesh("talk_chair_n_arm4", "洽谈椅", *K.box(0.05, 0.045, 0.27), pos=(4.407, 0.075, 9.504), rot=288, color="#3a3d42", material="金属")
+S.mesh("talk_chair_n_caster4", "洽谈椅", *K.cylinder(0.055, 0.06), pos=(4.279, 0, 9.462), color="#1c1e22", material="塑", smooth=True)
+S.mesh("talk_chair_n_lift", "洽谈椅", *K.cylinder(0.05, 0.17), pos=(4.55, 0.09, 9.55), color="#3a3d42", material="金属", smooth=True)
+S.mesh("talk_chair_n_sleeve", "洽谈椅", *K.cylinder(0.07, 0.08), pos=(4.55, 0.09, 9.55), color="#1c1e22", material="塑", smooth=True)
+S.mesh("talk_chair_n_seat", "洽谈椅", *K.box(0.5, 0.09, 0.5), pos=(4.55, 0.47, 9.55), color="#5a4a3c", material="皮革")
+S.mesh("talk_chair_n_back", "洽谈椅", *K.box(0.48, 0.62, 0.08), pos=(4.55, 0.82, 9.8), rot=(-6, 0, 0), color="#5a4a3c", material="皮革")
+S.mesh("talk_chair_n_armpost_l", "洽谈椅", *K.box(0.05, 0.2, 0.06), pos=(4.245, 0.58, 9.57), color="#3a3d42", material="金属")
+S.mesh("talk_chair_n_armpost_r", "洽谈椅", *K.box(0.05, 0.2, 0.06), pos=(4.855, 0.58, 9.57), color="#3a3d42", material="金属")
+S.mesh("talk_chair_n_armpad_l", "洽谈椅", *K.box(0.08, 0.04, 0.27), pos=(4.245, 0.7, 9.56), color="#1c1e22", material="塑")
+S.mesh("talk_chair_n_armpad_r", "洽谈椅", *K.box(0.08, 0.04, 0.27), pos=(4.855, 0.7, 9.56), color="#1c1e22", material="塑")
+S.mesh("talk_chair_s_arm0", "洽谈椅", *K.box(0.05, 0.045, 0.27), pos=(4.55, 0.075, 7.9), rot=180, color="#3a3d42", material="金属")
+S.mesh("talk_chair_s_caster0", "洽谈椅", *K.cylinder(0.055, 0.06), pos=(4.55, 0, 8.035), rot=180, color="#1c1e22", material="塑", smooth=True)
+S.mesh("talk_chair_s_arm1", "洽谈椅", *K.box(0.05, 0.045, 0.27), pos=(4.407, 0.075, 7.796), rot=252, color="#3a3d42", material="金属")
+S.mesh("talk_chair_s_caster1", "洽谈椅", *K.cylinder(0.055, 0.06), pos=(4.279, 0, 7.838), rot=180, color="#1c1e22", material="塑", smooth=True)
+S.mesh("talk_chair_s_arm2", "洽谈椅", *K.box(0.05, 0.045, 0.27), pos=(4.462, 0.075, 7.629), rot=324, color="#3a3d42", material="金属")
+S.mesh("talk_chair_s_caster2", "洽谈椅", *K.cylinder(0.055, 0.06), pos=(4.382, 0, 7.519), rot=180, color="#1c1e22", material="塑", smooth=True)
+S.mesh("talk_chair_s_arm3", "洽谈椅", *K.box(0.05, 0.045, 0.27), pos=(4.638, 0.075, 7.629), rot=396, color="#3a3d42", material="金属")
+S.mesh("talk_chair_s_caster3", "洽谈椅", *K.cylinder(0.055, 0.06), pos=(4.718, 0, 7.519), rot=180, color="#1c1e22", material="塑", smooth=True)
+S.mesh("talk_chair_s_arm4", "洽谈椅", *K.box(0.05, 0.045, 0.27), pos=(4.693, 0.075, 7.796), rot=468, color="#3a3d42", material="金属")
+S.mesh("talk_chair_s_caster4", "洽谈椅", *K.cylinder(0.055, 0.06), pos=(4.821, 0, 7.838), rot=180, color="#1c1e22", material="塑", smooth=True)
+S.mesh("talk_chair_s_lift", "洽谈椅", *K.cylinder(0.05, 0.17), pos=(4.55, 0.09, 7.75), rot=180, color="#3a3d42", material="金属", smooth=True)
+S.mesh("talk_chair_s_sleeve", "洽谈椅", *K.cylinder(0.07, 0.08), pos=(4.55, 0.09, 7.75), rot=180, color="#1c1e22", material="塑", smooth=True)
+S.mesh("talk_chair_s_seat", "洽谈椅", *K.box(0.5, 0.09, 0.5), pos=(4.55, 0.47, 7.75), rot=180, color="#5a4a3c", material="皮革")
+S.mesh("talk_chair_s_back", "洽谈椅", *K.box(0.48, 0.62, 0.08), pos=(4.55, 0.82, 7.5), rot=(-6, 180, 0), color="#5a4a3c", material="皮革")
+S.mesh("talk_chair_s_armpost_l", "洽谈椅", *K.box(0.05, 0.2, 0.06), pos=(4.855, 0.58, 7.73), rot=180, color="#3a3d42", material="金属")
+S.mesh("talk_chair_s_armpost_r", "洽谈椅", *K.box(0.05, 0.2, 0.06), pos=(4.245, 0.58, 7.73), rot=180, color="#3a3d42", material="金属")
+S.mesh("talk_chair_s_armpad_l", "洽谈椅", *K.box(0.08, 0.04, 0.27), pos=(4.855, 0.7, 7.74), rot=180, color="#1c1e22", material="塑")
+S.mesh("talk_chair_s_armpad_r", "洽谈椅", *K.box(0.08, 0.04, 0.27), pos=(4.245, 0.7, 7.74), rot=180, color="#1c1e22", material="塑")
+S.mesh("side_table_top", "小边几", *K.box(0.5, 0.045, 0.5), pos=(4.7, 0.528, 8.65), color="#4a3b2e", material="原木")
+S.mesh("side_table_leg0", "小边几", *K.box(0.04, 0.505, 0.04), pos=(4.485, 0.253, 8.865), color="#4a3b2e", material="原木")
+S.mesh("side_table_leg1", "小边几", *K.box(0.04, 0.505, 0.04), pos=(4.915, 0.253, 8.865), color="#4a3b2e", material="原木")
+S.mesh("side_table_leg2", "小边几", *K.box(0.04, 0.505, 0.04), pos=(4.915, 0.253, 8.435), color="#4a3b2e", material="原木")
+S.mesh("side_table_leg3", "小边几", *K.box(0.04, 0.505, 0.04), pos=(4.485, 0.253, 8.435), color="#4a3b2e", material="原木")
+S.mesh("coat_rack", "衣帽架", *K.cylinder(0.06, 1.75), pos=(4.7, 0, 4.6), color="#3a3d42", material="金属", smooth=True)
+S.mesh("sky_window_n_白天", "窗外天光", *K.box(3.2, 2, 0.02), pos=(1.74, 1.8, 10.4), color="#dfe8f0", glow=0.7, material="发光", kind="far")
 
 # ── 灯与机位（每个 Scene 一组）──
-S.lights("0537db3a89400001", tod="白天",
-         points=[((0.0, 2.75, 0.0), "#f2ead8", 1.68), ((0.74, 2.2, -2.4), "#fff4e0", 1.1)], ambient=("#57534d", 0.3))
-S.camera("0537db3a89400001", "星耀电竞基地-经理办公室", viewpoint="standing", zone="entry", pos=(0.0, 1.55, 2.76),
-         look_at=(0.62, 1.35, -2.4), fov=75.0,
-         note="站在办公室南墙边、门内西侧，望向北窗前的大班台：白纱帘滤光落在台面，右侧东墙洽谈角，左侧书柜一角")
+K.lights(S.hexid, "0537db3a89400001", "白天", points=[((1, 2.75, 7.2), "#f2ead8", 1.68), ((1.74, 2.2, 9.6), "#fff4e0", 1.1)], ambient=("#57534d", 0.3))
+K.camera(S.hexid, "0537db3a89400001", "星耀电竞基地-经理办公室", pos=(1, 1.55, 4.44), look_at=(1.62, 1.35, 9.6), fov=75, viewpoint="standing", note="站在办公室南墙边、门内西侧，望向北窗前的大班台：白纱帘滤光落在台面，右侧东墙洽谈角，左侧书柜一角")

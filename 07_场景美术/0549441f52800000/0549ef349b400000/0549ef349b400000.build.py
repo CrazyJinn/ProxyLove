@@ -1,44 +1,44 @@
 # 苏晓禾家 / 客厅  (Blender 5.2 LTS)
-# 客厅兼日常用餐区：西墙下低背双人沙发与矮茶几，北墙一扇窗，东北角窗下小方餐桌，东墙矮电视柜。
-# 坐标跟随房间（原点 = 房间地面中心，+z 朝门厅敞口）。
-import blend_lib as L
+# 由 migrate_build_kit.py 从 blend_lib 脚本转成 scene_kit：物件、灯、相机与原脚本一一对应，坐标是平面图坐标。
+import bpy, scene_kit as K
 
-LIVING_DAY = "0549ef349b400001"    # 客厅（白天）
+S = K.spot("0549ef349b400000")    # 苏晓禾家-客厅
 
-S = L.spot("0549ef349b400000", room="0549ef349b400000")
-
-# ── 固定大件 ──
-# 双人沙发：座面、靠背、两只扶手同名，靠西墙面朝客厅
-S.box("sofa", "双人沙发", pos=(-1.875, 0.2, -0.85), size=(0.65, 0.4, 1.8), color="#b8bcc2", material="布艺",
-      desc="西墙低背布艺沙发，浅灰罩面")
-S.box("sofa_back", "双人沙发", pos=(-2.12, 0.56, -0.85), size=(0.16, 0.32, 1.8), color="#b8bcc2", material="布艺")
-S.box("sofa_arm_n", "双人沙发", pos=(-1.875, 0.48, -1.7), size=(0.65, 0.16, 0.1), color="#b8bcc2", material="布艺")
-S.box("sofa_arm_s", "双人沙发", pos=(-1.875, 0.48, 0.0), size=(0.65, 0.16, 0.1), color="#b8bcc2", material="布艺")
-S.box("cushion", "抱枕", pos=(-1.875, 0.52, -1.35), size=(0.4, 0.24, 0.4), color="#d8c6a8", material="布艺")
-S.box("throw", "薄毯", pos=(-1.875, 0.57, -0.2), size=(0.5, 0.04, 0.4), color="#a8b49a", material="布")
-S.box("coffee_table", "茶几", pos=(-1.55, 0.17, -0.8), size=(0.8, 0.34, 0.45), color="#c9a87c", material="原木",
-      desc="沙发旁日式矮茶几")
-S.box("dining_table", "小方餐桌", pos=(1.85, 0.38, -1.25), size=(0.8, 0.76, 0.8), color="#c9a87c", material="原木",
-      desc="东北角窗下小方餐桌")
-S.chair("dining_chair_w", "木餐椅", kind="dining", pos=(1.25, 0.0, -1.25), rot=270, color="#a08668", material="原木",
-        desc="收在桌边，面朝桌子")
-S.chair("dining_chair_s", "木餐椅", kind="dining", pos=(1.85, 0.0, -0.5), rot=180, color="#a08668", material="原木",
-        desc="收在桌边，面朝桌子")
-S.cylinder("thermos", "不锈钢保温桶", pos=(1.85, 0.76, -1.25), dia=0.16, h=0.26, color="#c9cdd3", material="不锈钢")
-S.cylinder("bowl_1", "白瓷碗", pos=(1.58, 0.76, -1.1), dia=0.12, h=0.06, color="#f2f0ea", material="瓷")
-S.cylinder("bowl_2", "白瓷碗", pos=(2.1, 0.76, -1.1), dia=0.12, h=0.06, color="#f2f0ea", material="瓷")
-S.box("tv_stand", "电视柜", pos=(2.1, 0.3, 0.4), size=(0.4, 0.6, 1.4), color="#8a6f55", material="原木",
-      desc="东墙南段矮电视柜")
-S.box("tv", "轻薄电视", pos=(2.14, 0.9, 0.4), size=(0.05, 0.55, 1.0), color="#1a1c20", material="镜面")
-S.cylinder("plant_pot", "绿萝盆栽", pos=(-0.3, 0.8, -1.68), dia=0.14, h=0.12, color="#b5654a", material="瓷")
-S.sphere("plant_leaf", "绿萝盆栽", pos=(-0.3, 1.0, -1.68), dia=0.3, color="#4e8a4e", material="布")
-S.cylinder("ceiling_lamp", "吸顶灯", pos=(0.0, 2.76, -0.3), dia=0.4, h=0.04, color="#f2f0ea", material="瓷")
-
-# ── 窗外天色 ──
-S.silhouette("sky_w1_白天", "窗外天光", pos=(-0.3, 1.6, -1.95), size=(2.4, 2.0), color="#dfe8f0", glow=0.7)
+# ── 物件 ──  pos = (x, 离地高度, 图纸 y)
+S.mesh("sofa", "双人沙发", *K.box(0.65, 0.4, 1.8), pos=(-1.875, 0.2, 0.85), color="#b8bcc2", material="布艺")
+S.mesh("sofa_back", "双人沙发", *K.box(0.16, 0.32, 1.8), pos=(-2.12, 0.56, 0.85), color="#b8bcc2", material="布艺")
+S.mesh("sofa_arm_n", "双人沙发", *K.box(0.65, 0.16, 0.1), pos=(-1.875, 0.48, 1.7), color="#b8bcc2", material="布艺")
+S.mesh("sofa_arm_s", "双人沙发", *K.box(0.65, 0.16, 0.1), pos=(-1.875, 0.48, 0), color="#b8bcc2", material="布艺")
+S.mesh("cushion", "抱枕", *K.box(0.4, 0.24, 0.4), pos=(-1.875, 0.52, 1.35), color="#d8c6a8", material="布艺")
+S.mesh("throw", "薄毯", *K.box(0.5, 0.04, 0.4), pos=(-1.875, 0.57, 0.2), color="#a8b49a", material="布")
+S.mesh("coffee_table", "茶几", *K.box(0.8, 0.34, 0.45), pos=(-1.55, 0.17, 0.8), color="#c9a87c", material="原木")
+S.mesh("dining_table", "小方餐桌", *K.box(0.8, 0.76, 0.8), pos=(1.85, 0.38, 1.25), color="#c9a87c", material="原木")
+S.mesh("dining_chair_w_leg0", "木餐椅", *K.box(0.04, 0.45, 0.04), pos=(1.44, 0.225, 1.44), rot=270, color="#a08668", material="原木")
+S.mesh("dining_chair_w_leg1", "木餐椅", *K.box(0.04, 0.45, 0.04), pos=(1.44, 0.225, 1.06), rot=270, color="#a08668", material="原木")
+S.mesh("dining_chair_w_leg2", "木餐椅", *K.box(0.04, 0.45, 0.04), pos=(1.06, 0.225, 1.06), rot=270, color="#a08668", material="原木")
+S.mesh("dining_chair_w_leg3", "木餐椅", *K.box(0.04, 0.45, 0.04), pos=(1.06, 0.225, 1.44), rot=270, color="#a08668", material="原木")
+S.mesh("dining_chair_w_seat", "木餐椅", *K.box(0.44, 0.05, 0.44), pos=(1.25, 0.475, 1.25), rot=270, color="#a08668", material="原木")
+S.mesh("dining_chair_w_upright_l", "木餐椅", *K.box(0.04, 0.42, 0.04), pos=(1.45, 0.71, 1.44), rot=270, color="#a08668", material="原木")
+S.mesh("dining_chair_w_upright_r", "木餐椅", *K.box(0.04, 0.42, 0.04), pos=(1.45, 0.71, 1.06), rot=270, color="#a08668", material="原木")
+S.mesh("dining_chair_w_back", "木餐椅", *K.box(0.44, 0.2, 0.035), pos=(1.45, 0.86, 1.25), rot=270, color="#a08668", material="原木")
+S.mesh("dining_chair_s_leg0", "木餐椅", *K.box(0.04, 0.45, 0.04), pos=(2.04, 0.225, 0.31), rot=180, color="#a08668", material="原木")
+S.mesh("dining_chair_s_leg1", "木餐椅", *K.box(0.04, 0.45, 0.04), pos=(1.66, 0.225, 0.31), rot=180, color="#a08668", material="原木")
+S.mesh("dining_chair_s_leg2", "木餐椅", *K.box(0.04, 0.45, 0.04), pos=(1.66, 0.225, 0.69), rot=180, color="#a08668", material="原木")
+S.mesh("dining_chair_s_leg3", "木餐椅", *K.box(0.04, 0.45, 0.04), pos=(2.04, 0.225, 0.69), rot=180, color="#a08668", material="原木")
+S.mesh("dining_chair_s_seat", "木餐椅", *K.box(0.44, 0.05, 0.44), pos=(1.85, 0.475, 0.5), rot=180, color="#a08668", material="原木")
+S.mesh("dining_chair_s_upright_l", "木餐椅", *K.box(0.04, 0.42, 0.04), pos=(2.04, 0.71, 0.3), rot=180, color="#a08668", material="原木")
+S.mesh("dining_chair_s_upright_r", "木餐椅", *K.box(0.04, 0.42, 0.04), pos=(1.66, 0.71, 0.3), rot=180, color="#a08668", material="原木")
+S.mesh("dining_chair_s_back", "木餐椅", *K.box(0.44, 0.2, 0.035), pos=(1.85, 0.86, 0.3), rot=180, color="#a08668", material="原木")
+S.mesh("thermos", "不锈钢保温桶", *K.cylinder(0.16, 0.26), pos=(1.85, 0.76, 1.25), color="#c9cdd3", material="不锈钢", smooth=True)
+S.mesh("bowl_1", "白瓷碗", *K.cylinder(0.12, 0.06), pos=(1.58, 0.76, 1.1), color="#f2f0ea", material="瓷", smooth=True)
+S.mesh("bowl_2", "白瓷碗", *K.cylinder(0.12, 0.06), pos=(2.1, 0.76, 1.1), color="#f2f0ea", material="瓷", smooth=True)
+S.mesh("tv_stand", "电视柜", *K.box(0.4, 0.6, 1.4), pos=(2.1, 0.3, -0.4), color="#8a6f55", material="原木")
+S.mesh("tv", "轻薄电视", *K.box(0.05, 0.55, 1), pos=(2.14, 0.9, -0.4), color="#1a1c20", material="镜面")
+S.mesh("plant_pot", "绿萝盆栽", *K.cylinder(0.14, 0.12), pos=(-0.3, 0.8, 1.68), color="#b5654a", material="瓷", smooth=True)
+S.mesh("plant_leaf", "绿萝盆栽", *K.sphere(0.3), pos=(-0.3, 1, 1.68), color="#4e8a4e", material="布", smooth=True)
+S.mesh("ceiling_lamp", "吸顶灯", *K.cylinder(0.4, 0.04), pos=(0, 2.76, 0.3), color="#f2f0ea", material="瓷", smooth=True)
+S.mesh("sky_w1_白天", "窗外天光", *K.box(2.4, 2, 0.02), pos=(-0.3, 1.6, 1.95), color="#dfe8f0", glow=0.7, material="发光", kind="far")
 
 # ── 灯与机位（每个 Scene 一组）──
-S.lights(LIVING_DAY, tod="白天", points=[((0.0, 2.4, -0.3), "#fff4e0", 1.54), ((-0.3, 1.8, -1.5), "#eaf4ff", 0.84)],
-         ambient=("#57534d", 0.3))
-S.camera(LIVING_DAY, "苏晓禾家-客厅", pos=(-0.2, 1.55, 1.45), look_at=(0.75, 1.0, -1.2), fov=50,
-         note="站在门厅敞口前斜看东北角的小方餐桌，北窗在左，沙发在西墙画外")
+K.lights(S.hexid, "0549ef349b400001", "白天", points=[((0, 2.4, 0.3), "#fff4e0", 1.54), ((-0.3, 1.8, 1.5), "#eaf4ff", 0.84)], ambient=("#57534d", 0.3))
+K.camera(S.hexid, "0549ef349b400001", "苏晓禾家-客厅", pos=(-0.2, 1.55, -1.45), look_at=(0.75, 1, 1.2), fov=50, viewpoint="standing", note="站在门厅敞口前斜看东北角的小方餐桌，北窗在左，沙发在西墙画外")

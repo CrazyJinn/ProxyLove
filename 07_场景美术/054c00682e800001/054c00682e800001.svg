@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -5.35 8.05 8.45">
+  <g id="plan">
+    <g class="floor" data-level="1" data-height="2.6">
+      <rect id="05673205eb800000" class="room" data-spot="05673205eb800000" data-name="沈暮雪家-客厅" data-height="2.8" data-wall="#c9ccd1:漆" data-floor="#a7aab0:瓷砖" x="-3" y="-2.1" width="6" height="4.2" />
+      <rect id="05753625ad400000" class="room" data-spot="05753625ad400000" data-name="沈暮雪家-玄关" data-height="2.8" data-wall="#c9ccd1:漆" data-floor="#6f7278:石" x="0.4" y="-4.3" width="2.4" height="2" />
+      <line class="door" id="passage" data-name="客厅敞口" data-height="2.2" x1="0.8" y1="-2.15" x2="2.4" y2="-2.15" />
+      <line class="door" id="entry_door" data-name="入户门" data-panel="#3a3d42:金属" x1="0.925" y1="-4.35" x2="1.875" y2="-4.35" />
+      <line class="window" id="win_city" data-name="落地窗" data-height="2.4" data-sill="0.15" x1="3.05" y1="-1.8" x2="3.05" y2="1.8" />
+    </g>
+  </g>
+  <g id="overlay" />
+</svg>

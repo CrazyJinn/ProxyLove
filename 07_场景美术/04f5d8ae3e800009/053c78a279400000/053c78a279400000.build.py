@@ -1,26 +1,25 @@
 # 漫展会场 / 漫展会场-舞台区  (Blender 5.2 LTS)
-# 漫展主舞台：贴后墙升高的台体、正后方的应援主屏、两侧线阵音箱塔与幕布；
-# 台口前是带隔离栏的观众区，西墙开口通展厅区。
-import blend_lib as L
+# 由 migrate_build_kit.py 从 blend_lib 脚本转成 scene_kit：物件、灯、相机与原脚本一一对应，坐标是平面图坐标。
+import bpy, scene_kit as K
 
-S = L.spot("053c78a279400000", room="053c78a279400000")
+S = K.spot("053c78a279400000")    # 漫展会场-舞台区
 
-# ── 固定大件 ──
-S.box("stage_main", "主舞台台体", pos=(0.0, 0.6, -6.5), size=(12.0, 1.2, 5.0), color="#4a4038", material="金属", desc="贴后墙升高的主舞台台体，深色台面")
-S.box("led_screen", "应援主屏", pos=(0.0, 3.5, -8.8), size=(11.0, 4.5, 0.3), color="#1d3a5f", material="金属", desc="舞台正后方的巨型LED屏，亮着应援色画面")
-S.box("speaker_l", "线阵音箱塔·左", pos=(-7.0, 1.8, -8.2), size=(1.2, 3.6, 1.2), color="#26292e", material="金属", desc="舞台左侧吊装线阵音箱")
-S.box("speaker_r", "线阵音箱塔·右", pos=(7.0, 1.8, -8.2), size=(1.2, 3.6, 1.2), color="#26292e", material="金属", desc="舞台右侧吊装线阵音箱")
-S.box("truss_lights", "灯光桁架", pos=(0.0, 7.5, -4.5), size=(15.0, 0.5, 0.5), color="#3a3f45", material="金属", desc="台口上方横跨的灯光桁架，挂帕灯与追光")
-S.box("truss_back", "灯光桁架", pos=(0.0, 7.5, -7.5), size=(15.0, 0.5, 0.5), color="#3a3f45", material="金属", desc="主屏前上方横跨的灯光桁架，挂帕灯与追光")
-S.box("curtain_l", "舞台幕布", pos=(-6.9, 4.0, -8.85), size=(2.0, 6.0, 0.1), color="#2a1f4a", material="布", desc="主屏左侧垂落的深紫幕布")
-S.box("curtain_r", "舞台幕布", pos=(6.9, 4.0, -8.85), size=(2.0, 6.0, 0.1), color="#2a1f4a", material="布", desc="主屏右侧垂落的深紫幕布")
-S.box("side_screen_l", "舞台侧屏", pos=(-7.94, 4.0, -6.0), size=(0.12, 4.0, 5.0), color="#3a6fd8", material="发光", glow=1.0, desc="左墙上的竖向侧屏，亮着应援色")
-S.box("side_screen_r", "舞台侧屏", pos=(7.94, 4.0, -6.0), size=(0.12, 4.0, 5.0), color="#3a6fd8", material="发光", glow=1.0, desc="右墙上的竖向侧屏，亮着应援色")
-S.box("stage_step", "台口台阶", pos=(0.0, 0.3, -3.6), size=(3.0, 0.6, 0.8), color="#4a4038", material="金属", desc="台口正中的上台台阶")
-S.box("barrier_l", "舞台隔离栏", pos=(-4.4, 0.55, -3.2), size=(5.6, 1.1, 0.08), color="#8a8f98", material="金属", desc="观众区与舞台之间的金属隔离栏左段，中间留出台口通道")
-S.box("barrier_r", "舞台隔离栏", pos=(4.4, 0.55, -3.2), size=(5.6, 1.1, 0.08), color="#8a8f98", material="金属", desc="观众区与舞台之间的金属隔离栏右段")
-S.box("foh_desk", "调音控台", pos=(4.4, 0.525, 2.0), size=(1.8, 1.05, 0.8), color="#26292e", material="金属", desc="观众区后侧的调音控台，台上是调音台与监视屏")
+# ── 物件 ──  pos = (x, 离地高度, 图纸 y)
+S.mesh("stage_main", "主舞台台体", *K.box(12, 1.2, 5), pos=(18.2, 0.6, 9.5), color="#4a4038", material="金属")
+S.mesh("led_screen", "应援主屏", *K.box(11, 4.5, 0.3), pos=(18.2, 3.5, 11.8), color="#1d3a5f", material="金属")
+S.mesh("speaker_l", "线阵音箱塔·左", *K.box(1.2, 3.6, 1.2), pos=(11.2, 1.8, 11.2), color="#26292e", material="金属")
+S.mesh("speaker_r", "线阵音箱塔·右", *K.box(1.2, 3.6, 1.2), pos=(25.2, 1.8, 11.2), color="#26292e", material="金属")
+S.mesh("truss_lights", "灯光桁架", *K.box(15, 0.5, 0.5), pos=(18.2, 7.5, 7.5), color="#3a3f45", material="金属")
+S.mesh("truss_back", "灯光桁架", *K.box(15, 0.5, 0.5), pos=(18.2, 7.5, 10.5), color="#3a3f45", material="金属")
+S.mesh("curtain_l", "舞台幕布", *K.box(2, 6, 0.1), pos=(11.3, 4, 11.85), color="#2a1f4a", material="布")
+S.mesh("curtain_r", "舞台幕布", *K.box(2, 6, 0.1), pos=(25.1, 4, 11.85), color="#2a1f4a", material="布")
+S.mesh("side_screen_l", "舞台侧屏", *K.box(0.12, 4, 5), pos=(10.26, 4, 9), color="#3a6fd8", material="发光")
+S.mesh("side_screen_r", "舞台侧屏", *K.box(0.12, 4, 5), pos=(26.14, 4, 9), color="#3a6fd8", material="发光")
+S.mesh("stage_step", "台口台阶", *K.box(3, 0.6, 0.8), pos=(18.2, 0.3, 6.6), color="#4a4038", material="金属")
+S.mesh("barrier_l", "舞台隔离栏", *K.box(5.6, 1.1, 0.08), pos=(13.8, 0.55, 6.2), color="#8a8f98", material="金属")
+S.mesh("barrier_r", "舞台隔离栏", *K.box(5.6, 1.1, 0.08), pos=(22.6, 0.55, 6.2), color="#8a8f98", material="金属")
+S.mesh("foh_desk", "调音控台", *K.box(1.8, 1.05, 0.8), pos=(22.6, 0.525, 1), color="#26292e", material="金属")
 
 # ── 灯与机位（每个 Scene 一组）──
-S.lights("053c78a279400001", tod="白天", points=[((0.0, 6.5, -4.5), "#ffffff", 1.82), ((0.0, 5.0, -7.0), "#ffd9a0", 1.26), ((0.0, 8.0, 2.0), "#e8ecf5", 1.1)], ambient=("#5a6270", 0.5))
-S.camera("053c78a279400001", "漫展会场-主舞台", viewpoint="standing", zone="free", pos=(0.0, 1.65, 6.5), look_at=(0.0, 1.65, -7.5), fov=60.0, note="站在观众区后排正对舞台，看主屏、台口与两侧音箱塔")
+K.lights(S.hexid, "053c78a279400001", "白天", points=[((18.2, 6.5, 7.5), "#ffffff", 1.82), ((18.2, 5, 10), "#ffd9a0", 1.26), ((18.2, 8, 1), "#e8ecf5", 1.1)], ambient=("#5a6270", 0.5))
+K.camera(S.hexid, "053c78a279400001", "漫展会场-主舞台", pos=(18.2, 1.65, -3.5), look_at=(18.2, 1.65, 10.5), fov=60, viewpoint="standing", note="站在观众区后排正对舞台，看主屏、台口与两侧音箱塔")

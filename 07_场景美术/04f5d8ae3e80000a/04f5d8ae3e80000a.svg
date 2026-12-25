@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6.4 -11.95 18 22.45">
+  <g id="plan">
+    <g class="floor" data-level="1" data-height="2.6">
+      <rect id="053bc9e51bc00001" class="room" data-spot="053bc9e51bc00001" data-name="林梦家-客厅" data-height="3.2" data-wall="#d5d2cc:乳胶漆" data-floor="#84807a:浅色大板砖" x="-3.5" y="-2.75" width="7" height="5.5" />
+      <rect id="052302c5b9800000" class="room" data-spot="052302c5b9800000" data-name="林梦家-电竞房" data-height="3" data-wall="#3a3d44:乳胶漆" data-floor="#4a4d55:深色岩板" x="-3.5" y="2.95" width="4.5" height="6" />
+      <rect id="053bc9e51bc00000" class="room" data-spot="053bc9e51bc00000" data-name="林梦家-卧室" data-height="3" data-wall="#d5d2cc:乳胶漆" data-floor="#84807a:浅色大板砖" x="1.2" y="2.95" width="4" height="6.5" />
+      <rect id="053cfff4b3c00000" class="room open" data-spot="053cfff4b3c00000" data-name="林梦家-门外" data-kind="open" data-height="7" data-floor="#77746e:花岗岩" x="-5.4" y="-10.95" width="16" height="8" data-ground="-0.02" />
+      <line class="door" id="door" data-name="入户门" data-height="2" x1="2.125" y1="-2.8" x2="3.075" y2="-2.8" data-panel="#6a5a48:木" />
+      <line class="window" id="w1" data-name="落地窗" data-height="2.6" data-sill="0.4" x1="-3.55" y1="-2.25" x2="-3.55" y2="2.25" />
+      <line class="door" id="door_game" data-name="电竞房内门" data-height="2" x1="-2.725" y1="2.8" x2="-1.875" y2="2.8" />
+      <line class="window" id="w_game" data-name="电竞房窗" data-height="2.2" data-sill="0.6" x1="-2.55" y1="9" x2="0.05" y2="9" />
+      <line class="door" id="door_bed" data-name="卧室内门" data-height="2" x1="2.325" y1="2.8" x2="3.175" y2="2.8" />
+      <line class="window" id="w_bed" data-name="卧室窗" data-height="2.2" data-sill="0.6" x1="1.9" y1="9.5" x2="4.5" y2="9.5" />
+    </g>
+  </g>
+  <g id="overlay" />
+</svg>

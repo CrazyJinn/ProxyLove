@@ -1,33 +1,40 @@
 # 康复中心 / 康复中心-前台  (Blender 5.2 LTS)
-# 前厅接待区（8 m × 6.5 m），进门与训练大厅之间的缓冲空间。北墙偏左是前台接待台与台后机构形象墙，台后一张接待转椅；
-# 北墙右段的门洞通训练大厅；东墙候诊凳与饮水机，西墙立式资料架与一扇落地窗；南墙的玻璃主门通门口。
-import blend_lib as L
+# 由 migrate_build_kit.py 从 blend_lib 脚本转成 scene_kit：物件、灯、相机与原脚本一一对应，坐标是平面图坐标。
+import bpy, scene_kit as K
 
-S = L.spot("053c967372800000", room="053c967372800000")
+S = K.spot("053c967372800000")    # 康复中心-前台
 
-# ── 固定大件 ──
-S.box("reception_counter", "前台接待台", pos=(-1.6, 0.45, -2.2), size=(3.2, 0.9, 0.85), color="#b0a494", material="木饰面",
-      desc="接待台离北墙半米，台面预约登记本与会员卡架")
-S.chair("recep_chair", "接待转椅", kind="office", pos=(-1.6, 0, -2.92), rot=0, color="#3a4048", desc="接待台后的转椅")
-S.plane("logo_wall", "机构形象墙", pos=(0.5, 1.8, -3.24), size=(3.4, 1.4), color="#4a7086", material="金属",
-        desc="接待台后北墙形象墙，蓝底机构标识与柔和灯带")
-S.box("bench", "候诊凳", pos=(3.7, 0.42, 1.8), size=(0.5, 0.06, 2.0), color="#9c8f7f", material="原木",
-      desc="东墙候诊凳，靠背贴墙，凳上摞过刊杂志")
-S.box("bench_back", "候诊凳", pos=(3.96, 0.68, 1.8), size=(0.06, 0.4, 2.0), color="#9c8f7f", material="原木")
-S.box("bench_leg1", "候诊凳", pos=(3.7, 0.21, 0.95), size=(0.46, 0.42, 0.05), color="#7d7266", material="金属")
-S.box("bench_leg2", "候诊凳", pos=(3.7, 0.21, 1.8), size=(0.46, 0.42, 0.05), color="#7d7266", material="金属")
-S.box("bench_leg3", "候诊凳", pos=(3.7, 0.21, 2.65), size=(0.46, 0.42, 0.05), color="#7d7266", material="金属")
-S.box("leaflet_stand", "宣传资料架", pos=(-3.8, 0.75, -1.0), size=(0.4, 1.5, 0.5), color="#6f7d8c", material="金属",
-      desc="西墙立式资料架，康复科普折页扇形插放")
-S.box("water_dispenser", "饮水机", pos=(3.6, 0.55, -2.6), size=(0.45, 1.1, 0.45), color="#d8dce0", material="金属",
-      desc="东墙后段饮水机，纸杯筒与接水盘")
-S.cylinder("water_bottle", "桶装水桶", pos=(3.6, 1.1, -2.6), dia=0.3, h=0.38, color="#9fc4dc", material="亚克力")
-
-# ── 窗外天色（窗是墙上真开的洞）──
-S.silhouette("sky_w_hall_白天", "窗外天光", pos=(-4.3, 1.1, -2.4), size=(2.0, 2.6), rot=90, color="#dfe8f0", glow=0.7)
+# ── 物件 ──  pos = (x, 离地高度, 图纸 y)
+S.mesh("reception_counter", "前台接待台", *K.box(3.2, 0.9, 0.85), pos=(-1.6, 0.45, -5.25), color="#b0a494", material="木饰面")
+S.mesh("recep_chair_arm0", "接待转椅", *K.box(0.05, 0.045, 0.27), pos=(-1.6, 0.075, -4.68), color="#3a3d42", material="金属")
+S.mesh("recep_chair_caster0", "接待转椅", *K.cylinder(0.055, 0.06), pos=(-1.6, 0, -4.815), color="#1c1e22", material="塑", smooth=True)
+S.mesh("recep_chair_arm1", "接待转椅", *K.box(0.05, 0.045, 0.27), pos=(-1.457, 0.075, -4.576), rot=72, color="#3a3d42", material="金属")
+S.mesh("recep_chair_caster1", "接待转椅", *K.cylinder(0.055, 0.06), pos=(-1.329, 0, -4.618), color="#1c1e22", material="塑", smooth=True)
+S.mesh("recep_chair_arm2", "接待转椅", *K.box(0.05, 0.045, 0.27), pos=(-1.512, 0.075, -4.409), rot=144, color="#3a3d42", material="金属")
+S.mesh("recep_chair_caster2", "接待转椅", *K.cylinder(0.055, 0.06), pos=(-1.432, 0, -4.299), color="#1c1e22", material="塑", smooth=True)
+S.mesh("recep_chair_arm3", "接待转椅", *K.box(0.05, 0.045, 0.27), pos=(-1.688, 0.075, -4.409), rot=216, color="#3a3d42", material="金属")
+S.mesh("recep_chair_caster3", "接待转椅", *K.cylinder(0.055, 0.06), pos=(-1.768, 0, -4.299), color="#1c1e22", material="塑", smooth=True)
+S.mesh("recep_chair_arm4", "接待转椅", *K.box(0.05, 0.045, 0.27), pos=(-1.743, 0.075, -4.576), rot=288, color="#3a3d42", material="金属")
+S.mesh("recep_chair_caster4", "接待转椅", *K.cylinder(0.055, 0.06), pos=(-1.871, 0, -4.618), color="#1c1e22", material="塑", smooth=True)
+S.mesh("recep_chair_lift", "接待转椅", *K.cylinder(0.05, 0.17), pos=(-1.6, 0.09, -4.53), color="#3a3d42", material="金属", smooth=True)
+S.mesh("recep_chair_sleeve", "接待转椅", *K.cylinder(0.07, 0.08), pos=(-1.6, 0.09, -4.53), color="#1c1e22", material="塑", smooth=True)
+S.mesh("recep_chair_seat", "接待转椅", *K.box(0.5, 0.09, 0.5), pos=(-1.6, 0.47, -4.53), color="#3a4048", material="皮革")
+S.mesh("recep_chair_back", "接待转椅", *K.box(0.48, 0.62, 0.08), pos=(-1.6, 0.82, -4.28), rot=(-6, 0, 0), color="#3a4048", material="皮革")
+S.mesh("recep_chair_armpost_l", "接待转椅", *K.box(0.05, 0.2, 0.06), pos=(-1.905, 0.58, -4.51), color="#3a3d42", material="金属")
+S.mesh("recep_chair_armpost_r", "接待转椅", *K.box(0.05, 0.2, 0.06), pos=(-1.295, 0.58, -4.51), color="#3a3d42", material="金属")
+S.mesh("recep_chair_armpad_l", "接待转椅", *K.box(0.08, 0.04, 0.27), pos=(-1.905, 0.7, -4.52), color="#1c1e22", material="塑")
+S.mesh("recep_chair_armpad_r", "接待转椅", *K.box(0.08, 0.04, 0.27), pos=(-1.295, 0.7, -4.52), color="#1c1e22", material="塑")
+S.mesh("logo_wall", "机构形象墙", *K.box(3.4, 1.4, 0.02), pos=(0.5, 1.8, -4.21), color="#4a7086", material="金属")
+S.mesh("bench", "候诊凳", *K.box(0.5, 0.06, 2), pos=(3.7, 0.42, -9.25), color="#9c8f7f", material="原木")
+S.mesh("bench_back", "候诊凳", *K.box(0.06, 0.4, 2), pos=(3.96, 0.68, -9.25), color="#9c8f7f", material="原木")
+S.mesh("bench_leg1", "候诊凳", *K.box(0.46, 0.42, 0.05), pos=(3.7, 0.21, -8.4), color="#7d7266", material="金属")
+S.mesh("bench_leg2", "候诊凳", *K.box(0.46, 0.42, 0.05), pos=(3.7, 0.21, -9.25), color="#7d7266", material="金属")
+S.mesh("bench_leg3", "候诊凳", *K.box(0.46, 0.42, 0.05), pos=(3.7, 0.21, -10.1), color="#7d7266", material="金属")
+S.mesh("leaflet_stand", "宣传资料架", *K.box(0.4, 1.5, 0.5), pos=(-3.8, 0.75, -6.45), color="#6f7d8c", material="金属")
+S.mesh("water_dispenser", "饮水机", *K.box(0.45, 1.1, 0.45), pos=(3.6, 0.55, -4.85), color="#d8dce0", material="金属")
+S.mesh("water_bottle", "桶装水桶", *K.cylinder(0.3, 0.38), pos=(3.6, 1.1, -4.85), color="#9fc4dc", material="亚克力", smooth=True)
+S.mesh("sky_w_hall_白天", "窗外天光", *K.box(2, 2.6, 0.02), pos=(-4.3, 1.1, -5.05), rot=90, color="#dfe8f0", glow=0.7, material="发光", kind="far")
 
 # ── 灯与机位（每个 Scene 一组）──
-S.lights("053c967372800001", tod="白天", points=[((0.0, 2.85, 0.0), "#ffffff", 1.68), ((0.0, 2.85, -2.6), "#fdfbf4", 1.12)],
-         ambient=("#57534d", 0.3))
-S.camera("053c967372800001", "康复中心-前台", viewpoint="standing", zone="entry", pos=(0.0, 1.55, 2.9),
-         look_at=(0.2, 1.3, -3.0), fov=75.0, note="站在玻璃主门内侧，往前厅里正看接待台与台后形象墙；右侧北墙的门洞通训练大厅，左侧西墙是资料架与落地窗")
+K.lights(S.hexid, "053c967372800001", "白天", points=[((0, 2.85, -7.45), "#ffffff", 1.68), ((0, 2.85, -4.85), "#fdfbf4", 1.12)], ambient=("#57534d", 0.3))
+K.camera(S.hexid, "053c967372800001", "康复中心-前台", pos=(0, 1.55, -10.35), look_at=(0.2, 1.3, -4.45), fov=75, viewpoint="standing", note="站在玻璃主门内侧，往前厅里正看接待台与台后形象墙；右侧北墙的门洞通训练大厅，左侧西墙是资料架与落地窗")

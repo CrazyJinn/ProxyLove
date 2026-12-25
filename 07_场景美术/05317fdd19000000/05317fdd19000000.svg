@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -4.05 10.05 8.05">
+  <g id="plan">
+    <g class="floor" data-level="1" data-height="2.6">
+      <rect id="05319467c6c00002" class="room" data-spot="05319467c6c00002" data-name="小酒馆-吧台区" data-height="2.9" data-wall="#4a3b32:木质墙板" data-floor="#5b4636:原木" x="0" y="-3" width="8" height="6"/>
+      <line class="door" id="door" data-name="入户门" x1="5.1" y1="-3.05" x2="6.1" y2="-3.05"/>
+      <line class="window" id="win_east" data-name="临街窗" data-height="1.2" x1="8.05" y1="-1.77" x2="8.05" y2="-0.57"/>
+    </g>
+  </g>
+  <g id="overlay"/>
+</svg>

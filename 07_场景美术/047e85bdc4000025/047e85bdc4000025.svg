@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -11 22 22">
+  <g id="plan">
+    <g class="floor" data-level="1" data-height="2.6">
+      <rect id="05179be0ef000015" class="room open" data-spot="05179be0ef000015" data-name="马路-路口" data-kind="open" data-height="6" data-floor="#2a2c30:沥青" x="0" y="-10" width="20" height="20"/>
+    </g>
+  </g>
+  <g id="overlay"/>
+</svg>
