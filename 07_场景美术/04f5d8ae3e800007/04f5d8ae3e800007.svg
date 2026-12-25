@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -10 130 20">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -10 130 29">
   <g id="plan">
     <g class="floor" data-level="1" data-height="2.6">
-      <rect id="05319467c6c00008" class="room open" data-spot="05319467c6c00008" data-name="登山步道-全线" data-kind="open" data-height="7" data-floor="#6f7d5e:混凝土" x="0" y="-9" width="14" height="18"/>
-      <rect id="053d0e7275400000" class="room open" data-spot="053d0e7275400000" data-name="登山步道-山顶" data-kind="open" data-height="7" data-floor="#7a8a96:混凝土" data-ground="-4" x="114" y="-7" width="14" height="14"/>
-    </g>
+      <rect id="05319467c6c00008" class="room open" data-spot="05319467c6c00008" data-name="登山步道-全线" data-kind="open" data-height="7" data-floor="#6f7d5e:混凝土" x="0" y="-9" width="24" height="27" />
+      <rect id="053d0e7275400000" class="room open" data-spot="053d0e7275400000" data-name="登山步道-山顶" data-kind="open" data-height="7" data-floor="#7a8a96:混凝土" data-ground="-4" x="114" y="-7" width="14" height="14.6" />
+    <rect id="zone_forest" class="zone" data-name="林间坡地" data-type="lawn" data-spot="05319467c6c00008" x="0.5" y="-8.5" width="23" height="26" /><rect id="zone_steps" class="zone" data-name="登山石阶" data-type="path" data-spot="05319467c6c00008" data-floor="#8c877d:石阶" x="5.5" y="-5.5" width="3" height="12.5" /><rect id="zone_deck2" class="zone" data-name="半山观景台" data-type="plaza" data-spot="05319467c6c00008" data-floor="#7a5a3a:木平台" x="8.7" y="-2.2" width="5" height="6.5" /><rect id="zone_top" class="zone" data-name="山顶岩体" data-type="lawn" data-spot="053d0e7275400000" data-floor="#6f6a62:岩石" x="114" y="4.2" width="14" height="3.4" /><rect id="zone_top_steps" class="zone" data-name="登顶石阶" data-type="path" data-spot="053d0e7275400000" data-floor="#8c877d:石阶" x="119.5" y="-4.5" width="3" height="2.5" /><rect id="zone_top_deck" class="zone" data-name="山顶平台" data-type="plaza" data-spot="053d0e7275400000" data-floor="#9a978f:混凝土" x="116.8" y="-2.2" width="8.4" height="6.4" /></g>
   </g>
-  <g id="overlay"/>
+  <g id="overlay" />
 </svg>

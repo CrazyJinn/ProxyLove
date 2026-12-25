@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -4.05 10 8.1">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10.2 -7.05 23.4 11.1">
   <g id="plan">
     <g class="floor" data-level="1" data-height="2.6">
-      <rect id="052b27f615400000" class="room" data-spot="052b27f615400000" data-name="火锅店-火锅店" data-height="2.9" data-wall="#a89684:瓷砖" data-floor="#5c554c:瓷砖" x="0" y="-3" width="8" height="6"/>
-      <line class="door" id="door" data-name="入户门" data-height="2" x1="5.83" y1="-3.05" x2="6.83" y2="-3.05"/>
-      <line class="window" id="w1" data-name="窗" data-height="1.6" x1="3.67" y1="3.05" x2="6.07" y2="3.05"/>
-    </g>
+      <rect id="052b27f615400000" class="room" data-spot="052b27f615400000" data-name="火锅店-火锅店" data-height="2.9" data-wall="#a89684:瓷砖" data-floor="#5c554c:瓷砖" x="-5" y="-6" width="13" height="9" />
+      <line class="door" id="door" data-name="入户门" data-height="2" x1="5.83" y1="-6.05" x2="6.83" y2="-6.05" />
+      <line class="window" id="w1" data-name="窗" data-height="1.6" x1="3.67" y1="3.05" x2="6.07" y2="3.05" />
+    <rect id="hp_kitchen" class="room" data-name="后厨" data-wall="#a89684:瓷砖" data-floor="#5c554c:瓷砖" x="8.2" y="-3" width="4" height="6" /><rect id="hp_wc" class="room" data-name="卫生间" data-wall="#a89684:瓷砖" data-floor="#b7bcc0:瓷砖" x="-9.2" y="-0.4" width="4" height="3.4" /><line id="hp_d_kitchen" class="door" data-name="后厨门" data-height="2" x1="8.1" y1="-1" x2="8.1" y2="0" /><line id="hp_d_wc" class="door" data-name="卫生间门" data-height="1.95" x1="-5.1" y1="1" x2="-5.1" y2="1.9" /></g>
   </g>
-  <g id="overlay"/>
+  <g id="overlay" />
 </svg>

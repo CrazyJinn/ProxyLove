@@ -1,16 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-7 -23.9 24.2 30.9">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-7.2 -23.9 24.4 30.9">
   <g id="plan">
     <g class="floor" data-level="1" data-height="2.6">
-      <rect id="052b10c082800000" class="room" data-spot="052b10c082800000" data-name="康复中心-训练大厅" data-height="3" data-wall="#e8eae6:乳胶漆" data-floor="#b4bcc0:浅灰塑胶" x="-6" y="-4" width="12" height="8"/>
-      <rect id="053c967372800000" class="room" data-spot="053c967372800000" data-name="康复中心-前台" data-height="3.2" data-wall="#e8eae6:乳胶漆" data-floor="#b4bcc0:浅灰塑胶" x="-4" y="-10.7" width="8" height="6.5"/>
-      <rect id="05369c274b000000" class="room open" data-spot="05369c274b000000" data-name="康复中心-门口" data-kind="open" data-height="6" data-floor="#b9b4ac:混凝土" data-ground="-0.04" x="-5" y="-22.9" width="10" height="12"/>
-      <rect id="054594ee89c00000" class="room open" data-spot="054594ee89c00000" data-name="康复中心-花园" data-kind="open" data-height="6" data-floor="#8aa36f:草坪" data-ground="-0.02" x="6.2" y="-6" width="10" height="12"/>
-      <line class="window" id="w1" data-name="北窗" data-height="1.8" data-sill="0.7" x1="-5.5" y1="4.05" x2="-3.7" y2="4.05"/>
-      <line class="window" id="w_hall" data-name="西窗" data-height="2.2" data-sill="0" x1="-4.05" y1="-5.6" x2="-4.05" y2="-4.5"/>
-      <line class="door" id="door" data-name="大厅门" data-height="2.2" x1="1.1" y1="-4.05" x2="2.9" y2="-4.05"/>
-      <line class="door" id="door_entry" data-name="玻璃主门" data-height="2.3" x1="-1.3" y1="-10.75" x2="1.3" y2="-10.75"/>
-      <line class="door" id="door_garden" data-name="花园玻璃门" data-height="2.3" x1="6.05" y1="1.5" x2="6.05" y2="3.7"/>
-    </g>
+      <rect id="052b10c082800000" class="room" data-spot="052b10c082800000" data-name="康复中心-训练大厅" data-height="3" data-wall="#e8eae6:乳胶漆" data-floor="#b4bcc0:浅灰塑胶" x="-6" y="-4" width="12" height="8" />
+      <rect id="053c967372800000" class="room" data-spot="053c967372800000" data-name="康复中心-前台" data-height="3.2" data-wall="#e8eae6:乳胶漆" data-floor="#b4bcc0:浅灰塑胶" x="-4" y="-10.7" width="8" height="6.5" />
+      <rect id="05369c274b000000" class="room open" data-spot="05369c274b000000" data-name="康复中心-门口" data-kind="open" data-height="6" data-floor="#b9b4ac:混凝土" data-ground="-0.04" x="-5" y="-22.9" width="10" height="12" />
+      <rect id="054594ee89c00000" class="room open" data-spot="054594ee89c00000" data-name="康复中心-花园" data-kind="open" data-height="6" data-floor="#8aa36f:草坪" data-ground="-0.02" x="6.2" y="-6" width="10" height="12" />
+      <line class="window" id="w1" data-name="北窗" data-height="1.8" data-sill="0.7" x1="-5.5" y1="4.05" x2="-3.7" y2="4.05" />
+      <line class="window" id="w_hall" data-name="西窗" data-height="2.2" data-sill="0" x1="-4.05" y1="-5.6" x2="-4.05" y2="-4.5" />
+      <line class="door" id="door" data-name="大厅门" data-height="2.2" x1="1.1" y1="-4.05" x2="2.9" y2="-4.05" />
+      <line class="door" id="door_entry" data-name="玻璃主门" data-height="2.3" x1="-1.3" y1="-10.75" x2="1.3" y2="-10.75" />
+      <line class="door" id="door_garden" data-name="花园玻璃门" data-height="2.3" x1="6.05" y1="1.5" x2="6.05" y2="3.7" />
+    <rect id="kf_wc" class="room" data-name="卫生间" data-wall="#e8eae6:乳胶漆" data-floor="#b7bcc0:瓷砖" x="-6.2" y="-10.7" width="2" height="2.2" /><rect id="kf_locker" class="room" data-name="更衣室" data-wall="#e8eae6:乳胶漆" data-floor="#b4bcc0:浅灰塑胶" x="-6.2" y="-8.3" width="2" height="2.2" /><line id="kf_d_wc" class="door" data-name="卫生间门" data-height="1.95" x1="-4.1" y1="-10" x2="-4.1" y2="-9.2" /><line id="kf_d_locker" class="door" data-name="更衣室门" data-height="1.95" x1="-4.1" y1="-7.6" x2="-4.1" y2="-6.8" /></g>
   </g>
-  <g id="overlay"/>
+  <g id="overlay" />
 </svg>

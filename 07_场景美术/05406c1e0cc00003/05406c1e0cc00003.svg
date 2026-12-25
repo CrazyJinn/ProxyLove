@@ -1,12 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -16.2 20.6 20.2">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-7.4 -19.2 24 23.2">
   <g id="plan">
     <g class="floor" data-level="1" data-height="2.6">
-      <rect id="0540eb5467400000" class="room" data-spot="0540eb5467400000" data-name="网咖-训练区" data-height="3" data-wall="#565b63:乳胶漆" data-floor="#3d4046:瓷砖" x="0" y="-3" width="8" height="6" />
-      <rect id="055632ae79400000" class="room open" data-spot="055632ae79400000" data-name="网咖-门口" data-kind="open" data-height="5" data-floor="#5c6066:混凝土" x="-3" y="-15.2" width="14" height="12" data-ground="-0.02" />
+      <rect id="0540eb5467400000" class="room" data-spot="0540eb5467400000" data-name="网咖-训练区" data-height="3" data-wall="#565b63:乳胶漆" data-floor="#3d4046:瓷砖" x="-4" y="-6" width="12" height="9" />
+      <rect id="055632ae79400000" class="room open" data-spot="055632ae79400000" data-name="网咖-门口" data-kind="open" data-height="5" data-floor="#5c6066:混凝土" x="-5" y="-18.2" width="16" height="12" data-ground="-0.02" />
       <rect id="0567042c0f000003" class="room" data-spot="0567042c0f000003" data-name="网咖-住宿区" data-height="2.8" data-wall="#7d7a74:乳胶漆" data-floor="#4a4a4c:瓷砖" x="8.2" y="-2.3" width="7.4" height="4.6" />
-      <line class="door" id="door" data-name="训练区大门" x1="5.36" y1="-3.05" x2="6.96" y2="-3.05" />
+      <line class="door" id="door" data-name="训练区大门" x1="5.36" y1="-6.05" x2="6.96" y2="-6.05" />
       <line class="door" id="d_train_dorm" data-name="训练区通往住宿区内门" x1="8.05" y1="-2.1" x2="8.05" y2="-1.2" />
-    </g>
+    <rect id="wk_wc" class="room" data-name="卫生间" data-wall="#565b63:乳胶漆" data-floor="#b7bcc0:瓷砖" x="-6.4" y="-1.2" width="2.2" height="2.4" /><rect id="wk_server" class="room" data-name="机房" data-wall="#565b63:乳胶漆" data-floor="#3d4046:瓷砖" x="-6.4" y="1.4" width="2.2" height="1.6" /><line id="wk_d_wc" class="door" data-name="卫生间门" data-height="1.95" x1="-4.1" y1="-0.6" x2="-4.1" y2="0.3" /><line id="wk_d_server" class="door" data-name="机房门" data-height="1.95" x1="-4.1" y1="1.8" x2="-4.1" y2="2.6" /></g>
   </g>
   <g id="overlay" />
 </svg>

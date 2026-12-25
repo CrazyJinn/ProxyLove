@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -4.05 10 8.1">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6.8 -5.55 19 9.6">
   <g id="plan">
     <g class="floor" data-level="1" data-height="2.6">
-      <rect id="05179be0ef000019" class="room" data-spot="05179be0ef000019" data-name="连锁咖啡店-座位区" data-height="2.9" data-wall="#e8e2d8:漆" data-floor="#9c8e7e:浅木复合地板" x="0" y="-3" width="8" height="6"/>
-      <line class="door" id="door" data-name="入户门" data-height="2" x1="6.405" y1="-3.05" x2="7.355" y2="-3.05"/>
-      <line class="window" id="w1" data-name="窗" data-height="2.2" data-sill="0.6" x1="2.4" y1="3.05" x2="5.6" y2="3.05"/>
-    </g>
+      <rect id="05179be0ef000019" class="room" data-spot="05179be0ef000019" data-name="连锁咖啡店-座位区" data-height="2.9" data-wall="#e8e2d8:漆" data-floor="#9c8e7e:浅木复合地板" x="-3" y="-4.5" width="11" height="7.5" />
+      <line class="door" id="door" data-name="入户门" data-height="2" x1="6.405" y1="-4.55" x2="7.355" y2="-4.55" />
+      <line class="window" id="w1" data-name="窗" data-height="2.2" data-sill="0.6" x1="2.4" y1="3.05" x2="5.6" y2="3.05" />
+    <rect id="ls_back" class="room" data-name="后场" data-wall="#e8e2d8:漆" data-floor="#9c8e7e:浅木复合地板" x="8.2" y="0.2" width="3" height="2.8" /><rect id="ls_wc" class="room" data-name="卫生间" data-wall="#e8e2d8:漆" data-floor="#b7bcc0:瓷砖" x="-5.8" y="0.2" width="2.6" height="2.8" /><line id="ls_d_back" class="door" data-name="后场门" data-height="2" x1="8.1" y1="1" x2="8.1" y2="1.8" /><line id="ls_d_wc" class="door" data-name="卫生间门" data-height="1.95" x1="-3.1" y1="1" x2="-3.1" y2="1.9" /></g>
   </g>
-  <g id="overlay"/>
+  <g id="overlay" />
 </svg>

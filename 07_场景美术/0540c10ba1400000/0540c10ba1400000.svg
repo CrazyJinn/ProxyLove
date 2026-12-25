@@ -1,13 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -4.05 16 18.25">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -6.05 18.7 20.25">
   <g id="plan">
     <g class="floor" data-level="1" data-height="2.6">
-      <rect id="0540e48376400000" class="room" data-spot="0540e48376400000" data-name="美术馆-门厅" data-height="4.2" data-wall="#e8e6e0:乳胶漆" data-floor="#c9c5bd:瓷砖" x="-4" y="-3" width="8" height="6" />
+      <rect id="0540e48376400000" class="room" data-spot="0540e48376400000" data-name="美术馆-门厅" data-height="4.2" data-wall="#e8e6e0:乳胶漆" data-floor="#c9c5bd:瓷砖" x="-7" y="-5" width="14" height="8" />
       <rect id="0540e48376400001" class="room" data-spot="0540e48376400001" data-name="美术馆-展厅" data-height="4.5" data-wall="#eae8e2:乳胶漆" data-floor="#b7b2a8:瓷砖" x="-7" y="3.2" width="14" height="10" />
-      <line class="door" id="door" data-name="入户门" data-height="2.6" data-panel="#a8c0d0:玻璃" x1="-1.2" y1="-3.05" x2="1.2" y2="-3.05" />
-      <line class="window" id="win_left" data-name="窗" data-height="3" data-sill="0.6" x1="-3.95" y1="-3.05" x2="-1.25" y2="-3.05" />
-      <line class="window" id="win_right" data-name="窗" data-height="3" data-sill="0.6" x1="1.25" y1="-3.05" x2="3.95" y2="-3.05" />
+      <line class="door" id="door" data-name="入户门" data-height="2.6" data-panel="#a8c0d0:玻璃" x1="-1.2" y1="-5.05" x2="1.2" y2="-5.05" />
+      <line class="window" id="win_left" data-name="窗" data-height="3" data-sill="0.6" x1="-3.95" y1="-5.05" x2="-1.25" y2="-5.05" />
+      <line class="window" id="win_right" data-name="窗" data-height="3" data-sill="0.6" x1="1.25" y1="-5.05" x2="3.95" y2="-5.05" />
       <line class="door" id="passage_hall" data-name="展厅入口" data-height="2.6" x1="-1.1" y1="3.05" x2="1.1" y2="3.05" />
-    </g>
+    <rect id="ms_wc" class="room" data-name="卫生间" data-wall="#e8e6e0:乳胶漆" data-floor="#b7bcc0:瓷砖" x="7.2" y="-3" width="2.5" height="3" /><line id="ms_d_wc" class="door" data-name="卫生间门" data-height="1.95" x1="7.1" y1="-2" x2="7.1" y2="-1.2" /></g>
   </g>
   <g id="overlay" />
 </svg>

@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -2.8 6.5 5.6">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1.5 -4.3 7.5 7.1">
   <g id="plan">
     <g class="floor" data-level="1" data-height="2.6">
-      <rect id="05179be0ef000017" class="room" data-spot="05179be0ef000017" data-name="酒店-客房" data-height="2.8" data-wall="#cfc8bf:乳胶漆" data-floor="#8a7a66:地毯" x="0" y="-1.75" width="4.5" height="3.5"/>
-      <line class="door" id="door" data-name="入户门" data-height="1.95" x1="2.425" y1="-1.8" x2="3.275" y2="-1.8"/>
-      <line class="window" id="w1" data-name="窗" data-height="1.7" data-sill="0.65" x1="1.3" y1="1.8" x2="3.2" y2="1.8"/>
-    </g>
+      <rect id="05179be0ef000017" class="room" data-spot="05179be0ef000017" data-name="酒店-客房" data-height="2.8" data-wall="#cfc8bf:乳胶漆" data-floor="#8a7a66:地毯" x="0" y="-1.75" width="4.5" height="3.5" />
+      <line class="door" id="door" data-name="入户门" data-height="1.95" x1="2.425" y1="-1.8" x2="3.275" y2="-1.8" />
+      <line class="window" id="w1" data-name="窗" data-height="1.7" data-sill="0.65" x1="1.3" y1="1.8" x2="3.2" y2="1.8" />
+    <rect id="ht_corridor" class="room" data-kind="corridor" data-name="客房走廊" data-wall="#cfc8bf:乳胶漆" data-floor="#8a7a66:地毯" x="-0.5" y="-3.3" width="5.5" height="1.35" /></g>
   </g>
-  <g id="overlay"/>
+  <g id="overlay" />
 </svg>

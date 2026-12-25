@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -6.05 16 12.05">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -6.05 16 15.25">
   <g id="plan">
     <g class="floor" data-level="1" data-height="2.6">
-      <rect id="05319467c6c00000" class="room" data-spot="05319467c6c00000" data-name="超市-店内" data-height="3.4" data-wall="#dcdcd4:乳胶漆" data-floor="#b0b6ba:瓷砖" x="0" y="-5" width="14" height="10"/>
-      <line class="door" id="door" data-name="入口门" data-height="2.4" x1="7.8" y1="-5.05" x2="9.4" y2="-5.05"/>
-      <line class="window" id="win_front" data-name="临街窗" data-height="2" data-sill="0.8" x1="1.3" y1="-5.05" x2="6.3" y2="-5.05"/>
-    </g>
+      <rect id="05319467c6c00000" class="room" data-spot="05319467c6c00000" data-name="超市-店内" data-height="3.4" data-wall="#dcdcd4:乳胶漆" data-floor="#b0b6ba:瓷砖" x="0" y="-5" width="14" height="10" />
+      <line class="door" id="door" data-name="入口门" data-height="2.4" x1="7.8" y1="-5.05" x2="9.4" y2="-5.05" />
+      <line class="window" id="win_front" data-name="临街窗" data-height="2" data-sill="0.8" x1="1.3" y1="-5.05" x2="6.3" y2="-5.05" />
+    <rect id="ck_stock" class="room" data-name="仓库" data-wall="#dcdcd4:乳胶漆" data-floor="#b0b6ba:瓷砖" x="10" y="5.2" width="4" height="3" /><line id="ck_d_stock" class="door" data-name="仓库门" data-height="2" x1="11" y1="5.1" x2="12" y2="5.1" /></g>
   </g>
-  <g id="overlay"/>
+  <g id="overlay" />
 </svg>

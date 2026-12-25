@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -26.2 31.2 39.2">
   <g id="plan">
     <g class="floor" data-level="1" data-height="2.6">
-      <rect id="05319467c6c00006" class="room" data-spot="05319467c6c00006" data-name="漫展会场-展厅区" data-height="8" data-wall="#cfd2d6:乳胶漆" data-floor="#8f9296:瓷砖" x="0" y="-7" width="10" height="14"/>
-      <rect id="0536a8f275c00018" class="room open" data-spot="0536a8f275c00018" data-name="漫展会场-入口区" data-kind="open" data-height="9" data-floor="#85898f:花岗岩" x="-3" y="-25.2" width="16" height="18"/>
-      <rect id="053c78a279400000" class="room" data-spot="053c78a279400000" data-name="漫展会场-舞台区" data-height="9" data-wall="#2e3338:金属" data-floor="#3c4046:混凝土" x="10.2" y="-6" width="16" height="18"/>
-      <line class="door" id="hall_gate" data-name="展馆正门" data-height="4" x1="2.5" y1="-7.05" x2="7.5" y2="-7.05"/>
-      <line class="door" id="hall_stage" data-name="展厅通舞台区开口" data-height="3" x1="10.05" y1="-0.5" x2="10.05" y2="1"/>
-    </g>
+      <rect id="05319467c6c00006" class="room" data-spot="05319467c6c00006" data-name="漫展会场-展厅区" data-height="8" data-wall="#cfd2d6:乳胶漆" data-floor="#8f9296:瓷砖" x="0" y="-7" width="10" height="14" />
+      <rect id="0536a8f275c00018" class="room open" data-spot="0536a8f275c00018" data-name="漫展会场-入口区" data-kind="open" data-height="9" data-floor="#85898f:花岗岩" x="-3" y="-25.2" width="16" height="18" />
+      <rect id="053c78a279400000" class="room" data-spot="053c78a279400000" data-name="漫展会场-舞台区" data-height="9" data-wall="#2e3338:金属" data-floor="#3c4046:混凝土" x="10.2" y="-6" width="16" height="18" />
+      <line class="door" id="hall_gate" data-name="展馆正门" data-height="4" x1="2.5" y1="-7.05" x2="7.5" y2="-7.05" />
+      <line class="door" id="hall_stage" data-name="展厅通舞台区开口" data-height="3" x1="10.05" y1="-0.5" x2="10.05" y2="1" />
+    <rect id="mz_wc" class="room" data-name="卫生间" data-wall="#cfd2d6:乳胶漆" data-floor="#b7bcc0:瓷砖" x="-2.2" y="-5" width="2" height="3" /><line id="mz_d_wc" class="door" data-name="卫生间门" data-height="1.95" x1="-0.1" y1="-4" x2="-0.1" y2="-3.2" /></g>
   </g>
-  <g id="overlay"/>
+  <g id="overlay" />
 </svg>

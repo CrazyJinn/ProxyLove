@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -4.05 10 8.1">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5.1 -5.05 18.3 9.1">
   <g id="plan">
     <g class="floor" data-level="1" data-height="2.6">
-      <rect id="05179be0ef000003" class="room" data-spot="05179be0ef000003" data-name="服装店-未细分" data-height="2.9" data-wall="#ded8ce:漆" data-floor="#8f8578:浅灰瓷砖" x="0" y="-3" width="8" height="6"/>
-      <line class="door" id="door" data-name="入户门" data-height="2" x1="4.99" y1="-3.05" x2="5.89" y2="-3.05"/>
-      <line class="window" id="w1" data-name="橱窗" data-height="1.8" data-sill="0.7" x1="2.24" y1="3.05" x2="3.84" y2="3.05"/>
-    </g>
+      <rect id="05179be0ef000003" class="room" data-spot="05179be0ef000003" data-name="服装店-未细分" data-height="2.9" data-wall="#ded8ce:漆" data-floor="#8f8578:浅灰瓷砖" x="-1" y="-4" width="10" height="7" />
+      <line class="door" id="door" data-name="入户门" data-height="2" x1="4.99" y1="-4.05" x2="5.89" y2="-4.05" />
+      <line class="window" id="w1" data-name="橱窗" data-height="1.8" data-sill="0.7" x1="2.24" y1="3.05" x2="3.84" y2="3.05" />
+    <rect id="fz_stock" class="room" data-name="仓库" data-wall="#ded8ce:漆" data-floor="#8f8578:浅灰瓷砖" x="9.2" y="0.2" width="3" height="2.8" /><rect id="fz_wc" class="room" data-name="卫生间" data-wall="#ded8ce:漆" data-floor="#b7bcc0:瓷砖" x="-4.1" y="0.2" width="2.9" height="2.8" /><line id="fz_d_stock" class="door" data-name="仓库门" data-height="2" x1="9.1" y1="1" x2="9.1" y2="1.8" /><line id="fz_d_wc" class="door" data-name="卫生间门" data-height="1.95" x1="-1.1" y1="1" x2="-1.1" y2="1.9" /></g>
   </g>
-  <g id="overlay"/>
+  <g id="overlay" />
 </svg>

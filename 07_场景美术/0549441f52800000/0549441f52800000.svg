@@ -1,12 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3.3 -5.4 6.6 8.2">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-7.95 -5.4 13.9 8.2">
   <g id="plan">
     <g class="floor" data-level="1" data-height="2.6">
-      <rect id="0549ef349b400000" class="room" data-spot="0549ef349b400000" data-name="苏晓禾家-客厅" data-height="2.8" data-wall="#e8e4dc:乳胶漆" data-floor="#c9a87c:原木地板" x="-2.3" y="-1.75" width="4.6" height="3.5"/>
-      <rect id="0556573b7b400000" class="room" data-spot="0556573b7b400000" data-name="苏晓禾家-门厅" data-height="2.8" data-wall="#e8e4dc:乳胶漆" data-floor="#c9a87c:原木地板" x="-0.75" y="-4.35" width="2.2" height="2.4"/>
-      <line class="door" id="passage" data-name="客厅敞口" data-height="2.2" x1="-0.25" y1="-1.9" x2="0.95" y2="-1.9"/>
-      <line class="door" id="entry_door" data-name="入户门" data-height="2.05" data-panel="#7c6a58:木" x1="-0.125" y1="-4.4" x2="0.825" y2="-4.4"/>
-      <line class="window" id="w1" data-name="北窗" data-height="1.6" data-sill="0.8" x1="-1.2" y1="1.8" x2="0.6" y2="1.8"/>
-    </g>
+      <rect id="0549ef349b400000" class="room" data-spot="0549ef349b400000" data-name="苏晓禾家-客厅" data-height="2.8" data-wall="#e8e4dc:乳胶漆" data-floor="#c9a87c:原木地板" x="-2.3" y="-1.75" width="4.6" height="3.5" />
+      <rect id="0556573b7b400000" class="room" data-spot="0556573b7b400000" data-name="苏晓禾家-门厅" data-height="2.8" data-wall="#e8e4dc:乳胶漆" data-floor="#c9a87c:原木地板" x="-0.75" y="-4.35" width="2.2" height="2.4" />
+      <line class="door" id="passage" data-name="客厅敞口" data-height="2.2" x1="-0.25" y1="-1.9" x2="0.95" y2="-1.9" />
+      <line class="door" id="entry_door" data-name="入户门" data-height="2.05" data-panel="#7c6a58:木" x1="-0.125" y1="-4.4" x2="0.825" y2="-4.4" />
+      <line class="window" id="w1" data-name="北窗" data-height="1.6" data-sill="0.8" x1="-1.2" y1="1.8" x2="0.6" y2="1.8" />
+    <rect id="su_bed" class="room" data-name="卧室" data-wall="#e8e4dc:乳胶漆" data-floor="#c9a87c:原木地板" x="-6.9" y="-1.75" width="4.4" height="3.5" /><rect id="su_kitchen" class="room" data-name="厨房" data-wall="#e8e4dc:乳胶漆" data-floor="#c9a87c:原木地板" x="2.5" y="-1.75" width="2.4" height="1.65" /><rect id="su_wc" class="room" data-name="卫生间" data-wall="#e8e4dc:乳胶漆" data-floor="#b7bcc0:瓷砖" x="2.5" y="0.1" width="2.4" height="1.65" /><line id="su_d_bed" class="door" data-name="卧室门" data-height="2" x1="-2.4" y1="-0.6" x2="-2.4" y2="0.3" /><line id="su_d_kitchen" class="door" data-name="厨房敞口" data-height="2.1" x1="2.4" y1="-1" x2="2.4" y2="0" /><line id="su_d_wc" class="door" data-name="卫生间门" data-height="1.95" x1="2.4" y1="0.4" x2="2.4" y2="1.2" /><line id="su_w_bed" class="window" data-name="卧室窗" data-height="1.5" data-sill="0.8" x1="-6.95" y1="-1" x2="-6.95" y2="1" /><line id="su_w_kitchen" class="window" data-name="厨房窗" data-height="1" data-sill="1.4" x1="4.95" y1="-1.2" x2="4.95" y2="-0.4" /></g>
   </g>
-  <g id="overlay"/>
+  <g id="overlay" />
 </svg>

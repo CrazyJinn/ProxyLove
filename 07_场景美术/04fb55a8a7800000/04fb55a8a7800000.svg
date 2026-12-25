@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1.05 -4.05 10.05 8.05">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3.05 -5.55 14.25 9.55">
   <g id="plan">
     <g class="floor" data-level="1" data-height="2.6">
-      <rect id="05179be0ef000018" class="room" data-spot="05179be0ef000018" data-name="理发店-剪发区" data-height="2.7" data-wall="#3d3a36:漆" data-floor="#55524e:黑白格瓷砖" x="0" y="-3" width="8" height="6"/>
-      <line class="door" id="door" data-name="入户门" data-height="2" x1="2.03" y1="-3.05" x2="2.93" y2="-3.05"/>
-      <line class="window" id="w1" data-name="临街窗" data-height="1.4" data-sill="0.8" x1="-0.05" y1="-1.5" x2="-0.05" y2="0"/>
-    </g>
+      <rect id="05179be0ef000018" class="room" data-spot="05179be0ef000018" data-name="理发店-剪发区" data-height="2.7" data-wall="#3d3a36:漆" data-floor="#55524e:黑白格瓷砖" x="-2" y="-4.5" width="10" height="7.5" />
+      <line class="door" id="door" data-name="入户门" data-height="2" x1="2.03" y1="-4.55" x2="2.93" y2="-4.55" />
+      <line class="window" id="w1" data-name="临街窗" data-height="1.4" data-sill="0.8" x1="-2.05" y1="-1.5" x2="-2.05" y2="0" />
+    <rect id="lf_wc" class="room" data-name="卫生间" data-wall="#3d3a36:漆" data-floor="#b7bcc0:瓷砖" x="8.2" y="0.2" width="2" height="2.8" /><line id="lf_d_wc" class="door" data-name="卫生间门" data-height="1.95" x1="8.1" y1="1" x2="8.1" y2="1.9" /></g>
   </g>
-  <g id="overlay"/>
+  <g id="overlay" />
 </svg>

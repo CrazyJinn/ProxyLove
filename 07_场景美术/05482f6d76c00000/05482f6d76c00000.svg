@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -7 18 14">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2.5 -7 20.5 15">
   <g id="plan">
     <g class="floor" data-level="1" data-height="2.6">
-      <rect id="0553f0cdb4c00000" class="room open" data-spot="0553f0cdb4c00000" data-name="菜市场-水产蔬菜摊区" data-kind="open" data-height="6" data-floor="#a4aaa6:混凝土" x="0" y="-6" width="16" height="12"/>
-    </g>
+      <rect id="0553f0cdb4c00000" class="room open" data-spot="0553f0cdb4c00000" data-name="菜市场-水产蔬菜摊区" data-kind="open" data-height="6" data-floor="#a4aaa6:混凝土" x="-1.5" y="-6" width="18.5" height="13" />
+    <rect id="zone_aisle" class="zone" data-name="摊前过道" data-type="path" data-spot="0553f0cdb4c00000" data-floor="#8a8d90:湿水泥" x="-1.5" y="-6" width="18.5" height="4.5" /><rect id="zone_stall_w" class="zone" data-name="邻摊·西" data-type="booth" data-spot="0553f0cdb4c00000" data-h="2.4" x="-0.25" y="2.5" width="2.5" height="3" /><rect id="zone_stall_fish" class="zone" data-name="水产摊" data-type="booth" data-spot="0553f0cdb4c00000" data-h="2.4" x="2.5" y="2.5" width="5" height="3" /><rect id="zone_stall_veg" class="zone" data-name="蔬菜摊" data-type="booth" data-spot="0553f0cdb4c00000" data-h="2.4" x="8.9" y="2.5" width="4.7" height="3" /><rect id="zone_stall_e" class="zone" data-name="邻摊·东" data-type="booth" data-spot="0553f0cdb4c00000" data-h="2.4" x="13.8" y="2.5" width="2.45" height="3" /><rect id="zone_shelf" class="zone" data-name="对排的邻摊货架" data-type="booth" data-spot="0553f0cdb4c00000" data-h="2" x="0.1" y="5.9" width="15.8" height="0.6" /></g>
   </g>
-  <g id="overlay"/>
+  <g id="overlay" />
 </svg>

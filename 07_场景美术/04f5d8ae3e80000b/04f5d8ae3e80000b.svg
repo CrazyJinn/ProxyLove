@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -7 16 14">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1 -8.5 15.5 17">
   <g id="plan">
     <g class="floor" data-level="1" data-height="2.6">
-      <rect id="05319467c6c00004" class="room open" data-spot="05319467c6c00004" data-name="路边摊-夜市摊区" data-kind="open" data-height="6" data-floor="#26282e:沥青" x="0" y="-6" width="14" height="12"/>
-    </g>
+      <rect id="05319467c6c00004" class="room open" data-spot="05319467c6c00004" data-name="路边摊-夜市摊区" data-kind="open" data-height="6" data-floor="#26282e:沥青" x="2" y="-7.5" width="13.5" height="15" />
+    <rect id="zone_walk3" class="zone" data-name="人行道" data-type="path" data-spot="05319467c6c00004" data-floor="#9a978f:混凝土" x="2" y="-7.5" width="11.5" height="14" /><rect id="zone_stall" class="zone" data-name="烧烤摊棚" data-type="booth" data-spot="05319467c6c00004" data-h="2.6" x="4.5" y="3.3" width="5" height="2" /><rect id="zone_stall_seat" class="zone" data-name="摊前桌凳区" data-type="plaza" data-spot="05319467c6c00004" x="4.5" y="0.9" width="5" height="1.6" /><rect id="zone_lamp" class="zone" data-name="路灯" data-type="service" data-spot="05319467c6c00004" data-h="6" x="11.2" y="-2.1" width="0.5" height="0.6" /><rect id="zone_shop_e" class="zone" data-name="沿街店面·东侧" data-type="building" data-spot="05319467c6c00004" data-h="12" x="13.5" y="-6.2" width="2" height="8.4" /><rect id="zone_shop_n" class="zone" data-name="沿街店面·北侧" data-type="building" data-spot="05319467c6c00004" data-h="12" x="2" y="6.4" width="11.5" height="1.1" /></g>
   </g>
-  <g id="overlay"/>
+  <g id="overlay" />
 </svg>

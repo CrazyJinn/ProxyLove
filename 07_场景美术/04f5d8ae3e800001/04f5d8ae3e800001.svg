@@ -1,13 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2.8 -3.65 5.65 7.9">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -5.4 9.1 9.65">
   <g id="plan">
     <g class="floor" data-level="1" data-height="2.6">
-      <rect id="052300baa9800001" class="room" data-spot="052300baa9800001" data-name="门厅" data-wall="#8a9484:漆" data-floor="#6b5f52:原木地板" x="-1.8" y="-2.6" width="3.6" height="2.6"/>
-      <rect id="052300baa9800000" class="room" data-spot="052300baa9800000" data-name="卧室" data-wall="#8a9484:漆" data-floor="#6b5f52:原木地板" x="-1.8" y="0.2" width="3.6" height="3"/>
-      <line class="door" id="inner_door" data-name="卧室内门" data-height="1.95" x1="-0.025" y1="0.05" x2="0.825" y2="0.05"/>
-      <line class="door" id="entry_door" data-name="入户门" data-height="1.95" data-panel="#7c8794:金属" x1="-1.425" y1="-2.65" x2="-0.575" y2="-2.65"/>
-      <line class="window" id="w_bed" data-name="卧室旧窗" data-sill="0.8" x1="-0.6" y1="3.25" x2="0.6" y2="3.25"/>
-      <line class="window" id="w_hall" data-name="厨房小窗" data-height="0.5" data-sill="1.35" x1="1.85" y1="-1.1" x2="1.85" y2="-0.5"/>
-    </g>
+      <rect id="052300baa9800001" class="room" data-spot="052300baa9800001" data-name="门厅" data-wall="#8a9484:漆" data-floor="#6b5f52:原木地板" x="-1.8" y="-2.6" width="3.6" height="2.6" />
+      <rect id="052300baa9800000" class="room" data-spot="052300baa9800000" data-name="卧室" data-wall="#8a9484:漆" data-floor="#6b5f52:原木地板" x="-1.8" y="0.2" width="3.6" height="3" />
+      <line class="door" id="inner_door" data-name="卧室内门" data-height="1.95" x1="-0.025" y1="0.05" x2="0.825" y2="0.05" />
+      <line class="door" id="entry_door" data-name="入户门" data-height="1.95" data-panel="#7c8794:金属" x1="-1.425" y1="-2.65" x2="-0.575" y2="-2.65" />
+      <line class="window" id="w_bed" data-name="卧室旧窗" data-sill="0.8" x1="-0.6" y1="3.25" x2="0.6" y2="3.25" />
+      <line class="window" id="w_hall" data-name="厨房小窗" data-height="0.5" data-sill="1.35" x1="1.85" y1="-1.1" x2="1.85" y2="-0.5" />
+    <rect id="bf_wc" class="room" data-name="卫生间" data-wall="#8a9484:漆" data-floor="#b7bcc0:瓷砖" x="2" y="-2.6" width="1.9" height="1.4" /><rect id="bf_corridor" class="room" data-kind="corridor" data-name="楼道" data-wall="#8a9484:漆" data-floor="#6b5f52:原木地板" x="-3" y="-4.4" width="7.1" height="1.6" /><line id="bf_d_wc" class="door" data-name="卫生间门" data-height="1.9" x1="1.9" y1="-2.3" x2="1.9" y2="-1.5" /></g>
   </g>
-  <g id="overlay"/>
+  <g id="overlay" />
 </svg>

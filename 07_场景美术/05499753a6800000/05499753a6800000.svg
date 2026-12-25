@@ -1,10 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -4.05 10 8.1">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -7.05 36 11.1">
   <g id="plan">
-    <g class="floor" data-level="1" data-height="2.6">
-      <rect id="0549c2c86e800000" class="room" data-spot="0549c2c86e800000" data-name="书店-二楼书区" data-height="2.8" data-wall="#ebe7de:乳胶漆" data-floor="#b39b78:原木" x="0" y="-3" width="8" height="6"/>
-      <line class="door" id="door" data-name="入户门" data-height="2.05" x1="5.605" y1="-3.05" x2="6.555" y2="-3.05"/>
-      <line class="window" id="w1" data-name="临街窗" data-height="1.5" data-sill="0.95" x1="2.8" y1="3.05" x2="5.2" y2="3.05"/>
-    </g>
-  </g>
-  <g id="overlay"/>
+    <g id="L1" class="floor" data-level="1" data-height="2.6"><rect id="sd_f1" class="room" data-name="一层书区" data-wall="#ebe7de:乳胶漆" data-floor="#a89070:原木" x="-3" y="-6" width="10.5" height="9" /><rect id="sd_stair" class="room" data-kind="stair" data-name="楼梯间" data-height="5.8" data-wall="#ebe7de:乳胶漆" data-floor="#b39b78:原木" x="7.7" y="-6" width="2.2" height="4" /><rect id="sd_stock" class="room" data-name="库房" data-wall="#ebe7de:乳胶漆" data-floor="#9c8b74:原木" x="7.7" y="-1.8" width="3.3" height="4.8" /><line class="door" id="door" data-name="入户门" data-height="2.05" x1="5.605" y1="-6.05" x2="6.555" y2="-6.05" />
+      <line id="sd_d_stair" class="door" data-name="楼梯口" data-height="2.05" x1="7.6" y1="-5.2" x2="7.6" y2="-4.4" /><line id="sd_d_stock" class="door" data-name="库房门" data-height="1.95" x1="7.6" y1="0.2" x2="7.6" y2="1" /><line id="sd_w_f1" class="window" data-name="一层后窗" data-height="1.3" data-sill="0.9" x1="-1.5" y1="3.05" x2="0.5" y2="3.05" /></g><g id="L2" class="floor" data-level="2" data-height="2.8" transform="translate(20,0)"><rect id="0549c2c86e800000" class="room" data-spot="0549c2c86e800000" data-name="书店-二楼书区" data-height="2.8" data-wall="#ebe7de:乳胶漆" data-floor="#b39b78:原木" x="-3" y="-6" width="10.5" height="9" />
+      <rect id="sd_stair2" class="room" data-kind="stair" data-name="楼梯间" data-height="2.8" data-wall="#ebe7de:乳胶漆" data-floor="#b39b78:原木" x="7.7" y="-6" width="2.2" height="4" /><rect id="sd_wc" class="room" data-name="二层卫生间" data-wall="#e4e6e3:瓷砖" data-floor="#b7bcc0:瓷砖" x="7.7" y="-1.8" width="3.3" height="4.8" /><line id="sd_d_stair2" class="door" data-name="楼梯口" data-height="2.05" x1="7.6" y1="-5.2" x2="7.6" y2="-4.4" /><line id="sd_d_wc" class="door" data-name="卫生间门" data-height="1.95" x1="8.6" y1="-1.9" x2="9.4" y2="-1.9" /><line class="window" id="w1" data-name="临街窗" data-height="1.5" data-sill="0.95" x1="2.8" y1="3.05" x2="5.2" y2="3.05" />
+    </g></g>
+  <g id="overlay" />
 </svg>

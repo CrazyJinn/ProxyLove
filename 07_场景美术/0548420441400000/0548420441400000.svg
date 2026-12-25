@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -5.05 14 10.1">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -5.05 16.2 10.1">
   <g id="plan">
     <g class="floor" data-level="1" data-height="2.6">
-      <rect id="05489f3ad3800000" class="room" data-spot="05489f3ad3800000" data-name="瑜伽馆-练习室" data-height="3.2" data-wall="#e8e4dc:乳胶漆" data-floor="#c9b48f:原木" x="0" y="-4" width="12" height="8"/>
-      <line class="door" id="door" data-name="入户门" x1="9.9" y1="-4.05" x2="10.9" y2="-4.05"/>
-      <line class="window" id="w1" data-name="窗" data-height="1.8" x1="1.8" y1="4.05" x2="4.2" y2="4.05"/>
-    </g>
+      <rect id="05489f3ad3800000" class="room" data-spot="05489f3ad3800000" data-name="瑜伽馆-练习室" data-height="3.2" data-wall="#e8e4dc:乳胶漆" data-floor="#c9b48f:原木" x="0" y="-4" width="12" height="8" />
+      <line class="door" id="door" data-name="入户门" x1="9.9" y1="-4.05" x2="10.9" y2="-4.05" />
+      <line class="window" id="w1" data-name="窗" data-height="1.8" x1="1.8" y1="4.05" x2="4.2" y2="4.05" />
+    <rect id="yj_locker" class="room" data-name="更衣室" data-wall="#e8e4dc:乳胶漆" data-floor="#c9b48f:原木" x="12.2" y="-4" width="2" height="3" /><rect id="yj_wc" class="room" data-name="卫生间" data-wall="#e8e4dc:乳胶漆" data-floor="#b7bcc0:瓷砖" x="12.2" y="-0.8" width="2" height="3" /><line id="yj_d_locker" class="door" data-name="更衣室门" data-height="1.95" x1="12.1" y1="-3" x2="12.1" y2="-2.2" /><line id="yj_d_wc" class="door" data-name="卫生间门" data-height="1.95" x1="12.1" y1="0" x2="12.1" y2="0.8" /><line id="yj_d_lw" class="door" data-name="更衣室通卫生间门" data-height="1.95" x1="13" y1="-0.9" x2="13.8" y2="-0.9" /></g>
   </g>
-  <g id="overlay"/>
+  <g id="overlay" />
 </svg>

@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -11 22 22">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-9 -11 31 30">
   <g id="plan">
     <g class="floor" data-level="1" data-height="2.6">
-      <rect id="05179be0ef000015" class="room open" data-spot="05179be0ef000015" data-name="马路-路口" data-kind="open" data-height="6" data-floor="#2a2c30:沥青" x="0" y="-10" width="20" height="20"/>
-    </g>
+      <rect id="05179be0ef000015" class="room open" data-spot="05179be0ef000015" data-name="马路-路口" data-kind="open" data-height="6" data-floor="#2a2c30:沥青" x="-8" y="-10" width="29" height="28" />
+    <rect id="zone_road" class="zone" data-name="路口路面" data-type="path" data-floor="#5a5d61:沥青" x="-8" y="-6.4" width="29" height="12.8" /><rect id="zone_walk_s" class="zone" data-name="南侧人行道" data-type="plaza" data-spot="05179be0ef000015" data-floor="#9a978f:混凝土" x="0" y="-8.8" width="20" height="2.4" /><rect id="zone_walk_w" class="zone" data-name="西侧人行道" data-type="plaza" data-spot="05179be0ef000015" data-floor="#9a978f:混凝土" x="0.2" y="-6.4" width="2.4" height="12.8" /><rect id="zone_walk_e" class="zone" data-name="东侧人行道" data-type="plaza" data-spot="05179be0ef000015" data-floor="#9a978f:混凝土" x="17.4" y="-6.4" width="2.4" height="12.8" /><rect id="zone_walk_n" class="zone" data-name="北侧人行道" data-type="plaza" data-spot="05179be0ef000015" data-floor="#9a978f:混凝土" x="0" y="6.4" width="20" height="2.4" /><rect id="zone_bldg_w" class="zone" data-name="商住楼·西侧" data-type="building" data-spot="05179be0ef000015" data-h="12" x="-7" y="1" width="6.5" height="7" /><rect id="zone_bldg_nw" class="zone" data-name="商住楼·西北角" data-type="building" data-spot="05179be0ef000015" data-h="15" x="-3" y="9.2" width="4.8" height="4.8" /><rect id="zone_bldg_n" class="zone" data-name="商住楼·北侧" data-type="building" data-spot="05179be0ef000015" data-h="15" x="2.5" y="9.4" width="6.5" height="6.6" /><rect id="zone_bldg_ne" class="zone" data-name="商住楼·东北" data-type="building" data-spot="05179be0ef000015" data-h="15" x="10" y="9.4" width="7" height="5.6" /></g>
   </g>
-  <g id="overlay"/>
+  <g id="overlay" />
 </svg>

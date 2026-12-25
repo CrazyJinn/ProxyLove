@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -8 26 16">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-9 -9 46 26">
   <g id="plan">
     <g class="floor" data-level="1" data-height="2.6">
-      <rect id="05179be0ef00000d" class="room open" data-spot="05179be0ef00000d" data-name="灵魂夹缝-未细分" data-kind="open" data-height="3" data-floor="#6f7d86:默认" data-ground="-0.4" x="0" y="-7" width="24" height="14"/>
-    </g>
+      <rect id="05179be0ef00000d" class="room open" data-spot="05179be0ef00000d" data-name="灵魂夹缝-未细分" data-kind="open" data-height="3" data-floor="#6f7d86:默认" data-ground="-0.4" x="-8" y="-8" width="44" height="24" />
+    <rect id="zone_lake" class="zone" data-name="湖面" data-type="water" x="-6" y="-1.3" width="40" height="15.8" /><rect id="zone_bank" class="zone" data-name="岸边草地" data-type="lawn" data-spot="05179be0ef00000d" x="-6" y="-7.2" width="40" height="5.9" /><rect id="zone_reed" class="zone" data-name="芦苇丛" data-type="lawn" data-spot="05179be0ef00000d" x="0.8" y="-3.2" width="9.6" height="1.9" /><rect id="zone_shore" class="zone" data-name="浅滩卵石带" data-type="plaza" data-spot="05179be0ef00000d" data-floor="#8f8a80:卵石" x="2.5" y="-1.3" width="9.9" height="3.6" /><rect id="zone_head" class="zone" data-name="岬角" data-type="lawn" data-spot="05179be0ef00000d" x="9.5" y="2.3" width="8.5" height="8.6" /><rect id="zone_hut" class="zone" data-name="原木茅草屋" data-type="building" data-spot="05179be0ef00000d" data-h="3" x="11" y="4.2" width="4" height="3.2" /></g>
   </g>
-  <g id="overlay"/>
+  <g id="overlay" />
 </svg>

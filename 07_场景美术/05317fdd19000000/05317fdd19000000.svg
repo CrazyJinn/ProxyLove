@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -4.05 10.05 8.05">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5.8 -5.55 18 9.55">
   <g id="plan">
     <g class="floor" data-level="1" data-height="2.6">
-      <rect id="05319467c6c00002" class="room" data-spot="05319467c6c00002" data-name="小酒馆-吧台区" data-height="2.9" data-wall="#4a3b32:木质墙板" data-floor="#5b4636:原木" x="0" y="-3" width="8" height="6"/>
-      <line class="door" id="door" data-name="入户门" x1="5.1" y1="-3.05" x2="6.1" y2="-3.05"/>
-      <line class="window" id="win_east" data-name="临街窗" data-height="1.2" x1="8.05" y1="-1.77" x2="8.05" y2="-0.57"/>
-    </g>
+      <rect id="05319467c6c00002" class="room" data-spot="05319467c6c00002" data-name="小酒馆-吧台区" data-height="2.9" data-wall="#4a3b32:木质墙板" data-floor="#5b4636:原木" x="-2" y="-4.5" width="10" height="7.5" />
+      <line class="door" id="door" data-name="入户门" x1="5.1" y1="-4.55" x2="6.1" y2="-4.55" />
+      <line class="window" id="win_east" data-name="临街窗" data-height="1.2" x1="8.05" y1="-1.77" x2="8.05" y2="-0.57" />
+    <rect id="jg_prep" class="room" data-name="操作间" data-wall="#4a3b32:木质墙板" data-floor="#5b4636:原木" x="8.2" y="0.2" width="3" height="2.8" /><rect id="jg_wc" class="room" data-name="卫生间" data-wall="#4a3b32:木质墙板" data-floor="#b7bcc0:瓷砖" x="-4.8" y="0.2" width="2.6" height="2.8" /><line id="jg_d_prep" class="door" data-name="操作间门" data-height="2" x1="8.1" y1="1" x2="8.1" y2="1.8" /><line id="jg_d_wc" class="door" data-name="卫生间门" data-height="1.95" x1="-2.1" y1="1" x2="-2.1" y2="1.9" /></g>
   </g>
-  <g id="overlay"/>
+  <g id="overlay" />
 </svg>

@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -5 62 10">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="21 -6.5 60 13">
   <g id="plan">
     <g class="floor" data-level="1" data-height="2.6">
-      <rect id="05179be0ef000013" class="room open" data-spot="05179be0ef000013" data-name="长江大桥-护栏段" data-kind="open" data-height="9" data-floor="#2a3644:默认" data-ground="-20" x="0" y="-4" width="60" height="8"/>
-    </g>
+      <rect id="05179be0ef000013" class="room open" data-spot="05179be0ef000013" data-name="长江大桥-护栏段" data-kind="open" data-height="9" data-floor="#2a3644:默认" data-ground="-20" x="22" y="-5.5" width="58" height="11" />
+    <rect id="zone_deck" class="zone" data-name="桥面车行道" data-type="path" data-spot="05179be0ef000013" data-floor="#5a5d61:沥青" x="24" y="-3.9" width="54" height="6.7" /><rect id="zone_walk" class="zone" data-name="人行道与护栏带" data-type="plaza" data-spot="05179be0ef000013" data-floor="#9a978f:混凝土" x="24" y="2.8" width="54" height="1.1" /></g>
   </g>
-  <g id="overlay"/>
+  <g id="overlay" />
 </svg>

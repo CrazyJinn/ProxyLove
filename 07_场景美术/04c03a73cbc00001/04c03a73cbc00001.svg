@@ -1,13 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-13.7 -5.05 19.2 10.1">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20.2 -5.05 27.9 10.1">
   <g id="plan">
     <g class="floor" data-level="1" data-height="2.6">
-      <rect id="05566046c7000000" class="room" data-spot="05566046c7000000" data-name="街角咖啡店-座位区" data-height="3.2" data-wall="#b8a894:乳胶漆" data-floor="#6e6257:水泥自流平" x="-4.5" y="-4" width="9" height="8"/>
-      <rect id="05179be0ef000016" class="room" data-spot="05179be0ef000016" data-name="街角咖啡店-点餐台" data-height="2.8" data-wall="#b8a894:乳胶漆" data-floor="#6e6257:水泥自流平" x="-12.7" y="-3" width="8" height="6"/>
-      <line class="door" id="door" data-name="临街入口门" data-height="2" x1="0.85" y1="-4.05" x2="1.75" y2="-4.05"/>
-      <line class="window" id="w_street" data-name="临街大窗" data-height="2" data-sill="0.65" x1="-3" y1="4.05" x2="3" y2="4.05"/>
-      <line class="window" id="w1" data-name="窗" data-height="1.7" data-sill="0.75" x1="-9.8" y1="3.05" x2="-7.6" y2="3.05"/>
-      <line class="door" id="passage_bar" data-name="点餐台通座位区开口" data-height="2.4" x1="-4.65" y1="-1.5" x2="-4.65" y2="1.1"/>
-    </g>
+      <rect id="05566046c7000000" class="room" data-spot="05566046c7000000" data-name="街角咖啡店-座位区" data-height="3.2" data-wall="#b8a894:乳胶漆" data-floor="#6e6257:水泥自流平" x="-4.5" y="-4" width="9" height="8" />
+      <rect id="05179be0ef000016" class="room" data-spot="05179be0ef000016" data-name="街角咖啡店-点餐台" data-height="2.8" data-wall="#b8a894:乳胶漆" data-floor="#6e6257:水泥自流平" x="-15.7" y="-4" width="11" height="7" />
+      <line class="door" id="door" data-name="临街入口门" data-height="2" x1="0.85" y1="-4.05" x2="1.75" y2="-4.05" />
+      <line class="window" id="w_street" data-name="临街大窗" data-height="2" data-sill="0.65" x1="-3" y1="4.05" x2="3" y2="4.05" />
+      <line class="window" id="w1" data-name="窗" data-height="1.7" data-sill="0.75" x1="-9.8" y1="3.05" x2="-7.6" y2="3.05" />
+      <line class="door" id="passage_bar" data-name="点餐台通座位区开口" data-height="2.4" x1="-4.65" y1="-1.5" x2="-4.65" y2="1.1" />
+    <rect id="sj_back" class="room" data-name="后场" data-wall="#b8a894:乳胶漆" data-floor="#6e6257:水泥自流平" x="-19.2" y="-1" width="3.3" height="4" /><rect id="sj_wc" class="room" data-name="卫生间" data-wall="#b8a894:乳胶漆" data-floor="#b7bcc0:瓷砖" x="4.7" y="0.4" width="2" height="3" /><line id="sj_d_back" class="door" data-name="后场门" data-height="2" x1="-15.8" y1="0" x2="-15.8" y2="0.9" /><line id="sj_d_wc" class="door" data-name="卫生间门" data-height="1.95" x1="4.6" y1="1.2" x2="4.6" y2="2" /></g>
   </g>
-  <g id="overlay"/>
+  <g id="overlay" />
 </svg>
