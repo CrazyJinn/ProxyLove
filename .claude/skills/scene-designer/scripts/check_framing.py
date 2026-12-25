@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 """check_framing.py —— galgame 背景立绘安全区检查器(机位质量门)。
 
+冻结留档：旧链（room.yml）已全部迁到 build 脚本，本脚本不再被 skill 调用。立绘安全区的阈值在
+.claude/scripts/blend_rules.py 另有一份同值的（新链门禁用，级别 WARN），test_blend_rules.py 锁着两处同值。
+
 立绘渲染事实(99_game PortraitLayer.gd / DialogueBox.gd):
   立绘贴底、高约 87% 屏高;左/中/右三槽,左槽左缘锚 x=10%、右槽右缘锚 x=90%;
   对话框遮底部 23.4%。⇒ 背景物件 bbox 底缘深入 y>65% 且横向落入 x∈[10,90] 带,

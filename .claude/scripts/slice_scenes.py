@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """slice_scenes.py — Room DSL v3 → 出图 prompt（投影 + 拼装，现场计算，零中间文件）。
 
+冻结留档：旧链（room.yml → 文生图）已全部迁到 build 脚本，skill 不再调用本脚本。它还被两处读——
+迁移工具 migrate_room_yml.py 按本文件对 room.yml 各字段的读法转换，新链的提示词 prompt_i2i.py 取本文件的
+USE_PREFIX 与 style_tail（用途前缀与风格收尾串同源）。
+
 用法：
   python slice_scenes.py <room.yml> --check
       几何/结构校验（scene-designer 写 room.yml 后的质量门）。
