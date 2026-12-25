@@ -1,4 +1,7 @@
-# build 脚本速查与契约
+# build 脚本速查与契约（v1：退役的旧总平面脚本，只作留档）
+
+> 存量地点已全部由 `migrate_build_kit.py` 转成平面图 svg 加 `scene_kit` 的 Spot 脚本，这条路线不再使用；现行口径见 [blend-build-v2.md](blend-build-v2.md)。
+> 下面表格里的 FAIL 都已降为 WARN（check 只报不拦，FAIL 只有执行类的错），补家具规程仅供读懂旧脚本。
 
 > 写 build 脚本前必读。库是 [.claude/scripts/blend_lib.py](../../../../.claude/scripts/blend_lib.py)，规则与数值在同目录的 `blend_rules.py`；驱动是 `blend_run.py`。
 > 规矩、设计、门禁清单与术语表见[实施文档](../../../../02_剧情数据/2026-12-25_场景背景出图链_实施文档.md)（术语在第 12 章）。本文只讲怎么写、怎么跑、怎么读门禁。

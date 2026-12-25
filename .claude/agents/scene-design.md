@@ -106,7 +106,7 @@ RETURN l.name AS loc, l.id AS loc_id, count(e) AS ungrouped ORDER BY ungrouped D
 
 **驳回重做**（指令末尾带「【上一轮驳回】」块——Harness 推进器把 dashboard 的驳回意见拼进来时）：先按意见改图上**意见点名的那个设计字段**（Scene 的 name / scene_type / time_of_day / vibe / deco，SceneLayer 的 name / layer_type——这是本 agent 唯一允许自己写图的情形：`cypher_exec.py` 改完读回），再照常走该节点的生产 skill 重新生成覆盖（`-1` 必须重新生成）。意见没点名字段、只是产物本身的 → 不改图，直接重走 skill（汇报里注明「按驳回意见重做」）。
 
-**补家具（迁移标记）**：scene-layer-designer 返回 `ENRICH_NEEDED <spot_id>` 时，说明这个 Spot 的空间脚本是迁移工具转出来的、物件还没补完——先派 `scene-designer <spot_id>`（它按补家具规程补固定大件、核机位、过门禁、删迁移标记），再回到原来的 `scene-layer-designer <scene_id>`。无人值守时同样做，不停下问人。门禁 FAIL 修不好的机位归入汇报的「需你处理」。
+**补家具（迁移标记）**：scene-layer-designer 返回 `ENRICH_NEEDED <spot_id>` 时，说明这个 Spot 的空间脚本是迁移工具转出来的、物件还没补完——先派 `scene-designer <spot_id>`（它按补家具规程补固定大件、核机位、看图自检、删迁移标记），再回到原来的 `scene-layer-designer <scene_id>`。无人值守时同样做，不停下问人。执行类 FAIL（相机跑不出来、没相机）修不好的机位归入汇报的「需你处理」。
 
 **出图被挡住时**：scene-layer-designer 回报只 dry-run（环境变量 `SCENE_BG_NO_I2I=1` 关着出图）时，图层不建、status 不动，在汇报里写「出图被挡住」。不要绕过 skill 自己调出图接口，也不要替人批准。
 

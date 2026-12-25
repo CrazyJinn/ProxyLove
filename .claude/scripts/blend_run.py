@@ -1,13 +1,14 @@
 # -*- coding: utf-8 -*-
-"""blend_run.py —— 驱动（系统 Python，不进 Blender）：查图导出 Scene 事实 → 拉起 Blender 跑 build / check / render →
-写提示词 → 出图（i2i）并在成图上叠界面区；另报指纹与迁移标记。
+"""blend_run.py —— 驱动（系统 Python，不进 Blender）：查图导出 Scene 事实 → 拉起 Blender 跑 build / check → 平面图叠机位 →
+拉起 Blender 渲染 → 写提示词 → 出图（i2i）并在成图上叠界面区；另报指纹与迁移标记。
 
 用法（在 Asset 根下，用带 requests / PIL / neo4j 的解释器，Windows 上是 D:/python/python.exe）：
     python .claude/scripts/blend_run.py <步[,步…]> --loc <hexid> [--scene <hexid> …] [--out <数据根>] [--force] [--yes]
-    步：build check render prompt i2i status view ；all = build,check,render,prompt（不含 i2i）
+    步：build check plan render prompt i2i status view ；all = build,check,plan,render,prompt（不含 i2i）
 
-    build   组装 <loc>/<loc>.blend
-    check   全部相机跑一遍标量门禁，写 <loc>/check.json
+    build   组装 <loc>/<loc>.blend；有 <loc>.svg 走平面图，没有走旧的总平面脚本 <loc>.build.py
+    check   全部相机跑一遍读数与报警，写 <loc>/check.json（只有执行类的错是 FAIL）
+    plan    平面图叠机位视锥 → <loc>/plan_cams.png（机位取自 check.json）；没有 svg 的地点跳过
     render  出 render.png + render_slots.png 与总览 preview.png；只出 check 结论不是 FAIL 的 Scene，--force 才出 FAIL 的
     prompt  写各 Scene 的 prompt.md；SceneLayer 已是 10 / 11 的不重写，--force 才重写
     i2i     付费出图：渲染图 + prompt.md → background.png + background_slots.png，指纹记进 <loc>.fp.json。
@@ -24,6 +25,7 @@
 """
 import hashlib
 import json
+import math
 import os
 import subprocess
 import sys
@@ -38,8 +40,8 @@ ASSET = SCRIPTS.parent.parent
 SETTINGS = ASSET / "settings.json"
 OFOX = SCRIPTS.parent / "skills" / "infra-image-generator" / "scripts" / "ofoxai_api.py"
 FP_FILE, MIGRATED_MARK = "{}.fp.json", "# MIGRATED_FROM_ROOM_YML"
-MARKERS = ("BLEND_", "CHECK_", "RENDER_", "BUILD_ERROR", "CHECK_ERROR", "RENDER_ERROR")
-STEPS = ("build", "check", "render", "prompt", "i2i", "status", "view")
+MARKERS = ("BLEND_", "CHECK_", "RENDER_", "BUILD_", "PLAN_", "BUILD_ERROR", "CHECK_ERROR", "RENDER_ERROR")
+STEPS = ("build", "check", "plan", "render", "prompt", "i2i", "status", "view")
 
 
 def settings():
@@ -179,6 +181,37 @@ def spot_script(root, loc, spot_id):
     return root / loc / spot_id / f"{spot_id}.build.py"
 
 
+def plan_cameras(scenes):
+    """check.json 的 scenes → svg_plan.draw_plan 的 cameras：世界前向 (fx, fy) 换算成平面图的 rot（0 = 朝 +z，图纸上方）。"""
+    cams = []
+    for s in scenes:
+        i = s.get("info") or {}
+        if i.get("cam_xy") and i.get("fwd"):
+            fx, fy = i["fwd"]
+            cams.append(dict(level=i.get("level") or 1, name=s.get("name") or s.get("scene_id", ""), pos=(i["cam_xy"][0], -i["cam_xy"][1]),
+                             rot=math.degrees(math.atan2(fx, -fy)), fov=i.get("fov") or 60.0))
+    return cams
+
+
+def draw_plan_cams(loc, root):
+    """平面图叠机位视锥：<loc>.svg + check.json 里各相机的世界坐标与朝向 → <loc>/plan_cams.png。
+
+    自检循环里 agent 看的两张图之一（另一张是 render_slots.png）：机位落在哪个房间、朝哪面墙，一眼看全。
+    """
+    svg = root / loc / f"{loc}.svg"
+    if not svg.is_file():
+        print(f"PLAN_SKIP {loc} 没有 {svg.name}（旧总平面脚本的地点）")
+        return None
+    import svg_plan
+
+    plan = svg_plan.load(svg)
+    cams = plan_cameras(load_json(root / loc / "check.json").get("scenes", []))
+    out = root / loc / "plan_cams.png"
+    svg_plan.draw_plan(plan, out, cameras=cams)
+    print(f"PLAN_OK {out} 机位 {len(cams)}")
+    return out
+
+
 def migrated(root, loc, spot_id):
     p = spot_script(root, loc, spot_id)
     return p.is_file() and p.read_text(encoding="utf-8").lstrip().startswith(MIGRATED_MARK)
@@ -238,7 +271,7 @@ def main():
     if not loc:
         sys.exit(__doc__)
     steps = a[0] if a and not a[0].startswith("--") else "all"
-    todo = {"build", "check", "render", "prompt"} if steps == "all" else set(steps.split(","))
+    todo = {"build", "check", "plan", "render", "prompt"} if steps == "all" else set(steps.split(","))
     bad = todo - set(STEPS)
     if bad:
         sys.exit(f"不认识的步：{sorted(bad)}\n{__doc__}")
@@ -248,12 +281,14 @@ def main():
         open_view(loc, root, facts, only)
         return
     blend = root / loc / f"{loc}.blend"
-    if todo & {"build", "check", "render", "prompt"} and not (root / loc / f"{loc}.build.py").is_file():
-        sys.exit(f"找不到总平面脚本：{root / loc / f'{loc}.build.py'}")
+    if todo & {"build", "check", "plan", "render", "prompt"} and not any((root / loc / f"{loc}{e}").is_file() for e in (".svg", ".build.py")):
+        sys.exit(f"找不到平面图 {root / loc / f'{loc}.svg'}，也没有总平面脚本 {root / loc / f'{loc}.build.py'}")
     if "build" in todo and not in_blender("blend_build.py", "--loc", loc, "--root", root):
         sys.exit(1)
-    if todo & {"check", "render"} and not in_blender("blend_check.py", "--loc", loc, "--root", root, blend=blend):
+    if todo & {"check", "render", "plan"} and not in_blender("blend_check.py", "--loc", loc, "--root", root, blend=blend):
         sys.exit(1)
+    if "plan" in todo:
+        draw_plan_cams(loc, root)
     if "render" in todo:
         res = load_json(root / loc / "check.json")["scenes"]
 

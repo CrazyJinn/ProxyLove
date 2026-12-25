@@ -251,7 +251,10 @@ class Location:
             v, f = _box_data(p["w"], p["h"], 0.04) if p["axis"] == "x" else _box_data(0.04, p["h"], p["w"])
             loc = (p["u"], p["n"], p["h"] / 2) if p["axis"] == "x" else (p["n"], p["u"], p["h"] / 2)
             _obj(self.col, f"door_{p['id']}", v, f, Vector(loc), p["panel"][0], p["panel"][1], "opening")
-        bpy.context.scene["plan"] = json.dumps({"rooms": self.rooms, "openings": self.openings}, ensure_ascii=False)   # check 读
+        rooms = {k: dict(r, poly=[[r["rect"][0], r["rect"][1]], [r["rect"][2], r["rect"][1]], [r["rect"][2], r["rect"][3]],
+                                 [r["rect"][0], r["rect"][3]]], base=0.0, level=0) for k, r in self.rooms.items()}
+        bpy.context.scene["plan"] = json.dumps({"rooms": rooms, "openings": self.openings, "spot_rooms": _SPOT_ROOMS},
+                                               ensure_ascii=False)   # check 读；poly / base / spot_rooms 同 scene_kit 的口径
 
     def _wall(self, r, side, axis, slab, ops):
         """带洞的墙 = 开口之间的整段 + 开口下方 / 上方的条，不用布尔。分段算法在 blend_rules.wall_segments。"""
@@ -453,18 +456,21 @@ class Spot:
 
 
 _LOC = None
+_SPOT_ROOMS = {}                                   # Spot hexid → 所在房间 key，写进场景属性 plan
 
 
 def location(hexid, name=None, origin_note=None):
     """开始一个 Location 的总平面；返回 H。"""
     global _LOC
     _LOC = Location(hexid, name or hexid)
+    _SPOT_ROOMS.clear()
     scene_setup()
     return _LOC
 
 
 def spot(hexid, room=None, frame="room"):
     """开始一个 Spot；frame="location" 时坐标用总平面系。"""
+    _SPOT_ROOMS[hexid] = room or ""
     return Spot(hexid, room, frame)
 
 

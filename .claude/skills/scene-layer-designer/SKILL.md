@@ -16,7 +16,7 @@ allowed-tools: Read, Bash, Write, Edit
 
 为场景的每个所需图层生成背景图，推进 SceneLayer 节点并绑定 `has_layer` 边（Scene → SceneLayer）。图层组合由 Scene.scene_type 决定。
 
-空间脚本是空间事实的真源，本 skill **不改脚本**：门禁不过、脚本没补完，回去找 scene-designer。写脚本的规矩、相机契约与门禁读法见 [scene-designer 的速查文档](../scene-designer/references/blend-build-v1.md)。
+空间脚本是空间事实的真源，本 skill **不改脚本**：脚本报错、没相机、渲染尺寸不对，回去找 scene-designer。读数与自检循环见 [scene-designer 的 v2 速查](../scene-designer/references/blend-build-v2.md)。
 
 ## 参数
 
@@ -67,7 +67,7 @@ D:/python/python.exe ${CLAUDE_SKILL_DIR}/../../scripts/blend_run.py status --loc
 | 字段 | 取值 | 怎么办 |
 |---|---|---|
 | `migrated` | `1` | Spot 脚本带迁移标记，物件没补完。**停下，返回 `ENRICH_NEEDED <sp.id>`**——由 scene-design agent 先派 scene-designer 补家具，再回来出图。不改脚本、不出图、不写图 |
-| `gate` | `FAIL` | 门禁挡住这个机位。停下，把它的 `CHECK_ FAIL` 行原样写进汇报，回去找 scene-designer 修脚本 |
+| `gate` | `FAIL` | 执行类的错挡住这个机位（相机跑不出来、脚本里没相机、渲染尺寸不对）。停下，把它的 `CHECK_ FAIL` 行原样写进汇报，回去找 scene-designer 修脚本。`WARN` 不挡出图，由 scene-designer 看图裁 |
 | `gate` | `NOCHECK` | 还没跑过门禁，或 `render` 是 `missing` / `stale`：先跑下面的 `all` |
 | `fp` | `FP_DIFF` | 构图变了、批准失效：这个图层应已是 -1，照常重出 |
 
@@ -82,14 +82,14 @@ D:/python/python.exe ${CLAUDE_SKILL_DIR}/../../scripts/blend_run.py status --loc
 #### Blender 链：渲染与提示词
 
 ```bash
-D:/python/python.exe ${CLAUDE_SKILL_DIR}/../../scripts/blend_run.py all --loc <l.id>     # build → check → render → prompt，不花钱
+D:/python/python.exe ${CLAUDE_SKILL_DIR}/../../scripts/blend_run.py all --loc <l.id>     # build → check → plan → render → prompt，不花钱
 ```
 
-组装 → 门禁 → 渲染 → 提示词一次跑完，产物目录 `07_场景美术/<l.id>/<sp.id>/<s.id>/background/`。读输出：
+组装 → check → 平面图叠机位 → 渲染 → 提示词一次跑完，产物目录 `07_场景美术/<l.id>/<sp.id>/<s.id>/background/`。读输出：
 
-- `CHECK_DONE … FAIL 0`：继续。有 FAIL 时挑出本机位的 `CHECK_ FAIL` 行——是本机位就停下汇报，不是本机位的不影响。
+- `CHECK_DONE … FAIL 0`：继续。有 FAIL 时挑出本机位的 `CHECK_ FAIL` 行——是本机位就停下汇报，不是本机位的不影响。WARN 不挡出图。
 - `PROMPT_OK <s.id>`：提示词已落 `prompt.md`。`PROMPT_SKIP` 说明这个图层已是 10 / 11（那张图审过或待审），本 skill 不会被派到这种状态；遇到了就停下汇报。
-- **主审**（交互式直呼时）：把 `render_slots.png` 交给用户看——构图、机位、立绘三槽是否安全、要给人看的东西在不在对话框和立绘的后面。**用户点头才出图**；主审意见（「右边太挤」「视平线低了」）属于空间脚本，转回 scene-designer 改，本 skill 不改脚本。无人值守（推进器运行内）时跳过主审，门禁不是 FAIL 就出图。
+- **主审**（交互式直呼时）：把 `render_slots.png` 交给用户看——构图、机位、立绘三槽是否安全、要给人看的东西在不在对话框和立绘的后面。**用户点头才出图**；主审意见（「右边太挤」「视平线低了」）属于平面图或空间脚本，转回 scene-designer 改，本 skill 不改脚本。无人值守（推进器运行内）时跳过主审，没有 FAIL 就出图。
 
 #### Blender 链：出图（付费）
 
@@ -155,7 +155,7 @@ SET sl.name = '<scene_name>-背景',   // ← SET 字段清单以 00_init/Schema
 
 ## 参考文档
 
-- [build 脚本速查与契约](../scene-designer/references/blend-build-v1.md) — 相机契约、门禁读法、命令
+- [平面图与登记层速查 v2](../scene-designer/references/blend-build-v2.md) — 读数与报警、命令、自检循环
 - 场景背景出图链的规矩与设计：[实施文档](../../../02_剧情数据/2026-12-25_场景背景出图链_实施文档.md)
 - [场景美术 Schema](../../../00_init/Schema/场景美术/) — Scene/SceneLayer 字段、dsl_path 契约（挂 Spot）
 - 图片生成：[infra-image-generator](../infra-image-generator/SKILL.md)（经 `blend_run.py i2i` 调用）

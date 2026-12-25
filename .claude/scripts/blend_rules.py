@@ -168,6 +168,16 @@ def wall_segments(u0, u1, height, openings):
     return segs
 
 
+def point_in_poly(p, poly):
+    """点是否在多边形里（射线法；poly = [(x, y), …]，凸凹都行）。"""
+    inside = False
+    for i in range(len(poly)):
+        (x1, y1), (x2, y2) = poly[i], poly[(i + 1) % len(poly)]
+        if (y1 > p[1]) != (y2 > p[1]) and p[0] < (x2 - x1) * (p[1] - y1) / (y2 - y1) + x1:
+            inside = not inside
+    return inside
+
+
 # ── 投影：相机基与画幅 ──
 def _dot(a, b):
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
