@@ -1,6 +1,8 @@
-# room.yml v3 速查（scene-designer 专用）
+# room.yml v3 速查（冻结留档）
 
-> 出处标注：`ss:N` = [.claude/scripts/slice_scenes.py](../../../../scripts/slice_scenes.py) 行号，`cf:N` = [scene-designer/scripts/check_framing.py](../scripts/check_framing.py) 行号。**规则真源是脚本代码**，本文件是速查——脚本更新后须同步。
+> **冻结留档，不再使用。** 存量 room.yml 已全部迁到 build 脚本，出图走 Blender 链；写空间脚本的速查与契约见 [blend-build-v1.md](blend-build-v1.md)。本文只留作迁移前的 DSL 说明与阈值出处——`check_framing.py` 的立绘安全区阈值仍是新链门禁的同源数值。
+
+> 出处标注：`ss:N` = [.claude/scripts/slice_scenes.py](../../../../scripts/slice_scenes.py) 行号，`cf:N` = [scene-designer/scripts/check_framing.py](../scripts/check_framing.py) 行号。两个脚本同属冻结的旧链，只被迁移工具读取。
 
 ## 目录
 

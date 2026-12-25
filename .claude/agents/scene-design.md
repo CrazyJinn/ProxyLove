@@ -64,7 +64,7 @@ RETURN l.name AS loc, l.id AS loc_id, count(e) AS ungrouped ORDER BY ungrouped D
 ```
 
 - **待办 Location 定义** = `need_scene`（有事件但无任何 realizes Scene）∨ `ungrouped > 0`（有事件漏归组）∨ 任一 Scene `status∈{-1,0}` 待重做/待设计 ∨ Scene 缺图层 ∨ Scene 缺 has_bgm。无事件且无 Scene 的 Location 非待办（美术按需）。
-- **占位消化模式（status=0 挂账）**：event-stager 经建议 JSON 创建的 Spot/Scene 占位（status=0）由本 agent 消化——主查询天然圈到（0 与 -1 同为待办）；占位在图上的位置（挂在哪个 Location 下、realizes 到哪个 Spot、被哪个 sub 的 anchored_at 引用）自带需求上下文，按既有链路细化（room.yml/机位字段）并推进 status。Spot 占位（status=0）同样入待办清单。
+- **占位消化模式（status=0 挂账）**：event-stager 经建议 JSON 创建的 Spot/Scene 占位（status=0）由本 agent 消化——主查询天然圈到（0 与 -1 同为待办）；占位在图上的位置（挂在哪个 Location 下、realizes 到哪个 Spot、被哪个 sub 的 anchored_at 引用）自带需求上下文，按既有链路细化（空间脚本、机位、字段）并推进 status。Spot 占位（status=0）同样入待办清单。
 - **图层缺口排查**需单独一查（SceneLayer 节点不存在时主查询查不到；dialogue 型 Scene=1 即需 background 层）：对涉及的 status=1 Scene 查 `MATCH (s:Scene) WHERE s.status = 1 AND s.scene_type = 'dialogue' AND NOT (s)-[:has_layer]->(:SceneLayer {layer_type:'background'}) RETURN s.id AS scene_id, s.name AS name`，命中的按其 realizes 源 spot 归组，委派 `scene-layer-designer <scene_id>`。
 - **BgmTrack 缺口排查**需单独一查（has_bgm 是边，节点不存在时查不到）：对涉及的 status=1 Scene 查 `MATCH (s:Scene) WHERE s.id IN [...] OPTIONAL MATCH (s)-[:has_bgm]->(b) RETURN s.name, b.id, b.status`，`b IS NULL` 的即缺口，由 `bgm-designer` 兜底建。
 
@@ -72,7 +72,7 @@ RETURN l.name AS loc, l.id AS loc_id, count(e) AS ungrouped ORDER BY ungrouped D
 
 ### 3. 决策与调度
 
-**通过 Skill 工具委派执行，scene-design 不亲自跑生成脚本**：决策后用 `Skill` 工具调用下表对应 skill。Scene 缺口/待重做/事件漏归组用 `scene-designer <loc_id>`（Location 粒度入口——skill 内部自行完成 Spot 够用性推理、anchored_at 归组（直挂 Scene，归组即拍机位）、按事件复用/新建 Scene 与 room.yml 维护；**归组歧义点——多 zone 命中/粒度歧义/证据不足——skill 会用 AskUserQuestion 多选停下问用户，选择后继续**：这属于 skill 内决策点，不算编排越界，与「撞上必须由用户决策的分歧点才返回」条款衔接）；SceneLayer 用 `scene-layer-designer <scene_id>`（单轮直推到最大门控，无推进目标参数）；BgmTrack 用 `bgm-designer <scene 名 或 bgm_id>`。被调 skill 在自己的上下文里完成三段式【查询目标节点 → 组装提示词/生成图片/产音乐描述 → MERGE 兜底建节点+边并写 status】，仅向 scene-design 返回产物路径与最终 status。**scene-design 自身禁止用 Bash 执行 cypher 写入、snowflake、图片生成、提示词组装、音乐描述写作**——这些是各 skill 的职责；scene-design 只用 Bash 执行第 2 步的只读状态查询。
+**通过 Skill 工具委派执行，scene-design 不亲自跑生成脚本**：决策后用 `Skill` 工具调用下表对应 skill。Scene 缺口/待重做/事件漏归组用 `scene-designer <loc_id>`（Location 粒度入口——skill 内部自行完成 Spot 够用性推理、anchored_at 归组（直挂 Scene，归组即拍机位）、按事件复用/新建 Scene 与空间脚本（build 脚本，出图走 Blender 链）维护；**归组歧义点——多 zone 命中/粒度歧义/证据不足——skill 会用 AskUserQuestion 多选停下问用户，选择后继续**：这属于 skill 内决策点，不算编排越界，与「撞上必须由用户决策的分歧点才返回」条款衔接）；SceneLayer 用 `scene-layer-designer <scene_id>`（单轮直推到最大门控，无推进目标参数）；BgmTrack 用 `bgm-designer <scene 名 或 bgm_id>`。被调 skill 在自己的上下文里完成三段式【查询目标节点 → 组装提示词/生成图片/产音乐描述 → MERGE 兜底建节点+边并写 status】，仅向 scene-design 返回产物路径与最终 status。**scene-design 自身禁止用 Bash 执行 cypher 写入、snowflake、图片生成、提示词组装、音乐描述写作**——这些是各 skill 的职责；scene-design 只用 Bash 执行第 2 步的只读状态查询。
 
 **逐 Location 推进**：对每个待办 Location 按依赖顺序处理：
 ① `need_scene` 或 `ungrouped > 0` 或存在 status∈{-1,0} 的 Scene → `scene-designer <loc_id>`；
@@ -94,7 +94,7 @@ RETURN l.name AS loc, l.id AS loc_id, count(e) AS ungrouped ORDER BY ungrouped D
 | 图节点 | Skill | Status 流程（含审批） | 审批 |
 |--------|-------|----------------------|------|
 | Scene | scene-designer | -1/0→1 | 无 |
-| SceneLayer | scene-layer-designer | -1/0→1→2→10→11 | ✅ |
+| SceneLayer | scene-layer-designer | -1/0→10→11 | ✅ |
 | BgmTrack | bgm-designer（缺口兜底自建） | -1/0→1（描述产出）→2（用户放 wav 后检测，无审批） | 无 |
 
 **Status 合法值**（skill 只能写入这些值，禁止其他值如 `3`）：
@@ -106,9 +106,13 @@ RETURN l.name AS loc, l.id AS loc_id, count(e) AS ungrouped ORDER BY ungrouped D
 
 **驳回重做**（指令末尾带「【上一轮驳回】」块——Harness 推进器把 dashboard 的驳回意见拼进来时）：先按意见改图上**意见点名的那个设计字段**（Scene 的 name / scene_type / time_of_day / vibe / deco，SceneLayer 的 name / layer_type——这是本 agent 唯一允许自己写图的情形：`cypher_exec.py` 改完读回），再照常走该节点的生产 skill 重新生成覆盖（`-1` 必须重新生成）。意见没点名字段、只是产物本身的 → 不改图，直接重走 skill（汇报里注明「按驳回意见重做」）。
 
+**补家具（迁移标记）**：scene-layer-designer 返回 `ENRICH_NEEDED <spot_id>` 时，说明这个 Spot 的空间脚本是迁移工具转出来的、物件还没补完——先派 `scene-designer <spot_id>`（它按补家具规程补固定大件、核机位、过门禁、删迁移标记），再回到原来的 `scene-layer-designer <scene_id>`。无人值守时同样做，不停下问人。门禁 FAIL 修不好的机位归入汇报的「需你处理」。
+
+**出图被挡住时**：scene-layer-designer 回报只 dry-run（环境变量 `SCENE_BG_NO_I2I=1` 关着出图）时，图层不建、status 不动，在汇报里写「出图被挡住」。不要绕过 skill 自己调出图接口，也不要替人批准。
+
 **依赖顺序**：scene-designer（Spot 归组 + 建 Scene，Location 粒度入口）→ scene-layer-designer / bgm-designer（并列，均锚定 Scene 粒度）
 
-**节点由 skill 创建**：agent 不直接创建任何图节点或边；节点/边由各 skill 在「保存结果」步用 MERGE 兜底创建（BgmTrack 缺口由 `bgm-designer` 自行兜底建节点 + has_bgm 边），status 由该步统一写入。子 skill（scene-prompt-assembler / infra-image-generator）与 DSL 投影脚本（`slice_scenes.py --emit-prompt`，scene-layer-designer 模式 E 直调）为**纯产出层**——只产 prompt/图片文件、不读写图、不写 status。
+**节点由 skill 创建**：agent 不直接创建任何图节点或边；节点/边由各 skill 在「保存结果」步用 MERGE 兜底创建（BgmTrack 缺口由 `bgm-designer` 自行兜底建节点 + has_bgm 边），status 由该步统一写入。子 skill（scene-prompt-assembler / infra-image-generator）与场景背景的驱动脚本（`.claude/scripts/blend_run.py`，scene-layer-designer 直调：渲染、提示词、出图）为**纯产出层**——只产参考图 / prompt / 图片文件、不读写图、不写 status（批准时的指纹由 dashboard 记在产物目录的状态文件里，也不进图）。
 
 ### 4. 审批检查
 

@@ -2,7 +2,7 @@
 name: scene-prompt-assembler
 description: |
   从调用方传入的场景数据（Scene 字段 + Location 名）组装场景图层提示词，派生为 prompt 文件并返回其路径。按 layer_type 分模式（V1 仅 background 模式 A；floor/decor/mask 留 V2）。
-  DSL 链（源 Spot 有 dsl_path）的 prompt 已代码化（slice_scenes.py 现场投影），不经本 skill——本 skill 服务 dsl_path 为空的存量。
+  源 Spot 有 dsl_path（空间脚本 .build.py）时 prompt 由 blend_run.py 脚本拼，不经本 skill——本 skill 服务 dsl_path 为空的存量。
   纯产出层：不读写图数据库、不写 status，所有数据由调用方通过 data 参数提供。
   在需要为场景图层节点组装提示词或被其他 skill 调用时使用。
 argument-hint: <layer_type> <data_json>
@@ -20,7 +20,7 @@ allowed-tools: Read, Bash, Write, Edit
 
 ## 核心转换：Scene 字段 → 自然语言场景描述
 
-Scene 的视觉维度以**自由文本 + 标签**存储（构图/光影/配色无字段——DSL 链真源为 room.yml 几何；本链为无建模存量的回退面，DSL 链的 prompt 由 scene-layer-designer 直接调 `slice_scenes.py --emit-prompt` 现场投影，不经本 skill）。组装时将各维度展开为**自然语言描述句**，按 reference 模板的 `用途→主体(空间)→环境→风格` 结构组织成完整 prompt。
+Scene 的视觉维度以**自由文本 + 标签**存储（构图/光影/配色无字段——Blender 链的真源是空间脚本；本链为无建模存量的回退面，那条链的 prompt 由 scene-layer-designer 调 `.claude/scripts/blend_run.py` 脚本拼出，不经本 skill）。组装时将各维度展开为**自然语言描述句**，按 reference 模板的 `用途→主体(空间)→环境→风格` 结构组织成完整 prompt。
 
 - `vibe`（氛围一句话，含天气表达）→ 主体段氛围 + 环境段基调
 - `time_of_day`（时段标签）→ 主体段时间
