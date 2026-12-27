@@ -1,8 +1,8 @@
 ---
 name: ink-washer
 description: |
-  洗稿器的入口说明（实现是工作区 Harness/ink-washer/ 下的独立工具，不依赖本仓库），两段：洗事件——把一个事件的轻小说（Event.status = 1）按图上的骨架洗成事件级 台词.ink
-  （Harness 的 26_事件工坊/ink/<事件hexid>.ink，Event.status 1 → 10，人在 dashboard 事件页审）；拼节——把一个节成员事件已批（Event.status = 11）的事件级 ink 拼成节级 台词.ink
+  洗稿器的入口说明（实现是工作区 Harness/ink-washer/ 下的独立工具，不依赖本仓库），两段：洗事件——把一个事件的轻小说或修订稿（Event.status = 1 / 2）按图上的骨架洗成事件级 台词.ink
+  （Harness 的 26_事件工坊/ink/<事件hexid>.ink，Event.status 1 / 2 → 10，人在 dashboard 事件页审）；拼节——把一个节成员事件已批（Event.status = 11）的事件级 ink 拼成节级 台词.ink
   （一份装下全部分支：零 LLM 拼装 + 模型受控润色，改动逐条报告；硬门禁通过才写到本仓库的 25_剧本/ch<NN>/sec<MM>/台词.ink，Section.status 0 / -1 置 10，
   人在 dashboard 定稿查看页审；有的选项 / 支线还没有已批的事件级 ink 时是裁剪预览，节上记 branch_pruned，不能正式发布）。
   通常由 Harness 推进器派发或 dashboard 事件页「洗 ink」/ 看板「拼节」按钮直触；本 skill 供 plot-design 在用户直呼推进时兜底调用。
@@ -21,7 +21,7 @@ allowed-tools: Read, Bash
 
 ## 0. 入场
 
-- **洗事件的单位是事件**：轻小说已交（`Event.status = 1`），事件已入节且所在的节已组章。挂条件的支线事件照常洗。
+- **洗事件的单位是事件**：轻小说已交（`Event.status = 1`）或修订稿待重洗（`2`），事件已入节且所在的节已组章。挂条件的支线事件照常洗。
 - **拼节的单位是节**，不分周目：节在待定稿（`0` / `-1`）且已组章，不挂条件的成员事件的事件级 ink 全部已批（`Event.status = 11`）、信封新鲜。
   挂条件的支线没有已批 ink 的先不写（裁剪预览）；成员全是支线的节至少要有一个已批，否则拒绝。
 - 拒绝入场、门禁没过、让路各是什么意思、该做什么：见 Harness 的 `ink-washer/SKILL.md`。常见的五种——
@@ -39,7 +39,7 @@ R=../Harness/ink-washer/scripts/ink_runner.py
 
 python $R status                                 # 节的清单：轻小说到了几个、事件 ink 批了几个、能不能拼
 python $R wash --event <event_id> [--dry-run]     # 洗事件：轻小说 → 事件级 ink，Event 1 → 10 待审（--dry-run 产物只落状态仓）
-python $R wash --events-ready                     # 图上轻小说已交的事件挨个洗
+python $R wash --events-ready                     # 图上轻小说已交、修订稿待重洗的事件挨个洗
 python $R assemble --section <section_id> [--full-branches] [--no-polish] [--dry-run]   # 拼节：就绪的节 → 节级 ink，Section 0 / -1 → 10
 python $R check --event <event_id>                # 对事件级 ink 跑门禁（零 LLM）
 python $R check --section <section_id>            # 对节级 ink 跑门禁（零 LLM）
@@ -64,4 +64,4 @@ python $R check --section <section_id>            # 对节级 ink 跑门禁（�
 - **不手写、不手改 ink 来过门禁**：硬门禁拦下的是结构问题，要么让洗稿器再洗一遍，要么是骨架 / 轻小说的问题（报给用户）。
 - **不改图**：事件 / 节的状态、script_path、branch_pruned 只由洗稿器写。批准、驳回在 dashboard。
 - **重做的前提**：事件在 `10` / `11` 时 `wash --event` 拒绝、节在 `10` / `11` 时 `assemble` 拒绝——要重做先由人在 dashboard 驳回 / 撤回。
-- **通常不用本 skill**：轻小说已交的事件、就绪的节都由 Harness 推进器派发（或 dashboard 事件页「洗 ink」/ 看板「拼节」按钮）。plot-design 只在用户直呼推进一个就绪的节时，调它兜底拼节。
+- **通常不用本 skill**：轻小说已交、修订稿待重洗的事件与就绪的节都由 Harness 推进器派发（或 dashboard 事件页「洗 ink」/ 看板「拼节」按钮）。plot-design 只在用户直呼推进一个就绪的节时，调它兜底拼节。

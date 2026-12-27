@@ -8,14 +8,18 @@
                                                                    房间坐标写在本层自己的坐标系里（不含 translate）
     rect.room | polygon.room [data-spot, data-height, data-kind=room|stair|open|corridor]
     text.label                                                  区域名；落点在哪个房间里就归哪个房间
-    line.door | line.window [data-sill, data-name]                门窗，贴在墙上
+    line.door | line.window [data-sill, data-height, data-name]   门窗，贴在墙上。门默认闭合，放一扇门扇（data-panel 写它的颜色材质）；
+      [data-panel, data-open]                                      写了 data-open 的门是通道，不放门扇
     rect.zone | polygon.zone | circle.zone | polyline.zone       分区：室外场地里的功能区域（广场、步道、草坪、售卖亭、游乐设施…），
       [data-name, data-type, data-spot, data-h, data-floor]        见 ZONE_TYPES；data-spot = 这个分区归哪个 Spot 的脚本刻画，
-                                                                   不写 = 只占位、不刻画；写 data-h 出体块
+                                                                   不写 = 只占位、不刻画；写了 data-h、并且不归 Spot 刻画的出体块
 生成层（#overlay）由脚本重建时覆盖，解析时忽略。
-进 3D 时按层叠起来：某层的地面高度 = 下面各层 data-height 之和。平的分区铺一层地面色，有体块的分区出方盒 / 圆柱。
+进 3D 时按层叠起来：某层的地面高度 = 下面各层 data-height 之和。分区铺一层地面色，出了体块的出方盒 / 圆柱。
 
-报警只报告、不拦截（lint 的返回值只是字符串清单）。单测：python -m pytest .claude/scripts/test_svg_plan.py -q
+报警只报告、不拦截（lint 的返回值只是字符串清单）。
+
+命令行：`svg_plan.py <loc_hexid 或 svg> [--fit-viewbox] [--json <文件>] [--png <文件>]`——解析并打印报警；--fit-viewbox 把
+viewBox 改成刚好包住全部内容；预览图带了 --png 才画（不带 --png 不落盘）。单测：python -m pytest .claude/scripts/test_svg_plan.py -q
 """
 from __future__ import annotations
 
@@ -39,15 +43,26 @@ EPS = 0.01            # 贴着不算重叠的阈值（m）
 KINDS = ("room", "stair", "open", "corridor")
 KIND_NAMES = {"room": "房间", "stair": "楼梯间", "open": "外景", "corridor": "走廊"}
 WALL_SPEC, FLOOR_SPEC, CEIL_SPEC = ("#d8d6d0", "漆"), ("#8a8078", "默认"), ("#e2e0da", "漆")   # (颜色, 材质词)
-DOOR_SPEC = ("#6a5a48", "木")
+DOOR_SPEC = ("#6a5a48", "木")      # 闭合门扇的默认（颜色, 材质词）；门默认闭合，写了 data-open 才是通道
 CEIL_DROP = 0.01      # 下面还有楼层的房间，天花往下让出的量（m）：不和上层地板的底面打架
-OPEN_REACH = 2.0      # 门外这个距离内有室外场地，就当门通向它（敞口，不放门扇）
+
+# ── 建筑外观件（只给室外机位看）──
+FACADE_SKIN = 0.02      # 外墙外皮的厚度（m）
+FACADE_EAVE = 0.25      # 屋面板四周挑出墙外皮的距离（m）
+FACADE_PROBE = 0.5      # 判定一面墙的外面是不是建筑外面：沿墙每隔这么远取一点（m）
+FACADE_SPEC = ("#e6e0d4", "漆")        # 外墙
+ROOF_SPEC = ("#57534e", "金属")        # 屋面
+FRAME_SPEC = ("#3a3a3c", "金属")       # 窗框
+GLASS_SPEC = ("#a9c4d2", "玻璃")       # 窗玻璃
+SILL_SPEC = ("#cfcbc2", "石")          # 窗台
+STOOP_SPEC = ("#c9c4ba", "石")         # 门外的平台
+CANOPY_SPEC = ("#4b4844", "金属")      # 门上的雨棚
 
 # ── 分区（室外场地里的功能区域）──
 ZONE_TYPES = ("plaza", "path", "lawn", "parking", "water", "building", "booth", "service", "gate", "ride", "track")
 ZONE_NAMES = {"plaza": "广场", "path": "步道", "lawn": "草坪绿化", "parking": "停车场", "water": "水面", "building": "建筑",
               "booth": "售卖亭", "service": "服务设施", "gate": "闸机/出入口", "ride": "游乐设施", "track": "轨道"}
-MASS_TYPES = ("building", "booth", "service", "gate", "ride")      # 这些类型默认有体块（data-h 可改）
+MASS_TYPES = ("building", "booth", "service", "gate", "ride")      # 这些类型不归 Spot 刻画时默认出体块（高度取 data-h，不写按 3 m）
 ZONE_FILL = {"plaza": "#efe9dc", "path": "#e3d6bd", "lawn": "#cfe3c4", "parking": "#dcdfe3", "water": "#b9d4e6",
              "building": "#c9b8a8", "booth": "#f4c98a", "service": "#b8d0e6", "gate": "#e6a23c", "ride": "#f0b4c8"}
 ZONE_SPEC = {"plaza": ("#c8bca4", "混凝土"), "path": ("#c8bca4", "混凝土"), "lawn": ("#7f8f6f", "草"), "parking": ("#9a9a96", "混凝土"),
@@ -94,6 +109,7 @@ class Opening:
     sill: float | None = None
     height: float = 1.3                        # 门 2.1、窗 1.3，除非写 data-height
     panel: tuple | None = None                 # 闭合门扇的 (颜色, 材质词)，不给用默认的木门
+    open: bool = False                         # 门写了 data-open：通道，不放门扇
 
 
 @dataclass
@@ -104,11 +120,16 @@ class Zone:
     level: int
     poly: list[tuple[float, float]]            # 本层地面系 (x, z)，米；圆已离散成多边形，折线按顶点顺序
     spot: str | None = None
-    h: float | None = None                     # 体块高度（m）；None = 平的地面色块
+    h: float | None = None                     # 平面图上写的体块高度（m）；出不出体块看 mass
     floor: tuple = ("#c8bca4", "混凝土")
     shape: str = "rect"                        # rect | polygon | circle | polyline
     center: tuple = (0.0, 0.0)                 # 圆心（地面系），圆用
     r: float = 0.0
+
+    @property
+    def mass(self):
+        """出不出体块：写了高度、并且没有 Spot 脚本刻画它。归 Spot 刻画的分区细节在脚本里，再出个体块会把细节盖住。"""
+        return self.h is not None and not self.spot
 
     @property
     def bbox(self):
@@ -162,7 +183,7 @@ class Plan:
                          for o in self.openings],
             "zones": [{**z.__dict__, "poly": [list(p) for p in z.poly], "floor": list(z.floor), "center": list(z.center),
                        "bbox": list(z.bbox), "area": round(z.area, 2), "type_name": ZONE_NAMES.get(z.type, z.type),
-                       "mass": z.h is not None} for z in self.zones],
+                       "mass": z.mass} for z in self.zones],
         }
 
 
@@ -261,14 +282,14 @@ def styled_svg(plan, here=None, margin=1.0):
                            + (f' · 地面 {r.ground:+g} m' if r.ground is not None else "") + "</text>")
         blockers = []                                              # 体块分区（图纸坐标）：平的分区的文字要避开它们
         for z in zs:
-            if z.h is not None and z.shape != "polyline":
+            if z.mass and z.shape != "polyline":
                 a, b = plan.to_sheet(z.bbox[0], z.bbox[3], f.level), plan.to_sheet(z.bbox[1], z.bbox[2], f.level)
                 blockers.append((a[0], a[1], b[0], b[1]))
         placed = []
-        for z in sorted(zs, key=lambda z: (z.h is not None, z.key)):  # 平的分区在下，体块在上
-            cls = "zone " + z.type + (" mass" if z.h is not None else "") + (" spot" if z.spot else "") + \
+        for z in sorted(zs, key=lambda z: (z.mass, z.key)):     # 平的分区在下，体块在上
+            cls = "zone " + z.type + (" mass" if z.mass else "") + (" spot" if z.spot else "") + \
                   (" here" if here and z.spot and z.spot == here else "")
-            info = f"{ZONE_NAMES[z.type]} · " + ("有体块，高 %g m" % z.h if z.h is not None else "平的") + (" · 归 Spot 脚本刻画" if z.spot else " · 只占位")
+            info = f"{ZONE_NAMES[z.type]} · " + ("有体块，高 %g m" % z.h if z.mass else "平的") + (" · 归 Spot 脚本刻画" if z.spot else " · 只占位")
             if z.shape == "polyline":
                 out.append(f'    <polyline class="track" points="{" ".join(pt(*p, f.level) for p in z.poly)}">'
                            f'<title>{escape(z.name)} · {escape(info)}</title></polyline>')
@@ -289,10 +310,10 @@ def styled_svg(plan, here=None, margin=1.0):
                 continue
             if op.kind == "window":
                 desc = f"窗 · 高 {op.height:g} m，窗台 {op.sill if op.sill is not None else 0:g} m"
-            elif _attached(plan, op) and not op.panel and _beyond_open(plan, op):
-                desc = "敞口（通向室外场地，无门扇）"
+            elif op.open:
+                desc = f"通道 · 高 {op.height:g} m，无门扇"
             else:
-                desc = f"门 · 高 {op.height:g} m" + ("" if op.panel else "（默认木门扇）")
+                desc = f"门 · 高 {op.height:g} m，闭合" + ("" if op.panel else "（默认木门扇）")
             (x1, y1), (x2, y2) = plan.to_sheet(op.a[0], op.a[1], f.level), plan.to_sheet(op.b[0], op.b[1], f.level)
             lx, ly = _opening_label(plan, op, f.level, x1, y1, x2, y2, rooms)
             out.append(f'    <line class="{op.kind}" x1="{x1:.3f}" y1="{y1:.3f}" x2="{x2:.3f}" y2="{y2:.3f}">'
@@ -329,7 +350,7 @@ def zone_label(plan, z, level, blockers=(), fs_max=0.9):
             return dict(x=x, y=cy + 0.17, fs=0.5, anchor="end", dim=None, box=(x - len(z.name) * 0.5 - 0.1, cy - 0.3, x + len(z.name) * 0.5 + 0.1, cy + 0.3))
         return dict(x=cx, y=sy0 - 0.2, fs=0.5, anchor="middle", dim=None, box=(cx - len(z.name) * 0.25 - 0.1, sy0 - 0.7, cx + len(z.name) * 0.25 + 0.1, sy0))
     fs = max(0.3, min(fs_max, (w - 0.4) / max(1, len(z.name)), h - 0.6))
-    size = (f"⌀ {2 * z.r:g} m" if z.shape == "circle" else f"{w:g} × {h:g} m") + (f" · 高 {z.h:g} m" if z.h is not None else "")
+    size = (f"⌀ {2 * z.r:g} m" if z.shape == "circle" else f"{w:g} × {h:g} m") + (f" · 高 {z.h:g} m" if z.mass else "")
     fs_d = fs * 0.67
     show_dim = h >= 2.2
     if show_dim:                                                  # 尺寸行放不下就整体缩一点字；再放不下就不给尺寸行
@@ -384,7 +405,8 @@ def _legend(plan):
     from html import escape
     _, lx, ly = _legend_vb(plan, 1.0)
     types = [t for t in ZONE_TYPES if any(z.type == t for z in plan.zones)]
-    rows = [(ZONE_NAMES[t], ZONE_FILL[t] if t != "track" else None, "有体块" if t in MASS_TYPES else "平的") for t in types]
+    rows = [(ZONE_NAMES[t], ZONE_FILL[t] if t != "track" else None,
+             "有体块" if any(z.type == t and z.mass for z in plan.zones) else "平的") for t in types]
     rows += [("粗红边 = 归 Spot 脚本刻画", None, "spot"), ("其余分区只占位、不刻画", None, None)]
     h = 1.3 + len(rows) * 0.95 + 1.3
     out = [f'  <g class="legend"><rect x="{lx - 0.4:.3f}" y="{ly:.3f}" width="{LEGEND_W - 0.4:.3f}" height="{h:.3f}" fill="#fff" '
@@ -513,6 +535,11 @@ def _f(el, attr, default, warn, ctx):
     return float(m.group(1))
 
 
+def _flag(el, attr):
+    """开关型的 data-* 属性：写了、并且不是 0 / false / no，才算开。"""
+    return (el.get(attr) or "").strip().lower() not in ("", "0", "false", "no")
+
+
 def _decor(el, attr, default, warn, ctx):
     """data-wall / data-floor / data-ceiling："#rrggbb" 或 "#rrggbb:材质词"。"""
     raw = el.get(attr)
@@ -601,7 +628,8 @@ def _zone(el, floor, warn, n):
     if shape != "polyline" and typ == "track":
         warn(f"W13 {ctx}：轨道（track）要用 polyline 画")
     h = _f(el, "data-h", None, warn, ctx)
-    if h is None and typ in MASS_TYPES:
+    spot = el.get("data-spot") or None
+    if h is None and typ in MASS_TYPES and not spot:               # 归 Spot 刻画的分区不出体块，不用补高度
         h = 3.0
         warn(f"W13 {ctx}：「{el.get('data-name') or ZONE_NAMES[typ]}」是有体块的类型，没写 data-h，按 {h:g} m 出体块")
     if h is not None and (shape == "polyline" or h <= 0):
@@ -609,7 +637,7 @@ def _zone(el, floor, warn, n):
         h = None
     spec = _decor(el, "data-floor", ZONE_SPEC[typ], warn, ctx)
     return Zone(key=el.get("id") or f"L{floor.level}Z{n}", name=el.get("data-name") or ZONE_NAMES[typ], type=typ, level=floor.level,
-                poly=poly, spot=el.get("data-spot") or None, h=h, floor=spec, shape=shape, center=center, r=r)
+                poly=poly, spot=spot, h=h, floor=spec, shape=shape, center=center, r=r)
 
 
 def load(src, spots=None, open_shell=False):
@@ -732,7 +760,8 @@ def load(src, spots=None, open_shell=False):
                     b=(_f(el, "x2", 0.0, warn, kind), -_f(el, "y2", 0.0, warn, kind)),
                     sill=_f(el, "data-sill", 0.9, warn, kind) if kind == "window" else None,
                     height=_f(el, "data-height", 2.1 if kind == "door" else 1.3, warn, kind),
-                    panel=_decor(el, "data-panel", DOOR_SPEC, warn, kind) if el.get("data-panel") else None))
+                    panel=_decor(el, "data-panel", DOOR_SPEC, warn, kind) if el.get("data-panel") else None,
+                    open=_flag(el, "data-open")))
 
     lint(plan, spots=spots, open_shell=open_shell)
     return plan
@@ -789,7 +818,10 @@ def lint(plan, spots=None, open_shell=False):
             warn(f"W20 {z.level}F 分区「{z.name}」超出场地红线")
         if z.spot:
             by_spot.setdefault(z.spot, set()).add(z.level)
-    mass = [z for z in plan.zones if z.h is not None]
+    for op in plan.openings:
+        if op.kind == "door" and op.open and op.panel:
+            warn(f"W13 {op.level}F 门「{op.name}」既写了 data-open 又写了 data-panel：按通道处理，不放门扇")
+    mass = [z for z in plan.zones if z.mass]
     for i, a in enumerate(mass):
         for b in mass[i + 1:]:
             if a.level == b.level and overlap_depth(a.poly, b.poly) > 0:
@@ -871,13 +903,6 @@ def _gap(a, b):
     return gz if gz > EPS and gx <= EPS else None
 
 
-def _beyond_open(plan, op):
-    """门外面是不是同层的室外场地（敞开区域离门中点不到 OPEN_REACH 米）：是，门就是敞口，不放门扇。"""
-    mid = ((op.a[0] + op.b[0]) / 2, (op.a[1] + op.b[1]) / 2)
-    return op.kind == "door" and any(r.kind == "open" and r.level == op.level and boundary_dist(mid, r.poly) <= OPEN_REACH
-                                     for r in plan.rooms)
-
-
 # ── 外壳：平面图 → 零件 ──
 def _part(name, kind, room, x0, x1, y0, y1, z0, z1, spec):
     return dict(name=name, kind=kind, level=room.level, room=room.key, x0=min(x0, x1), x1=max(x0, x1),
@@ -899,6 +924,7 @@ def shell_parts(plan, wall_t=WALL_T, apron=OPEN_APRON):
     房间的多边形是室内净范围，墙贴在外面；两间之间留 2 × 墙厚，各出一面。
     返回 (零件, 开口记录)；开口记录同总平面脚本的口径（axis / u / n / y 都是绝对坐标），给 check 读。
     楼梯间：上层不铺地板（留洞），下层不铺天花；楼梯本身由 Spot 脚本建。
+    门洞脚下：两边的墙的占位上谁的地面都没有，室内门补一块 threshold（门外是室外场地的不补，场地地面盖着）。
     """
     t = wall_t
     parts, openings, slabs = [], [], {}
@@ -959,9 +985,10 @@ def shell_parts(plan, wall_t=WALL_T, apron=OPEN_APRON):
                                   base + (sz0 if sz0 > 1e-6 else -t), base + sz1, r.wall))   # 从地面起的墙伸到地板之下
             for hu0, hu1, y0, y1, op in holes:
                 openings.append(dict(id=op.key, kind=op.kind, axis=axis, u0=hu0, u1=hu1, n0=n0, n1=n1, y0=base + y0,
-                                     y1=base + y1, room=r.key, side=None, name=op.name, level=r.level))
+                                     y1=base + y1, room=r.key, side=None, name=op.name, level=r.level, open=op.open))
                 slabs.setdefault(op.key, []).append((r, axis, hu0, hu1, n0, n1))
-    # 分区：平的铺一层地面色（比场地地面高 ZONE_T），有体块的出方盒 / 圆柱；折线（轨道）不出东西
+    # 分区：平的铺一层地面色（比场地地面高 ZONE_T），出了体块的出方盒 / 圆柱；折线（轨道）不出东西。
+    # 归 Spot 刻画的分区不出体块（细节在脚本里，体块会把它盖住）。
     from types import SimpleNamespace
     for z in plan.zones:
         if z.shape == "polyline":
@@ -971,29 +998,166 @@ def shell_parts(plan, wall_t=WALL_T, apron=OPEN_APRON):
         gy = base + ((site.ground if site and site.ground is not None else 0.0))
         owner = site or SimpleNamespace(key=f"L{z.level}", level=z.level)
         x0, x1, z0, z1 = z.bbox
-        top = gy + (z.h if z.h is not None else ZONE_T)
+        top = gy + (z.h if z.mass else ZONE_T)
         if z.shape == "circle":
-            parts.append(dict(name=f"zone_{z.key}", kind="zone_mass" if z.h is not None else "zone_ground", shape="cylinder", r=z.r,
+            parts.append(dict(name=f"zone_{z.key}", kind="zone_mass" if z.mass else "zone_ground", shape="cylinder", r=z.r,
                               cx=z.center[0], cy=-z.center[1], z0=gy, z1=top, level=z.level, room=owner.key, color=z.floor[0], mat=z.floor[1]))
             continue
         rects = rect_decompose(z.poly) if rectilinear(z.poly) and len(z.poly) > 4 else [(x0, x1, z0, z1)]
         for i, (xa, xb, za, zb) in enumerate(rects):
-            parts.append(_part(f"zone_{z.key}_{i}", "zone_mass" if z.h is not None else "zone_ground", owner, xa, xb, -zb, -za, gy, top, z.floor))
+            parts.append(_part(f"zone_{z.key}_{i}", "zone_mass" if z.mass else "zone_ground", owner, xa, xb, -zb, -za, gy, top, z.floor))
     for op in plan.openings:
         got = sorted(slabs.get(op.key, []), key=lambda s: s[4])
         if op.kind != "door" or not got:
             continue
         base = plan.floor(op.level).base
-        if len(got) == 1 and (op.panel or not _beyond_open(plan, op)):   # 只通向未建模的一侧放闭合门扇；通向室外场地的是敞口，除非点名要门扇
-            r, axis, u0, u1, n0, n1 = got[0]
-            nm = (n0 + n1) / 2
+        r, axis, u0, u1 = got[0][:4]
+        if not op.open:                                            # 门默认闭合：一扇门扇（颜色材质取 data-panel，默认木门），居中在两面墙的门洞里
+            nm = (got[0][4] + got[-1][5]) / 2
             parts.append(_box(f"door_{op.key}", "door", r, axis, u0, u1, nm - 0.02, nm + 0.02, base, base + op.height,
                               op.panel or DOOR_SPEC))
-        for k, (ra, aa, ua0, ua1, na0, na1), (rb, ab, ub0, ub1, nb0, nb1) in zip(range(len(got)), got, got[1:]):
-            if nb0 - na1 > EPS and (aa, ua0, ua1) == (ab, ub0, ub1):   # 两面的墙没贴上：门洞下面补一块地面
-                parts.append(_box(f"shell_door_{op.key}_threshold_{k}", "threshold", ra, aa, ua0, ua1, na1, nb0,
-                                  base - t, base, ra.floor))
+        indoor = len(got) > 1 or not any(r.kind == "open" and r.level == op.level for r in plan.rooms)
+        if indoor:                                                 # 门的两边都是室内：墙的占位谁的地面都不盖，门洞脚下要补一块地面
+            if all(e[1:4] == (axis, u0, u1) for e in got):        # 各面的墙对得上：从第一面墙的内沿到最后一面墙的外沿补一整条
+                parts.append(_box(f"shell_door_{op.key}_threshold_0", "threshold", r, axis, u0, u1, got[0][4], got[-1][5],
+                                  base - t, base, r.floor))
+            else:                                                 # 两面的墙没对齐：各补各的墙脚
+                parts += [_box(f"shell_door_{op.key}_threshold_{k}", "threshold", e[0], e[1], e[2], e[3], e[4], e[5],
+                               base - t, base, e[0].floor) for k, e in enumerate(got)]
     return parts, openings
+
+
+# -*- coding: utf-8 -*-
+# ── 建筑外观件：平面图 → 只给室外机位看的外立面 ──
+def _fpart(name, sub, room, x0, x1, y0, y1, z0, z1, spec, pname):
+    return dict(name=name, kind="facade", facade=sub, level=room.level, room=room.key, x0=min(x0, x1), x1=max(x0, x1),
+                y0=min(y0, y1), y1=max(y0, y1), z0=min(z0, z1), z1=max(z0, z1), color=spec[0], mat=spec[1], pname=pname)
+
+
+def _near_room(rooms, x, y, level, margin):
+    """地面系的这个点是不是落在某个房间的墙里：离本层哪个房间都不超过 margin 才算外面。"""
+    return any(r.level == level and r.bbox[0] - margin <= x <= r.bbox[1] + margin
+               and -r.bbox[3] - margin <= y <= -r.bbox[2] + margin for r in rooms)
+
+
+def _holes_on(plan, r, along_x, n_at, u_lo, u_hi):
+    """房间 r 这一面墙上（地面系：沿墙坐标范围 u_lo…u_hi、墙线在 n_at）的门窗洞：(沿墙起止, 离地起止)。"""
+    holes = []
+    for op in plan.openings:
+        if op.level != r.level:
+            continue
+        a, b = (op.a[0], -op.a[1]), (op.b[0], -op.b[1])
+        if along_x:
+            if abs(a[1] - n_at) > TOL or abs(b[1] - n_at) > TOL or abs(b[0] - a[0]) < abs(b[1] - a[1]):
+                continue
+            hu0, hu1 = max(min(a[0], b[0]), u_lo), min(max(a[0], b[0]), u_hi)
+        else:
+            if abs(a[0] - n_at) > TOL or abs(b[0] - n_at) > TOL or abs(b[1] - a[1]) < abs(b[0] - a[0]):
+                continue
+            hu0, hu1 = max(min(a[1], b[1]), u_lo), min(max(a[1], b[1]), u_hi)
+        if hu1 - hu0 < 0.05:
+            continue
+        y0 = (op.sill or 0.0) if op.kind == "window" else 0.0
+        holes.append((hu0, hu1, y0, y0 + op.height))
+    return holes
+
+
+def facade_parts(plan, openings, wall_t=WALL_T):
+    """建筑外观件（纯数据，同 shell_parts 的长方体 dict；kind 一律是 facade，facade 是小类）。
+
+    外壳是给室内机位设计的：墙、地板、天花、门扇。站在室外看，它只是一块带洞的墙板——没有屋檐，窗只是墙上的洞，
+    外墙与内墙同色。这里补上从平面图能直接推出来的外观件，全部贴在墙的外侧、窗洞里和顶层天花之上：
+        wall    外墙外皮：贴在露在建筑外面的墙段上，带着门窗洞；两间之间、紧挨着别的房间的墙不出。一层一件
+        roof    屋面板：铺在最高一层房间的天花之上，四周挑出 FACADE_EAVE。一件
+        glass / frame / sill    窗：玻璃面、框与竖梃、窗台。只给外面是建筑外面的窗
+        stoop / canopy          门：外面是建筑外面的门，门外一块平台、门上一块雨棚
+    同名的长方体属于同一件（窗框与竖梃是一件）。平面图上没有立面信息，颜色材质用默认值。
+    openings 是 shell_parts 的第二个返回值。
+    """
+    t, skin, parts = wall_t, FACADE_SKIN, []
+    closed = [r for r in plan.rooms if r.kind != "open"]
+    for r in closed:                                               # 外墙外皮
+        base = plan.floor(r.level).base
+        pts = [(x, -z) for x, z in r.poly]                          # 地面系
+        for i in range(len(pts)):
+            (ax, ay), (bx, by) = pts[i], pts[(i + 1) % len(pts)]
+            dx, dy = bx - ax, by - ay
+            length = math.hypot(dx, dy)
+            if length < EPS:
+                continue
+            ux, uy, nx, ny = dx / length, dy / length, -dy / length, dx / length   # 沿墙方向、外法线，同 shell_parts
+            along_x = abs(dx) >= abs(dy)
+            n_at, sgn = (ay, 1.0 if ny > 0 else -1.0) if along_x else (ax, 1.0 if nx > 0 else -1.0)
+            u = (lambda s: ax + ux * s) if along_x else (lambda s: ay + uy * s)   # 沿边走到 s 米处的沿墙坐标
+            holes = _holes_on(plan, r, along_x, n_at, min(u(0.0), u(length)), max(u(0.0), u(length)))
+            others = [o for o in closed if o is not r]
+            n_seg = max(1, math.ceil(length / FACADE_PROBE))
+            step, runs, start = length / n_seg, [], None           # 露在建筑外面的一段段墙：沿边的起止
+            for k in range(n_seg):
+                mid = (k + 0.5) * step
+                free = not _near_room(others, ax + ux * mid + nx * (t + 0.06), ay + uy * mid + ny * (t + 0.06), r.level, t + 0.02)
+                if free and start is None:
+                    start = k * step
+                if not free and start is not None:
+                    runs.append((start, k * step))
+                    start = None
+            if start is not None:
+                runs.append((start, length))
+            for s0, s1 in runs:
+                s0 -= t if s0 < EPS else 0.0                       # 到了转角就跟着墙包过去 t
+                s1 += t if length - s1 < EPS else 0.0
+                ua, ub = sorted((u(s0), u(s1)))
+                for sa, sb, sz0, sz1 in wall_segments(ua, ub, r.height, holes):
+                    nn = sorted((n_at + sgn * t, n_at + sgn * (t + skin)))
+                    xx, yy = ((sa, sb), nn) if along_x else (nn, (sa, sb))
+                    parts.append(_fpart(f"facade_wall_L{r.level}", "wall", r, xx[0], xx[1], yy[0], yy[1],
+                                        base + (sz0 if sz0 > 1e-6 else -t), base + sz1, FACADE_SPEC, "外墙"))
+    hi = max(f.level for f in plan.floors)
+    for k, r in enumerate(closed):                                  # 屋面板：最高一层，每块矩形外挑，相邻的错开 2 mm 不打架
+        if r.level != hi:
+            continue
+        top = plan.floor(r.level).base + r.height + t
+        for xa, xb, za, zb in rect_decompose(r.poly):
+            e = t + FACADE_EAVE
+            parts.append(_fpart("facade_roof", "roof", r, xa - e, xb + e, -zb - e, -za + e, top + 0.002 * k,
+                                top + 0.06 + 0.002 * k, ROOF_SPEC, "屋檐"))
+    for o in openings:                                              # 窗与门：只管外面是建筑外面的那一面墙
+        r = next((c for c in closed if c.key == o["room"]), None)
+        if r is None:
+            continue
+        u0, u1, n0, n1, z0, z1, ax = o["u0"], o["u1"], o["n0"], o["n1"], o["y0"], o["y1"], o["axis"] == "x"
+        uc, nc, zc = (u0 + u1) / 2, (n0 + n1) / 2, (z0 + z1) / 2
+        outs = []                                                   # 墙的哪一面是建筑外面
+        for s in (-1, 1):
+            pu, pn = uc, (n0 if s < 0 else n1) + s * 0.3
+            if not _near_room(closed, *((pu, pn) if ax else (pn, pu)), o["level"], t + 0.02):
+                outs.append(s)
+        if not outs:
+            continue
+
+        def put(name, sub, spec, pname, du, dz, dn, cu, cz, cn):    # 沿墙的板：du 沿墙长、dz 高、dn 厚
+            uu, nn = (cu - du / 2, cu + du / 2), tuple(sorted((cn - dn / 2, cn + dn / 2)))
+            parts.append(_fpart(name, sub, r, *((uu + nn) if ax else (nn + uu)), cz - dz / 2, cz + dz / 2, spec, pname))
+
+        if o["kind"] == "window":
+            name, du, dz = o.get("name") or "窗", u1 - u0, z1 - z0
+            put(f"facade_glass_{o['id']}", "glass", GLASS_SPEC, name, du, dz, 0.04, uc, zc, nc)
+            f, fd, n_m = 0.07, (n1 - n0) + 0.03, round(du / 1.1) - 1
+            put(f"facade_frame_{o['id']}", "frame", FRAME_SPEC, name, du, f, fd, uc, z1 - f / 2, nc)
+            put(f"facade_frame_{o['id']}", "frame", FRAME_SPEC, name, du, f, fd, uc, z0 + f / 2, nc)
+            put(f"facade_frame_{o['id']}", "frame", FRAME_SPEC, name, f, dz, fd, u0 + f / 2, zc, nc)
+            put(f"facade_frame_{o['id']}", "frame", FRAME_SPEC, name, f, dz, fd, u1 - f / 2, zc, nc)
+            for m in range(max(0, n_m)):
+                put(f"facade_frame_{o['id']}", "frame", FRAME_SPEC, name, 0.05, dz, fd, u0 + du * (m + 1) / (n_m + 1), zc, nc)
+            put(f"facade_sill_{o['id']}", "sill", SILL_SPEC, name, du + 0.12, 0.05, (n1 - n0) + 0.16, uc, z0 - 0.025, nc)
+        else:
+            for s in outs:
+                edge, tag = (n0 if s < 0 else n1), ("m" if s < 0 else "p")
+                put(f"facade_stoop_{o['id']}{tag}", "stoop", STOOP_SPEC, "门前平台", u1 - u0 + 0.5, 0.14, 0.9, uc, z0 - 0.07,
+                    edge + s * 0.45)
+                put(f"facade_canopy_{o['id']}{tag}", "canopy", CANOPY_SPEC, "雨棚", u1 - u0 + 0.8, 0.08, 1.1, uc, z1 + 0.35,
+                    edge + s * 0.55)
+    return parts
 
 
 # ── 预览 ──
@@ -1044,8 +1208,9 @@ def draw_plan(plan, out, scale=60, cameras=(), footprints=(), font_path=None):
     x0, y0 = min(b[0] for b in boxes), min(b[1] for b in boxes)
     x1, y1 = max(b[2] for b in boxes), max(b[3] for b in boxes)
     W, H = int(math.ceil((x1 - x0) * scale)) + pad * 2, int(math.ceil((y1 - y0) * scale)) + pad * 2 + int(scale * 0.5)
-    legend = [f"{ZONE_NAMES[t]}{'（有体块）' if t in MASS_TYPES else ''}" for t in ZONE_TYPES if any(z.type == t for z in plan.zones)]
-    legend += ["粗深边 = 有体块 / 有 Spot 的分区；其余只占位"]
+    legend = [f"{ZONE_NAMES[t]}{'（有体块）' if any(z.type == t and z.mass for z in plan.zones) else ''}"
+              for t in ZONE_TYPES if any(z.type == t for z in plan.zones)]
+    legend += ["粗深边 = 有体块的分区（只占位）；归 Spot 刻画的分区不出体块，细节在脚本里"]
     if legend and not plan.zones:
         legend = []
     H += int(scale * 0.8) * len(legend) + (int(scale * 0.4) if legend else 0)
@@ -1066,20 +1231,20 @@ def draw_plan(plan, out, scale=60, cameras=(), footprints=(), font_path=None):
             dr.text((cx, cy), r.name, fill="#111", font=f_label, anchor="mm")
     blockers = []
     for z in plan.zones:
-        if z.h is not None and z.shape != "polyline":
+        if z.mass and z.shape != "polyline":
             a, b = px(*plan.to_sheet(z.bbox[0], z.bbox[3], z.level)), px(*plan.to_sheet(z.bbox[1], z.bbox[2], z.level))
             blockers.append((min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])))
     placed = []
-    for z in sorted(plan.zones, key=lambda z: (z.h is not None, z.key)):
+    for z in sorted(plan.zones, key=lambda z: (z.mass, z.key)):
         pts = [px(*plan.to_sheet(x, z_, z.level)) for x, z_ in z.poly]
-        edge = "#4a4a4a" if z.h is not None else "#6b6b6b"
+        edge = "#4a4a4a" if z.mass else "#6b6b6b"
         if z.shape == "polyline":
             dr.line(pts, fill="#c95450", width=max(6, int(scale * 0.3)), joint="curve")
             if font_path:
                 lx, ly = px(*_track_label(plan, z, z.level))
                 dr.text((lx, ly), z.name, fill="#7a2626", font=f_dim, anchor="mm")
             continue
-        dr.polygon(pts, fill=ZONE_FILL[z.type], outline=edge, width=max(2, int(scale * (0.1 if z.h is not None else 0.06))))
+        dr.polygon(pts, fill=ZONE_FILL[z.type], outline=edge, width=max(2, int(scale * (0.1 if z.mass else 0.06))))
         if font_path:
             lab = zone_label(plan, z, z.level, blockers + placed)
             placed.append(lab["box"])
@@ -1165,12 +1330,13 @@ def main(argv=None):
         print("JSON", js)
     if "--fit-viewbox" in a and plan.path.is_file():
         print("VIEWBOX", fit_view_box(plan.path, plan))
-    try:
-        out = out or plan.path.with_suffix(".png")
-        draw_plan(plan, out)
-        print("PNG", out)
-    except ImportError:
-        print("PNG_SKIP 没有 PIL")
+    if "--png" in a:                                             # 预览图按需出：平时只解析与报警，平面图看 dashboard 的节点卡或 plan_cams.png
+        try:
+            out = out or plan.path.with_suffix(".png")
+            draw_plan(plan, out)
+            print("PNG", out)
+        except ImportError:
+            print("PNG_SKIP 没有 PIL")
     return 0
 
 

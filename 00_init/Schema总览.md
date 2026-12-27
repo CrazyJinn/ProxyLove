@@ -31,7 +31,7 @@
 > 所有节点 ID 使用雪花算法 Base62 编码（如 `Nv93TkkkgC`），全局唯一、无前缀，由 `.claude/scripts/snowflake_base62.py` 生成；引用已有节点时通过名称从数据库查询 ID，不依赖前缀推断。
 
 **剧情——事件与信息**
-- **Event** — 某时某刻发生的某件事；带草稿状态（`status`：洗稿车道 0 待写稿 → 1 轻小说已交 / -1 作废重写；跑团车道 0 → 10 草稿待审 → 11 已批）与草稿路径（`draft_path`），见 [剧情/Event.md](剧情/Event.md)
+- **Event** — 某时某刻发生的某件事；带草稿状态（`status`：洗稿车道 0 待写稿 → 1 轻小说已交 / 2 修订稿待重洗 / -1 作废重写；跑团车道 0 → 10 草稿待审 → 11 已批）与草稿路径（`draft_path`），见 [剧情/Event.md](剧情/Event.md)
 - **SubEvent** — 事件在机位层的演出物化（到场/换区/离开/换装）；挂 anchored_at/appears_as 两边，无 status
 - **Info** — 一条事实（Event 记「发生」，Info 记「事实」）。按何时为真分两类、挂靠边互斥：**固有 Info**（`(Character|Location) ─has_info→`，开篇前就已为真；title 写描述性文字、不带宿主名）/ **事件 Info**（故事内某个动作使之成立；title 是带主语的完整事实句；挂 `Event ─establishes→`；成立动作在戏外或那场戏不建则挂 `(Character|Location) ─origin_of→`，并在 Info 上记 `start_time`）。宿主默认自知名下的事实；知晓分布由 Cognition 层承载，交付时机归写作层裁量（见 [剧情/Info.md](剧情/Info.md)）
 - **Cognition** — 一条认知持有（某角色对某 Info——固有或事件——以什么态度持有什么认知，来路是哪一种）。forms 可选：有 forms = 自锚事件起得知；无 forms = 开篇前就持有的前史认知（只能指向固有 Info）。来路 `channel`：`SELF` / `WITNESS` / `TOLD` / `REMOTE` / `INFERRED`；来源 `source_of` 可选。封闭世界：既无有效认知链、也不是宿主 = 不知情；认知编年史——同 (Character, Info) 多条并存，态度转变=追加新条目旧条保留；见 [剧情/Cognition.md](剧情/Cognition.md)）
@@ -405,7 +405,7 @@ MATCH (c:Character) WHERE c.name='角色名' RETURN c.id AS id
 
 **字段判定基准**：任何 Spot/Scene 字段新增或改写前问——它属于哪个信息层？与上表既有载体的语义重叠即违背设计意图，须归位到对应载体。
 
-> **id 锚定**：产物目录/文件名一律用节点 id 的 **hexid**（`to_hexid(id)`，16 位小写 hex，`snowflake_base62.py`）——Location/Spot/Scene 改名零漂移，name 只作人读。目录结构：`07_场景美术/<location_id>/<location_id>.build.py`（总平面脚本）与 `07_场景美术/<location_id>/<spot_id>/<spot_id>.build.py`（Spot 脚本，空间事实真源）、`07_场景美术/<location_id>/<spot_id>/<scene_id>/<layer_type>/…`（图层产物）。脚本里的人读注释与 desc 保留为非权威注记（改名不迁移，仅展示），机位一律以相机所属的 Scene id 定位。同目录下留着不动的 `.yml` 是迁移前的旧链留档。
+> **id 锚定**：产物目录/文件名一律用节点 id 的 **hexid**（`to_hexid(id)`，16 位小写 hex，`snowflake_base62.py`）——Location/Spot/Scene 改名零漂移，name 只作人读。目录结构：`07_场景美术/<location_id>/<location_id>.svg`（平面图，布局真源）与 `07_场景美术/<location_id>/<spot_id>/<spot_id>.build.py`（Spot 脚本，近场的空间事实真源）、`07_场景美术/<location_id>/<spot_id>/<scene_id>/<layer_type>/…`（图层产物）。脚本里的人读注释与 desc 保留为非权威注记（改名不迁移，仅展示），机位一律以相机所属的 Scene id 定位。
 
 > **Event 驱动化（已实施）**：`anchored_at` 端点由 Spot 上移到 Scene（迁移规则 = 存量边沿 `Spot─realizes→Scene` 一跳重挂）；`part_of` 方向翻转为 `Location → Spot`（父→子，与全局上游→下游约定统一）。
 

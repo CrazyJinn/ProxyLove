@@ -1,5 +1,4 @@
 # 菜市场 / 菜市场-水产蔬菜摊区  (Blender 5.2 LTS)
-# 由 migrate_build_kit.py 从 blend_lib 脚本转成 scene_kit：物件、灯、相机与原脚本一一对应，坐标是平面图坐标。
 import bpy, scene_kit as K
 
 S = K.spot("0553f0cdb4c00000")    # 菜市场-水产蔬菜摊区

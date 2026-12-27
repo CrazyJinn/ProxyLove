@@ -1,19 +1,18 @@
 # -*- coding: utf-8 -*-
 """blend_rules —— 场景背景出图链里不碰 bpy 的规则与算法。
 
-常量（相机契约、立绘安全区、界面区）、材质词族、投影、带洞墙的分段、提示词的色块对照、对话线、指纹、
-槽位图的形状、迁移时的机位归一。blend_lib / blend_check / blend_render（Blender 内）与 blend_run /
-prompt_i2i / migrate_room_yml（系统 Python）都从这里取：门禁、渲染、提示词三步读的是同一份数值。
-纯标准库，单测：python -m pytest .claude/scripts/test_blend_rules.py -q
+常量（相机契约、立绘安全区、界面区）、材质词族、投影、带洞墙的分段、提示词的色块对照、对话线、
+界面区的形状、文件放在哪。scene_kit / blend_check / blend_render（Blender 内）与 blend_run / prompt_i2i
+（系统 Python）都从这里取：门禁、渲染、提示词三步读的是同一份数值。纯标准库。
+单测：python -m pytest .claude/scripts/test_blend_rules.py -q
 """
-import hashlib
-import json
 import math
 import sys
 from pathlib import Path
 
 # ── 路径约定 ──
-DATA_DIRNAME = "07_场景美术"                 # build 脚本与各 Scene 产物的根（项目根相对）
+DATA_DIRNAME = "07_场景美术"                 # 数据根：平面图、Spot 脚本与各 Scene 的产物（项目根相对，入库的在 git 里）
+WORK_DIRNAME = ".tmp/scene-bg"               # 工作根：每次运行都会重画的中间物与诊断图（不入库，随时可以整个删掉）
 
 
 def asset_root():
@@ -24,6 +23,22 @@ def asset_root():
 def default_root():
     """数据根：<项目根>/07_场景美术。试跑时用 --out / --root 指到别处。"""
     return asset_root() / DATA_DIRNAME
+
+
+def work_root(root=None):
+    """工作根：数据根的上一级下的 .tmp/scene-bg。数据根是 <项目根>/07_场景美术 时，工作根就是 <项目根>/.tmp/scene-bg；
+    试跑把数据根指到别处，工作根跟着落在它的上一级，试跑的东西不碰正式的。"""
+    return Path(root or default_root()).resolve().parent / WORK_DIRNAME
+
+
+def work_dir(loc, root=None):
+    """一个地点的工作目录 <工作根>/<loc>/：blend、图上文字事实的导出、读数（check.json）、诊断图（机位图、剖面图、渲染总览）都在这里。"""
+    return work_root(root) / loc
+
+
+def check_path(loc, root=None):
+    """读数文件 <工作目录>/check.json：check 步写，拼提示词、画机位图、查现状读。"""
+    return work_dir(loc, root) / "check.json"
 
 
 def cli_arg(name, default=None):
@@ -44,16 +59,29 @@ LIGHT_K = 40.0                                 # 灯功率（瓦）= intensity �
 AMB_K = 2.5                                    # 环境光强度 = strength × K
 OPEN_APRON = 40.0                              # 敞开外壳的地面比房间范围四周各宽出多少（m）
 
-VIEWPOINTS = {"standing": (1.55, 1.40, 1.70), "seated": (1.15, 1.00, 1.30), "lying": (0.8, 0.50, 1.00)}
+# 站位三档（典型眼高, 下限, 上限），米。high 是高视点：只给室外场地上的机位用，站得高才越得过院墙、看得到院子
+VIEWPOINTS = {"standing": (1.55, 1.40, 1.70), "seated": (1.15, 1.00, 1.30), "lying": (0.8, 0.50, 1.00),
+              "high": (3.0, 2.4, 3.6)}
 TODS = ("清晨", "白天", "黄昏", "夜晚")
 
-# 相机契约（实施文档 4.3）。站位三档：entry 在入口墙边，reverse 在入口对面的墙边回看，free 不查离墙距离。
+# 相机契约（规程 blend-build-v2 第 5 节）
 PITCH_MAX, HORIZON, YAW_MAX = 15.0, (20.0, 52.0), 20.0
-ZONE_DIST, FOV_RANGE, SLOT_DEPTH_MAX = (0.1, 0.8), (20.0, 120.0), 3.0
-ZONES = ("entry", "reverse", "free")
-OPP = {"z+": "z-", "z-": "z+", "x+": "x-", "x-": "x+"}
+FOV_RANGE, SLOT_DEPTH_MAX = (20.0, 120.0), 3.0
+ZONES = ("entry", "reverse", "free")            # 相机的 zone 属性只认这三个值；登记层建的相机一律 free
+ROOM_TOL = 0.05                                   # 物件、相机贴墙的容差（m）：大件贴墙布置，底角正压在房间边界上不算出房
+SUPPORT_GAP = 0.05                                # 离地的物件算「有东西托着」：托着的东西顶面离它的底面最多差这么多（m）
+PIECE_GAP = 0.5                                   # 同名的部件在水平面上相隔不超过这么远才算同一件家具（m）：各算各的悬空
+NEAR_BIG = (3.5, 1.2, 0.5)                        # 近处大件：整件家具离机位不到 3.5 m、高过 1.2 m、水平两个方向都超过 0.5 m——广角会放大它，占掉立绘槽
+COVER_EMPTY = 22.0                               # 家具占画幅不到这个百分比算房间太空（20 m² 以上的室内，室外不判）：轻审驳回的图在 13–21%，已批的几乎都在 22% 以上
+NEAR_BIG_ROOM = 20.0                              # 房间不到这么多平方米不查近处大件：小房间里的家具必然离机位近；室外场地也不查
+SEATING_WORDS = ("椅", "凳", "桌", "几", "沙发", "卡座", "吧台", "前台", "收银台", "镜台")   # 「CHECK_ 坐具桌台」行点名哪些登记件：名字里带这些词的是坐具与桌台
+SEATING_NOT = ("灯", "罩", "架", "柜", "帘", "牌", "画", "杆", "钩")                        # 带着上面的词却不是坐具与桌台的：吧台吊灯、邻桌排烟罩、吧台酒架
+DOOR_BLOCK_U, DOOR_BLOCK_N = 0.15, 0.30           # 算「物件挡着门洞」：沿墙压进门洞超过这么多（m），并且离门洞两侧不到这么多（m）
+DOOR_BLOCK_Z = 0.30                               # 物件要高过门槛这么多（m）才算挡门：门口的台阶、地垫不算
+SECTION_CUT = 1.5                                 # 俯视剖面图的切面高度（离地板，m）：比门矮，门洞看得见；比人高，家具顶面留得住
+RENDER_DARK, RENDER_OVER = 0.06, 35.0             # 参考图亮度报警：亮度均值（图上存的 8 位值）低于它算过暗，纯白像素占比（%）高于它算过曝
 
-# 立绘安全区 R1 / R2 / R3，阈值同 scene-designer 的 check_framing.py；级别 WARN
+# 立绘安全区 R1 / R2 / R3（规程 blend-build-v2 第 5 节）；级别 WARN，构图取舍归看图的人
 PORTRAIT_X, PORTRAIT_DEPTH = (10, 90), 1.7     # 立绘三槽带（% 画宽）、立绘平面深度
 FOOT_Y, OVERLAP_MAX, IMG_H_MIN = 65, 8, 18     # R1
 NEAR_R1, NEAR_R2, AREA_MAX = 7.0, 4.0, 20.0    # R1 深度、R2 / R3 深度、R2 面积
@@ -61,7 +89,10 @@ CENTER_IMG_H, LOW_HEIGHT = 20.0, 0.35          # R3 像高、低矮面物件豁�
 
 SLOT_XY = {"L": (22, 70), "C": (50, 70), "R": (78, 70)}   # 三槽的取样点：各槽中心、脚的上方
 GRID = 10                                      # 可见面积判定：每个画内物件的投影框里打 GRID × GRID 条射线
-NEAR, FAR = 0.05, 60.0
+NEAR, FAR = 0.05, 60.0                   # 视锥的近、远（m）：室内读数只看 60 m 内的物件
+FAR_OPEN = 4000.0                        # 室外机位的远（m）：开放大场景的对岸、远山在一公里外，也要进读数、进色块对照
+CLIP_NEAR, CLIP_FAR = 0.05, 300.0        # 相机的近、远裁剪面（m）
+CLIP_NEAR_OPEN, CLIP_FAR_OPEN = 0.2, 4000.0   # 室外场地上的机位的裁剪面：看得见对岸；近面抬一点，远处的前后两面不打架
 
 # 界面区：照 99_game 的 PortraitLayer.gd、DialogueBox.gd，单位是设计画幅 1536×1024 的逻辑像素
 PORTRAIT_INSET, PORTRAIT_DROP = 0.10, 150      # 左槽左缘、右槽右缘各距画边 10%；立绘脚下沉到画面底边之下 150 px
@@ -111,41 +142,6 @@ def hex_lin(h, a=1.0):
     """#rrggbb（sRGB）→ 线性 RGBA。"""
     h = h.lstrip("#")
     return (_s2l(int(h[0:2], 16)), _s2l(int(h[2:4], 16)), _s2l(int(h[4:6], 16)), a)
-
-
-# ── 坐标 ──
-def rot_xz(x, z, deg):
-    """脚本系绕竖直轴旋转，同 room.yml 的 rot[1]。"""
-    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
-    return c * x + s * z, -s * x + c * z
-
-
-def room_rect(at, size, rot_z):
-    """房间的 Blender 地面系包围盒 (x0, x1, y0, y1)；size = (宽 x, 深 z) 室内净尺寸，rot_z 是 90° 的倍数。"""
-    if rot_z % 90:
-        raise ValueError(f"rot_z 只支持 90° 的倍数：{rot_z}")
-    xs, ys = [], []
-    for lx, lz in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-        x, z = rot_xz(lx * size[0] / 2, lz * size[1] / 2, rot_z)
-        xs.append(at[0] + x)
-        ys.append(-(at[1] + z))
-    return min(xs), max(xs), min(ys), max(ys)
-
-
-def side_slab(rect, rot_z, side, wall_t=WALL_T):
-    """side 墙的 (走向轴, 外法线, 走向范围 + 法向范围)，Blender 地面系。"""
-    x0, x1, y0, y1 = rect
-    t = wall_t
-    ex, ez = rot_xz(1, 0, rot_z), rot_xz(0, 1, rot_z)
-    n = {"z+": ez, "z-": (-ez[0], -ez[1]), "x+": ex, "x-": (-ex[0], -ex[1])}[side]
-    n = (round(n[0]), -round(n[1]))
-    if n[1] < 0:
-        return "x", n, [x0 - t, x1 + t, y0 - t, y0]
-    if n[1] > 0:
-        return "x", n, [x0 - t, x1 + t, y1, y1 + t]
-    if n[0] < 0:
-        return "y", n, [y0, y1, x0 - t, x0]
-    return "y", n, [y0, y1, x1, x1 + t]
 
 
 def wall_segments(u0, u1, height, openings):
@@ -199,18 +195,19 @@ def _norm(a):
 class Cam:
     """相机基：位置 pos、前向 f、右 r、上 u（都是三元组），竖直视场 fov。画幅百分比 y 从顶往下量。"""
 
-    def __init__(self, pos, f, r, u, fov, aspect=ASPECT):
+    def __init__(self, pos, f, r, u, fov, aspect=ASPECT, far=FAR):
+        """far 是视锥的远限（m）：整体在它之外的物件算画外。室外机位给 FAR_OPEN。"""
         self.pos, self.f, self.r, self.u = tuple(pos), tuple(f), tuple(r), tuple(u)
-        self.fov, self.aspect = fov, aspect
+        self.fov, self.aspect, self.far = fov, aspect, far
         self.thv = math.tan(math.radians(fov) / 2)
         self.thh = self.thv * aspect
 
     @classmethod
-    def look(cls, pos, look_at, fov, aspect=ASPECT):
+    def look(cls, pos, look_at, fov, aspect=ASPECT, far=FAR):
         """从站位与注视点建相机基（同 Blender 的 to_track_quat('-Z', 'Y')）。"""
         f = _norm(_sub(look_at, pos))
         r = _norm(_cross(f, (0.0, 0.0, 1.0)))
-        return cls(pos, f, r, _cross(r, f), fov, aspect)
+        return cls(pos, f, r, _cross(r, f), fov, aspect, far)
 
     @property
     def half_h(self):
@@ -225,7 +222,7 @@ class Cam:
     def culled(self, pts):
         """全部角点都在视锥外。"""
         cs = [self.basis(p) for p in pts]
-        return (all(z <= NEAR for z, _, _ in cs) or all(z >= FAR for z, _, _ in cs)
+        return (all(z <= NEAR for z, _, _ in cs) or all(z >= self.far for z, _, _ in cs)
                 or all(x - z * self.thh >= 0 for z, x, _ in cs) or all(x + z * self.thh <= 0 for z, x, _ in cs)
                 or all(y - z * self.thv >= 0 for z, _, y in cs) or all(y + z * self.thv <= 0 for z, _, y in cs))
 
@@ -281,54 +278,6 @@ def pitch_max(fov, aspect=ASPECT):
     return max(0.0, min(PITCH_MAX, p))
 
 
-def eye_band(y):
-    """眼高 → (viewpoint, 收进档位后的眼高)。1.30–1.40 之间离哪边近归哪档。"""
-    vp = "standing" if y >= 1.35 else "seated" if y >= 1.00 else "lying"
-    return vp, min(max(y, VIEWPOINTS[vp][1]), VIEWPOINTS[vp][2])
-
-
-def normalize_camera(pos, look_at, fov, room=None):
-    """迁移用的机位归一：眼高收进档位，俯仰收进契约，站位按离墙距离定档；朝向的偏航与水平距离不变。
-
-    pos / look_at 是房间系 (x, y, z)；room = {size: (宽, 深), entry: 入口墙, door: 入口门中心 (x, z), open: 是否敞开外壳}。
-    返回 {pos, look_at, viewpoint, zone, notes}，notes 写改了什么。
-    """
-    notes = []
-    vp, y = eye_band(pos[1])
-    if abs(y - pos[1]) > 1e-6:
-        notes.append(f"眼高 {pos[1]:.2f}→{y:.2f}")
-    hz = math.hypot(look_at[0] - pos[0], look_at[2] - pos[2])
-    if hz < 1e-6:                                   # 原机位俯视：契约里没有俯视，改成朝房间中心看（站在中心就朝 +z）
-        cx, cz = (-pos[0], -pos[2]) if math.hypot(pos[0], pos[2]) > 1e-6 else (0.0, 1.0)
-        n = math.hypot(cx, cz)
-        la_h, hz = (pos[0] + cx / n, look_at[1], pos[2] + cz / n), 1.0
-        notes.append("原机位俯视，改成朝房间中心看")
-    else:
-        la_h = tuple(look_at)
-    raw = math.degrees(math.atan2(y - la_h[1], hz))                # 俯角为正
-    pitch = min(max(raw, 0.0), pitch_max(fov))
-    if abs(pitch - raw) > 0.05:
-        notes.append(f"俯仰 {raw:+.1f}°→{pitch:.1f}°")
-    new = (pos[0], y, pos[2])
-    la = (la_h[0], y - math.tan(math.radians(pitch)) * hz, la_h[2])
-    zone = "free"
-    if room and not room.get("open") and room.get("entry"):
-        w, d = room["size"]
-        dist = {"x+": w / 2 - pos[0], "x-": pos[0] + w / 2, "z+": d / 2 - pos[2], "z-": pos[2] + d / 2}
-        d_entry, d_opp = dist[room["entry"]], dist[OPP[room["entry"]]]
-        door = room.get("door")
-
-        def to_b(p):                                             # 脚本系（y 向上）→ Blender 系（z 向上）
-            return (p[0], -p[2], p[1])
-
-        cam = Cam.look(to_b(new), to_b(la), fov)
-        if ZONE_DIST[0] <= d_entry <= ZONE_DIST[1]:
-            zone = "entry"
-        elif ZONE_DIST[0] <= d_opp <= ZONE_DIST[1] and door and abs(cam.angle(to_b((door[0], y, door[1])))) <= cam.half_h:
-            zone = "reverse"
-    return dict(pos=new, look_at=la, viewpoint=vp, zone=zone, notes=notes)
-
-
 # ── 提示词的色块对照与对话线 ──
 MIN_AREA = 0.25                                 # 实际露出的面积不到画幅 0.25% 的不列（门缝里的一条边不算画内有它）
 X3, Y3 = ("左", "中", "右"), ("上", "中", "下")
@@ -346,22 +295,35 @@ def pos_word(bbox):
 
 
 def prompt_entries(res):
-    """要交给出图模型的东西：(bbox, 名称, 露出面积)。物件按实际露出的面积过滤，左→右；加上在画内的门窗。"""
-    out = [(it["bbox"], it["name"], it.get("area", 0)) for it in res.get("info", {}).get("items", [])
+    """要交给出图模型的东西：(bbox, 名称, 露出面积)。物件按实际露出的面积过滤，左→右；加上在画内的门窗；
+    室外机位再加上进画面的建筑外观件（外墙、屋檐、窗、门前平台、雨棚）。"""
+    info = res.get("info", {})
+    out = [(it["bbox"], it["name"], it.get("area", 0)) for it in info.get("items", [])
            if it["kind"] == "prop" and it.get("area", 0) >= MIN_AREA]
-    out += [(o["bbox"], o["name"], 100.0) for o in res.get("info", {}).get("openings", []) if o.get("bbox")]
+    out += [(o["bbox"], o["name"], 100.0) for o in info.get("openings", []) if o.get("bbox")]
+    out += [(f["bbox"], f["name"], f.get("area", 0)) for f in info.get("facade") or []
+            if f.get("bbox") and f.get("area", 0) >= MIN_AREA]
     return sorted(out, key=lambda e: (e[0][0], e[0][1]))
 
 
+def facade_note(res):
+    """室外机位的色块对照后面的一句：告诉出图模型那块灰白是什么。画面里没有外观件就不写。"""
+    fac = [f for f in res.get("info", {}).get("facade") or [] if f.get("bbox")]
+    if not fac:
+        return ""
+    n = max(f.get("level", 1) for f in fac)
+    return f"参考图里的外墙、屋檐和窗是这栋{'单层' if n == 1 else f' {n} 层'}建筑的外立面，平屋顶。\n"
+
+
 def mapping_line(res):
-    """色块对照一行，按九宫格归并：左下：单人床、床头小板凳；中下：旧电脑桌……"""
+    """色块对照，按九宫格归并：左下：单人床、床头小板凳；中下：旧电脑桌…… 外景机位后面跟一句建筑的概况。"""
     cells = {}
     for bbox, name, _ in prompt_entries(res):
         cell = cells.setdefault(pos_word(bbox), [])
         if name not in cell:
             cell.append(name)
     parts = [f"{p}：{'、'.join(cells[p])}" for p in sorted(cells, key=lambda p: (X3.index(p[0]), Y3.index(p[1])))]
-    return f"参考图是色块布局图，各色块是什么（位置按画面方向）：{'；'.join(parts)}。\n" if parts else ""
+    return f"参考图是色块布局图，各色块是什么（位置按画面方向）：{'；'.join(parts)}。\n" + facade_note(res) if parts else ""
 
 
 def behind_dialogue(bbox):
@@ -379,20 +341,36 @@ def dialogue_hits(items):
     return sorted(name for name, hit in seen.items() if hit)
 
 
-# ── 指纹 ──
-def fingerprint(lpos, pitch, f_down, fov, items, slot_depth):
-    """把一个相机的标量哈希成短串：机位标量、画内物件的投影框与深度、三个槽的射线深度。不含灯光，不含物件名。"""
-    key = json.dumps({"cam": [round(v, 3) for v in lpos] + [round(pitch, 2), round(f_down, 4), fov],
-                      "items": [[it["id"], it["bbox"], it["depth"]] for it in items], "slot": list(slot_depth)},
-                     ensure_ascii=False, sort_keys=True)
-    return hashlib.sha1(key.encode()).hexdigest()
+def is_seating(name):
+    """名字是不是坐具与桌台（进「CHECK_ 坐具桌台」行）：名字里带椅子、桌子这类词，并且不是灯、罩、架、柜这类挂在上面的东西。"""
+    return any(w in name for w in SEATING_WORDS) and not name.endswith(SEATING_NOT)
 
 
-# ── 槽位图 ──
+def seating_summary(parts):
+    """画内的坐具与桌台汇总成读数（check.json 的 info.seating）。parts 每项 (名字, 材质词, 件的键, 露出面积)；
+    同名并成一样：材质词去重、件数按件的键数、露出面积相加；露出面积大的在前，一样大按名字。"""
+    agg = {}
+    for name, mat, key, area in parts:
+        s = agg.setdefault(name, [set(), set(), 0.0])
+        s[0].add(mat or "未写材质")
+        s[1].add(key)
+        s[2] += area
+    return [dict(name=n, materials=sorted(m), count=len(k), area=round(a, 1)) for n, (m, k, a) in
+            sorted(agg.items(), key=lambda kv: (-kv[1][2], kv[0]))]
+
+
+def seating_line(seating):
+    """「CHECK_ 坐具桌台」行的正文：画内的坐具与桌台每样一项——名字[材质词]×件数，露出面积大的在前；没有就返回空串。
+    给 scene-designer 扫一眼家具合不合这个场所（规程 blend-build-v2 第 7 节）：这里只点名，合不合由看的人判。"""
+    return " ".join(f"{s['name']}[{'/'.join(s['materials'])}]×{s['count']}" for s in seating or [])
+
+
+# ── 界面区 ──
 def slot_shapes(w, h):
-    """槽位图的形状表：立绘三槽（粗线 = 中位大小，细线 = 偏大）与对话框。
+    """界面区的形状表：立绘三槽（粗线 = 中位大小，细线 = 偏大）与对话框。
 
     返回 [(x0, y0, x1, y1, 颜色, 不透明度)]，都是实心矩形，像素坐标、顶左为原点；按顺序画，后面的压前面的。
+    渲染总览在内存里按它叠界面区；dashboard 页面上叠在参考图与成图上的那张图也由它出（slot_svg）。
     """
     k = w / float(RES[0])
     t = max(2, round(w / 500))
@@ -408,3 +386,18 @@ def slot_shapes(w, h):
     out.append((0, dy, w, h, "ff4fd8", 0.22))
     out.append((0, dy - t, w, dy + t, "ff4fd8", 0.85))
     return out
+
+
+def slot_svg(w=RES[0], h=RES[1]):
+    """界面区的叠加图（一段 svg）：画幅是 w × h，铺在参考图或成图上按比例缩放就对得上。
+    dashboard 节点卡与审阅页叠界面区用这一份，形状只出自 slot_shapes。"""
+    rects = "".join(f'<rect x="{x0}" y="{y0}" width="{x1 - x0}" height="{y1 - y0}" fill="#{c}" fill-opacity="{a}"/>'
+                    for x0, y0, x1, y1, c, a in slot_shapes(w, h))
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" preserveAspectRatio="none" '
+            f'aria-hidden="true" focusable="false">{rects}</svg>')
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] != ["--slot-svg"]:
+        sys.exit("用法：python blend_rules.py --slot-svg    # 打印界面区的叠加图（svg），dashboard 用")
+    print(slot_svg())

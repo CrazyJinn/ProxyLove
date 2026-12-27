@@ -1,26 +1,20 @@
 """test_blend_rules.py — blend_rules.py 单测（纯逻辑，不进 Blender、不连图库）。
 
-覆盖：材质词族匹配（存量 room.yml 用到的词全覆盖）、带洞墙的分段、房间包围盒与墙的走向、九宫格、投影与视锥剔除、
-对话线、色块对照、指纹稳定性、槽位图形状、机位归一（合成用例 + 存量 room.yml 的全部机位落在契约内）、
-与 check_framing.py 的阈值同值。用到 07_场景美术/ 下 room.yml 的用例在文件不在时跳过。
-用 dashboard venv 跑：python -m pytest .claude/scripts/test_blend_rules.py -q
+覆盖：材质词族匹配、带洞墙的分段、九宫格、投影与视锥剔除、对话线、色块对照、坐具与桌台的读数行、界面区的形状与叠加图、
+文件放在哪。
 """
 
 from __future__ import annotations
 
-import glob
-import importlib.util
 import math
 import os
+import subprocess
 import sys
 
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import blend_rules as R  # noqa: E402
-
-ASSET = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-ROOM_YML = sorted(glob.glob(os.path.join(ASSET, R.DATA_DIRNAME, "*", "*", "*.yml")))
 
 
 # ── 材质 ──
@@ -38,19 +32,6 @@ def test_family_longest_first():
     assert R.family("芦苇") == "毯"
     assert R.family("不存在的材质") is None
     assert all(fam in R.MATERIALS for fam in dict(R._WORDS).values())
-
-
-@pytest.mark.skipif(not ROOM_YML, reason="没有存量 room.yml")
-def test_family_covers_existing_room_yml():
-    import yaml
-
-    words = set()
-    for f in ROOM_YML:
-        for o in (yaml.safe_load(open(f, encoding="utf-8")) or {}).get("objects") or []:
-            if isinstance(o, dict) and o.get("material"):
-                words.add(o["material"])
-    missing = sorted(w for w in words if R.family(w) is None)
-    assert words and not missing, f"未映射材质：{missing}"
 
 
 # ── 墙与房间 ──
@@ -76,18 +57,6 @@ def test_wall_segments_sorted_clipped_and_area_kept():
     assert wall + holes == pytest.approx(4.0 * 2.6)
 
 
-def test_room_rect_and_side_slab():
-    assert R.room_rect((0, 0), (4, 3), 0) == (-2, 2, -1.5, 1.5)
-    assert R.room_rect((10, 20), (4, 3), 90) == (8.5, 11.5, -22.0, -18.0)   # 90° 后宽深互换；Blender 的 y = -(脚本 z + 摆放 z)
-    with pytest.raises(ValueError):
-        R.room_rect((0, 0), (4, 3), 45)
-    for side, n, span in (("z+", (0, -1), (-1.6, -1.5)), ("z-", (0, 1), (1.5, 1.6)),   # 脚本 +z 是 Blender 的 -y
-                          ("x+", (1, 0), (2.0, 2.1)), ("x-", (-1, 0), (-2.1, -2.0))):
-        axis, normal, slab = R.side_slab((-2, 2, -1.5, 1.5), 0, side)
-        assert (axis, normal) == ("x" if side[0] == "z" else "y", n) and tuple(slab[2:]) == span, side   # 墙贴在净尺寸之外
-    assert R.side_slab((-2, 2, -1.5, 1.5), 90, "z+")[0] == "y"                            # 房间转 90°，墙的走向跟着转
-
-
 # ── 九宫格与色块对照 ──
 def test_pos_word():
     assert R.pos_word([0, 0, 10, 10]) == "左上"
@@ -109,6 +78,30 @@ def test_mapping_line_filters_and_dedups():
     assert "左下：单人床" in line and "中中：卧室旧窗、椅子" in line and "中下：椅子" in line
     assert "柜子" not in line and "窗外" not in line and "画外的门" not in line
     assert R.mapping_line({"info": {}}) == ""
+
+
+def test_mapping_line_lists_facade_of_outdoor_cameras():
+    """室外机位：进画面的建筑外观件也进色块对照，后面跟一句建筑的概况。"""
+    facade = [{"name": "外墙", "bbox": [20, 30, 60, 40], "area": 30.0, "level": 1},
+              {"name": "屋檐", "bbox": [30, 5, 40, 8], "area": 5.0, "level": 2},
+              {"name": "起居厅窗", "bbox": [40, 20, 10, 12], "area": 2.0, "level": 2},
+              {"name": "被树挡住的窗", "bbox": [70, 20, 10, 12], "area": 0.0, "level": 2},      # 整个被前景挡住：不列
+              {"name": "画外的外墙", "bbox": None, "level": 1}]
+    res = {"info": {"items": [{"kind": "prop", "name": "门柱", "bbox": [80, 60, 10, 10], "area": 3.0}], "openings": [],
+                    "facade": facade}}
+    line = R.mapping_line(res)
+    assert "中上：屋檐、起居厅窗；中中：外墙；右中：门柱。" in line
+    assert "挡住" not in line and "画外" not in line
+    assert line.endswith("参考图里的外墙、屋檐和窗是这栋 2 层建筑的外立面，平屋顶。\n")
+    single = {"info": {"items": [], "facade": facade[:1]}}
+    assert R.mapping_line(single) == "参考图是色块布局图，各色块是什么（位置按画面方向）：中中：外墙。\n" \
+        "参考图里的外墙、屋檐和窗是这栋单层建筑的外立面，平屋顶。\n"
+    assert "外立面" not in R.mapping_line({"info": {"items": [{"kind": "prop", "name": "床", "bbox": [40, 50, 10, 10], "area": 3.0}]}})
+
+
+def test_high_viewpoint_band():
+    """高视点是第四档，比站姿高。"""
+    assert R.VIEWPOINTS["standing"][2] < R.VIEWPOINTS["high"][1] <= 3.0 <= R.VIEWPOINTS["high"][2]
 
 
 # ── 投影（Blender 系：x、y、z 向上；朝 -y 看时右手边是 -x）──
@@ -145,6 +138,17 @@ def test_cam_culled():
     assert cam.bbox(cube((0, 3, 1.6))) == [0, 0, 100, 100]   # 跨到相机身后按整幅算
 
 
+def test_cam_far_limit_opens_for_outdoor_cameras():
+    """视锥的远限：缺省 60 m，一公里外的对岸整体算画外；室外机位把远限放到 FAR_OPEN，对岸进得了读数、进色块对照。"""
+    cam = R.Cam.look((0, 0, 1.6), (0, -1, 1.6), 60)
+    bank = corners_of((0, -1300, 50), (600, 40, 160))
+    assert cam.far == R.FAR and cam.culled(bank)
+    cam.far = R.FAR_OPEN
+    assert not cam.culled(bank) and cam.culled(corners_of((0, -5000, 50), (40, 40, 160)))
+    assert R.Cam.look((0, 0, 1.6), (0, -1, 1.6), 60, far=R.FAR_OPEN).far == R.FAR_OPEN
+    assert R.CLIP_FAR_OPEN >= R.FAR_OPEN and R.CLIP_NEAR < R.CLIP_NEAR_OPEN < 1.0 and R.CLIP_FAR > R.FAR
+
+
 def corners_of(c, s):
     return [(c[0] + dx * s[0] / 2, c[1] + dy * s[1] / 2, c[2] + dz * s[2] / 2)
             for dx in (-1, 1) for dy in (-1, 1) for dz in (-1, 1)]
@@ -176,23 +180,43 @@ def test_dialogue_hits_merges_same_name_parts():
     assert R.dialogue_hits(items) == ["床头小板凳"]
 
 
-# ── 指纹 ──
-def _fp(items, slot=(2.5, 2.4, 2.6), pos=(1.0, 1.55, 1.2), pitch=8.0, fov=60.0):
-    return R.fingerprint(pos, pitch, -0.13917310096, fov, items, slot)
+# ── 坐具与桌台的读数行 ──
+def test_seating_summary_merges_same_name_parts():
+    """同名的部件并成一样：材质词去重、件数按件的键数、露出面积相加；露出面积大的在前，一样大按名字。"""
+    parts = [
+        ("铁脚皮面椅", "皮革", ("铁脚皮面椅", "a"), 2.0),        # 第一把：座面
+        ("铁脚皮面椅", "皮革", ("铁脚皮面椅", "a"), 1.0),        # 第一把：靠背
+        ("铁脚皮面椅", "金属", ("铁脚皮面椅", "a"), 0.4),        # 第一把：腿
+        ("铁脚皮面椅", "皮革", ("铁脚皮面椅", "b"), 2.0),        # 第二把（另一件）
+        ("吧台高脚凳", "皮革", ("吧台高脚凳", "c"), 3.0),
+        ("床头小板凳", "", ("床头小板凳", "d"), 3.0),            # 没写材质词
+    ]
+    assert R.seating_summary(parts) == [
+        {"name": "铁脚皮面椅", "materials": ["皮革", "金属"], "count": 2, "area": 5.4},
+        {"name": "吧台高脚凳", "materials": ["皮革"], "count": 1, "area": 3.0},
+        {"name": "床头小板凳", "materials": ["未写材质"], "count": 1, "area": 3.0},
+    ]
+    assert R.seating_summary([]) == []
 
 
-def test_fingerprint_ignores_names_and_lights_only_tracks_geometry():
-    a = [{"id": "chair_back", "bbox": [40, 50, 12, 30], "depth": 2.5, "name": "椅子"},
-         {"id": "desk", "bbox": [60, 55, 30, 40], "depth": 3.1, "name": "旧电脑桌"}]
-    b = [dict(a[0], name="电竞椅"), dict(a[1], name="桌子", area=9.9)]      # 改名、改露出面积：指纹不变
-    assert _fp(a) == _fp(b)
-    moved = [a[0], dict(a[1], bbox=[58, 55, 30, 40])]
-    assert _fp(a) != _fp(moved)                                         # 挪了桌子：看得见它的机位才变
-    assert _fp(a) != _fp(a, slot=(2.5, 2.4, 2.7))
-    assert _fp(a, pitch=9.0) != _fp(a) and _fp(a, pos=(1.0, 1.55, 1.2004)) == _fp(a)   # 毫米级不算变
+def test_seating_line_names_materials_and_count():
+    """「CHECK_ 坐具桌台」行：每样一项，名字带材质词与件数；顺序照汇总给的；没有就不打。"""
+    seating = R.seating_summary([("铁脚皮面椅", "皮革", ("铁脚皮面椅", "a"), 2.0), ("铁脚皮面椅", "金属", ("铁脚皮面椅", "a"), 0.4),
+                                 ("吧台高脚凳", "皮革", ("吧台高脚凳", "c"), 1.0)])
+    assert R.seating_line(seating) == "铁脚皮面椅[皮革/金属]×1 吧台高脚凳[皮革]×1"
+    assert R.seating_line([]) == "" and R.seating_line(None) == ""
 
 
-# ── 槽位图 ──
+def test_seating_words_pick_seating_and_tables_only():
+    """点名范围：椅子、凳子、桌子、茶几、沙发、卡座、吧台、前台这些算；名字里只有「台」字的台灯、台阶、窗台不算，
+    带着这些词却是挂在上面的东西的也不算：吧台吊灯、邻桌排烟罩、吧台酒架。"""
+    assert all(R.is_seating(n) for n in ("电竞椅", "木靠背椅", "红塑料方凳", "散台圆桌", "茶几", "卡座沙发", "吧台台体", "理发椅一",
+                                         "收银台", "镜台连桌", "邻桌木椅", "四人桌木椅", "窗边卡座"))
+    assert not any(R.is_seating(n) for n in ("台灯", "台阶", "窗台", "酒架灯带", "床头柜", "窗帘", "插座", "舞台", "吧台吊灯",
+                                             "邻桌排烟罩", "卡座排烟罩", "吧台酒架", "餐桌价目牌"))
+
+
+# ── 界面区 ──
 def test_slot_shapes_1536():
     s = R.slot_shapes(1536, 1024)
     t = 3
@@ -216,88 +240,23 @@ def test_slot_shapes_scales_with_width():
     assert s[-1][2] == 768 and all(0 <= r[3] <= 512 for r in s)
 
 
-# ── 与 check_framing.py 同阈值 ──
-def test_same_thresholds_as_check_framing():
-    path = os.path.join(ASSET, ".claude", "skills", "scene-designer", "scripts", "check_framing.py")
-    spec = importlib.util.spec_from_file_location("check_framing", path)
-    cf = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(cf)
-    for name in ("PORTRAIT_X", "FOOT_Y", "OVERLAP_MAX", "NEAR_R1", "NEAR_R2", "AREA_MAX", "CENTER_IMG_H", "LOW_HEIGHT",
-                 "IMG_H_MIN", "ASPECT"):
-        assert getattr(R, name) == getattr(cf, name), name
+# ── 界面区的叠加图 ──
+def test_slot_svg_follows_slot_shapes():
+    """dashboard 页面上叠的那张图：形状只出自 slot_shapes，画幅 1536×1024，一段里没有换行与脚本。"""
+    svg = R.slot_svg()
+    assert svg.startswith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1536 1024" preserveAspectRatio="none" ')
+    assert svg.count("<rect ") == len(R.slot_shapes(1536, 1024)) == 20          # 两种大小的立绘各三槽、每槽三条线，加对话框两条
+    assert svg.endswith('fill-opacity="0.85"/></svg>') and "\n" not in svg
+    assert all(t not in svg for t in ("<script", "javascript:", "<image", "<text"))
+    p = subprocess.run([sys.executable, R.__file__, "--slot-svg"], capture_output=True, text=True, encoding="utf-8")
+    assert p.returncode == 0 and p.stdout.strip() == svg                        # dashboard 用子进程取的就是这一段
 
 
-# ── 机位归一 ──
-ROOM = dict(size=(4.0, 3.0), entry="z+", door=(0.4, 1.49), open=False)
-
-
-def _pitch_horizon(n, fov):
-    dy = n["pos"][1] - n["look_at"][1]
-    hz = math.hypot(n["look_at"][0] - n["pos"][0], n["look_at"][2] - n["pos"][2])
-    p = math.degrees(math.atan2(dy, hz))
-    return p, R.horizon_pct(p, fov)
-
-
-def test_normalize_camera_eye_height():
-    n = R.normalize_camera((0, 2.45, 1.0), (0, 1.0, -1.0), 60, ROOM)
-    assert n["viewpoint"] == "standing" and n["pos"][1] == 1.70 and "眼高 2.45→1.70" in n["notes"][0]
-    assert R.normalize_camera((0, 1.2, 1.0), (0, 1.0, -1.0), 60, ROOM)["viewpoint"] == "seated"
-    assert R.normalize_camera((0, 1.33, 1.0), (0, 1.0, -1.0), 60, ROOM)["pos"][1] == 1.30
-    assert R.normalize_camera((0, 1.36, 1.0), (0, 1.0, -1.0), 60, ROOM)["pos"][1] == 1.40
-    assert R.normalize_camera((0, 0.7, 1.0), (0, 0.5, -1.0), 60, ROOM)["viewpoint"] == "lying"
-
-
-def test_normalize_camera_pitch_into_contract():
-    up = R.normalize_camera((0, 1.6, 1.0), (0, 1.9, -1.0), 50, ROOM)           # 略仰：收到水平
-    p, h = _pitch_horizon(up, 50)
-    assert p == pytest.approx(0) and h == pytest.approx(50) and any("俯仰" in x for x in up["notes"])
-    down = R.normalize_camera((0, 1.6, 1.0), (0, -3.0, -1.0), 50, ROOM)        # 俯得太狠：收到契约内
-    p, h = _pitch_horizon(down, 50)
-    assert p == pytest.approx(15) and h >= 20
-    down40 = R.normalize_camera((0, 1.6, 1.0), (0, -3.0, -1.0), 40, ROOM)
-    assert _pitch_horizon(down40, 40)[1] == pytest.approx(20)
-    keep = R.normalize_camera((0, 1.6, 1.0), (0, 1.15, -1.0), 60, ROOM)        # 本来就在契约内：不动
-    assert keep["look_at"] == pytest.approx((0, 1.15, -1.0)) and keep["notes"] == []
-
-
-def test_normalize_camera_zone():
-    entry = R.normalize_camera((0, 1.6, 1.0), (0, 1.4, -1.0), 60, ROOM)        # 离入口墙 0.5 m
-    assert entry["zone"] == "entry"
-    rev = R.normalize_camera((-0.6, 1.6, -1.0), (0.4, 1.2, 1.49), 60, ROOM)    # 贴对墙回看，门在画内
-    assert rev["zone"] == "reverse"
-    mid = R.normalize_camera((0, 1.6, 0.0), (0, 1.4, -1.0), 60, ROOM)          # 站在房间中间
-    assert mid["zone"] == "free"
-    away = R.normalize_camera((0.0, 1.6, -1.0), (0, 1.4, -1.49), 30, ROOM)    # 贴对墙但背对着门
-    assert away["zone"] == "free"
-    outside = R.normalize_camera((0, 1.6, 0.0), (0, 1.4, -1.0), 60, dict(ROOM, open=True))
-    assert outside["zone"] == "free"
-    nodoor = R.normalize_camera((0, 1.6, 1.0), (0, 1.4, -1.0), 60, dict(size=(4.0, 3.0)))
-    assert nodoor["zone"] == "free"
-
-
-@pytest.mark.skipif(not ROOM_YML, reason="没有存量 room.yml")
-def test_normalize_camera_on_existing_room_yml():
-    import yaml
-
-    n_cam, changed = 0, 0
-    for f in ROOM_YML:
-        d = yaml.safe_load(open(f, encoding="utf-8")) or {}
-        room, door = d.get("room") or {}, (d.get("room") or {}).get("door") or None
-        open_shell = (room.get("shell") == "open")
-        entry = door.get("side") if door and not open_shell else None
-        dpos = (door["pos"][0], door["pos"][2]) if door else None
-        for s in d.get("scenes") or []:
-            c = s["camera"]
-            n = R.normalize_camera(c["pos"], c["look_at"], c["fov"],
-                                   dict(size=tuple(room["floor"]), entry=entry, door=dpos, open=open_shell))
-            lo, hi = R.VIEWPOINTS[n["viewpoint"]][1:]
-            p, h = _pitch_horizon(n, c["fov"])
-            assert lo <= n["pos"][1] <= hi, (f, s["scene_id"], n)
-            assert -1e-9 <= p <= R.pitch_max(c["fov"]) + 1e-9, (f, s["scene_id"], p)
-            assert R.HORIZON[0] - 1e-9 <= h <= R.HORIZON[1], (f, s["scene_id"], h)
-            assert n["zone"] in R.ZONES
-            assert n["pos"][0] == c["pos"][0] and n["pos"][2] == c["pos"][2]      # 站位的平面位置不动
-            n_cam += 1
-            changed += bool(n["notes"])
-    assert n_cam >= 60
-    print(f"\n存量机位 {n_cam} 个，归一改动了 {changed} 个")
+# ── 文件放在哪 ──
+def test_work_dir_sits_beside_the_data_root(tmp_path):
+    """工作目录在数据根的上一级下的 .tmp/scene-bg：正式跑是 <项目根>/.tmp/scene-bg/<loc>，试跑跟着数据根走、不碰正式的。"""
+    assert R.work_root() == R.default_root().parent / ".tmp" / "scene-bg"
+    assert R.work_dir("abc") == R.asset_root() / ".tmp" / "scene-bg" / "abc"
+    trial = (tmp_path / "trial" / "07_场景美术").resolve()
+    assert R.work_dir("abc", trial) == trial.parent / ".tmp" / "scene-bg" / "abc"
+    assert R.check_path("abc", trial) == trial.parent / ".tmp" / "scene-bg" / "abc" / "check.json"   # 读数也在工作目录

@@ -1,5 +1,4 @@
 # 星耀电竞基地 / 星耀电竞基地-训练馆  (Blender 5.2 LTS)
-# 由 migrate_build_kit.py 从 blend_lib 脚本转成 scene_kit：物件、灯、相机与原脚本一一对应，坐标是平面图坐标。
 import bpy, scene_kit as K
 
 S = K.spot("05179be0ef00001f")    # 星耀电竞基地-训练馆
@@ -9,7 +8,7 @@ S.mesh("review_bench", "复盘长凳", *K.box(2.2, 0.5, 0.6), pos=(-16.7, 0.25, 
 S.mesh("whiteboard", "战术白板", *K.box(1.3, 1.3, 0.02), pos=(-16.55, 1.75, 3.98), color="#e9ecee", material="漆")
 S.mesh("tactic_screen", "战术大屏", *K.box(4.6, 2, 0.02), pos=(-13.1, 2.05, 3.99), color="#5f9ae0", glow=0.9, material="发光")
 S.mesh("logo_wall", "队标灯板", *K.box(3.2, 2.2, 0.02), pos=(-8.6, 1.8, 3.98), color="#1d4f9c", glow=0.7, material="发光")
-S.mesh("lockers", "储物柜", *K.box(0.5, 2, 2.6), pos=(-17.95, 1, 2), color="#454a50", material="金属")
+S.mesh("lockers", "储物柜", *K.box(0.5, 2, 2.6), pos=(-21.95, 1, 2), color="#454a50", material="金属")
 S.mesh("desk_row", "五连训练桌", *K.box(6, 0.75, 0.8), pos=(-13.12, 0.375, 2.15), color="#33383e", material="金属")
 S.mesh("monitor_1", "训练机显示器", *K.box(0.62, 0.4, 0.04), pos=(-15.52, 1.02, 2.4), color="#2f7fe0", glow=1.6, material="发光")
 S.mesh("monitor_2", "训练机显示器", *K.box(0.62, 0.4, 0.04), pos=(-14.32, 1.02, 2.4), color="#2f7fe0", glow=1.6, material="发光")

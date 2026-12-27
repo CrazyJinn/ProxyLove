@@ -1,5 +1,4 @@
 # 网咖 / 网咖-训练区  (Blender 5.2 LTS)
-# 由 migrate_build_kit.py 从 blend_lib 脚本转成 scene_kit：物件、灯、相机与原脚本一一对应，坐标是平面图坐标。
 import bpy, scene_kit as K
 
 S = K.spot("0540eb5467400000")    # 网咖-训练区
@@ -8,8 +7,9 @@ S = K.spot("0540eb5467400000")    # 网咖-训练区
 S.mesh("train_desk_row", "训练长桌", *K.box(6.6, 0.75, 0.7), pos=(4, 0.375, 2.65), color="#3a3d42", material="金属")
 S.mesh("monitor_wall", "六联显示器排", *K.box(6.4, 0.55, 0.08), pos=(4, 1.05, 2.96), color="#1a1d24", material="玻璃")
 S.mesh("partition_screen", "隔断屏风", *K.box(0.06, 1.8, 3.1), pos=(7.97, 0.9, 0.65), color="#4f5560", material="布艺")
-S.mesh("storage_cabinet", "储物柜", *K.box(0.6, 1.8, 1.4), pos=(0.3, 0.9, 1.44), color="#6b7280", material="金属")
-S.mesh("tactic_board", "战术白板", *K.box(0.04, 1.1, 1.8), pos=(0.02, 1.75, -0.96), color="#e8e8e6", material="金属")
+# 训练区向西扩出去 4 m 之后，西墙上补了卫生间门和机房门：储物柜、战术白板、空调改到北墙长桌的西侧
+S.mesh("storage_cabinet", "储物柜", *K.box(1.4, 1.8, 0.6), pos=(-0.05, 0.9, 2.7), color="#6b7280", material="金属")
+S.mesh("tactic_board", "战术白板", *K.box(1.8, 1.1, 0.04), pos=(-1.8, 1.75, 2.98), color="#e8e8e6", material="金属")
 S.mesh("chair_1_arm0", "电竞椅", *K.box(0.05, 0.045, 0.27), pos=(1.25, 0.075, 1.77), rot=180, color="#3a3d42", material="金属")
 S.mesh("chair_1_caster0", "电竞椅", *K.cylinder(0.055, 0.06), pos=(1.25, 0, 1.905), rot=180, color="#1c1e22", material="塑", smooth=True)
 S.mesh("chair_1_arm1", "电竞椅", *K.box(0.05, 0.045, 0.27), pos=(1.107, 0.075, 1.666), rot=252, color="#3a3d42", material="金属")
@@ -166,12 +166,37 @@ S.mesh("chair_6_armpost_l", "电竞椅", *K.box(0.05, 0.2, 0.06), pos=(7.055, 0.
 S.mesh("chair_6_armpost_r", "电竞椅", *K.box(0.05, 0.2, 0.06), pos=(6.445, 0.58, 1.6), rot=180, color="#3a3d42", material="金属")
 S.mesh("chair_6_armpad_l", "电竞椅", *K.box(0.08, 0.04, 0.27), pos=(7.055, 0.7, 1.61), rot=180, color="#1c1e22", material="塑")
 S.mesh("chair_6_armpad_r", "电竞椅", *K.box(0.08, 0.04, 0.27), pos=(6.445, 0.7, 1.61), rot=180, color="#1c1e22", material="塑")
-S.mesh("blackout_curtain", "遮光帘", *K.box(5.1, 2.7, 0.06), pos=(2.65, 1.38, -2.94), color="#2b3240", material="布")
-S.mesh("ac_unit", "壁挂空调", *K.box(0.24, 0.32, 0.95), pos=(0.14, 2.5, 1.44), color="#e6e8ea", material="塑")
+S.mesh("blackout_curtain", "遮光帘", *K.box(5.1, 2.7, 0.06), pos=(2.65, 1.38, -5.94), color="#2b3240", material="布")
+S.mesh("ac_unit", "壁挂空调", *K.box(0.95, 0.32, 0.24), pos=(-3.4, 2.5, 2.87), color="#e6e8ea", material="塑")
 S.mesh("ceiling_light", "荧光灯盘", *K.box(4.8, 0.08, 0.3), pos=(4, 2.94, 1.9), color="#cfe6f5", glow=1.2, material="发光", scenes=["0540eb5467400001"])
+
+# ── 补常规家具。家具口径：电竞训练舱——固定件是黑铁与深灰金属，坐具是黑色皮革电竞椅，队标红只做点缀；设备与家电浅灰或白 ──
+# 北墙长桌上方：显示器排顶（1.33）到天花（3.0）是一整面空墙——队旗两面、复盘大屏、奖杯展示架、挂钟、沿顶灯带
+S.mesh("team_banner_w", "队旗", *K.box(0.9, 1.3, 0.02), pos=(1.5, 2.2, 2.96), color="#c8322b", material="布")
+S.mesh("team_banner_e", "队旗", *K.box(0.6, 1.3, 0.02), pos=(6.85, 2.2, 2.96), color="#c8322b", material="布")
+S.mesh("review_screen", "复盘大屏", *K.box(2.6, 1.3, 0.06), pos=(4.0, 2.15, 2.96), color="#0e1016", material="玻璃")
+S.mesh("wall_clock", "挂钟", *K.cylinder(0.35, 0.04), pos=(2.32, 2.55, 2.97), rot=(90, 0, 0), color="#e8e4dc", material="瓷", smooth=True)
+S.mesh("trophy_shelf_lo", "奖杯展示架", *K.box(0.9, 0.04, 0.25), pos=(5.95, 1.75, 2.85), color="#1c1e22", material="金属")
+S.mesh("trophy_shelf_hi", "奖杯展示架", *K.box(0.9, 0.04, 0.25), pos=(5.95, 2.25, 2.85), color="#1c1e22", material="金属")
+for i, (tx, ty) in enumerate([(5.7, 1.76), (6.1, 1.76), (5.8, 2.26), (6.2, 2.26)], 1):   # 圆柱 pos 是底面：落在架顶下 1 cm
+    S.mesh(f"trophy_{i}", "奖杯", *K.cylinder(0.12, 0.3), pos=(tx, ty, 2.85), color="#d4a040", material="金属", smooth=True)
+S.mesh("led_strip", "灯带", *K.box(6.4, 0.04, 0.04), pos=(4, 2.97, 2.96), color="#4a8fd0", glow=0.5, material="发光")
+# 天花：西侧补一盏荧光灯盘（白天亮着）、长桌上方一线线槽（两个时段都在）
+S.mesh("ceiling_light_w", "荧光灯盘", *K.box(3.0, 0.08, 0.3), pos=(-1.5, 2.94, 1.9), color="#cfe6f5", glow=1.2, material="发光", scenes=["0540eb5467400001"])
+S.mesh("cable_tray", "线槽", *K.box(6.6, 0.08, 0.3), pos=(4, 2.92, 2.3), color="#6b7280", material="金属")
+# 北墙西侧、白板底下：小冰箱（带把手）、零食矮柜、饮水机（顶上一桶水）
+S.mesh("mini_fridge", "小冰箱", *K.box(0.6, 0.85, 0.6), pos=(-2.45, 0.425, 2.65), color="#b8bcc2", material="金属")
+S.mesh("mini_fridge_handle", "小冰箱", *K.box(0.03, 0.3, 0.03), pos=(-2.18, 0.65, 2.33), color="#1c1e22", material="金属")
+S.mesh("snack_cabinet", "零食矮柜", *K.box(0.9, 0.9, 0.45), pos=(-1.65, 0.45, 2.72), color="#4f5560", material="金属")
+S.mesh("water_dispenser", "饮水机", *K.box(0.35, 1.05, 0.35), pos=(-0.95, 0.525, 2.72), color="#d8dcdf", material="塑")
+S.mesh("water_jug", "水桶", *K.cylinder(0.28, 0.4), pos=(-0.95, 1.04, 2.72), color="#9fc3e8", material="亚克力", smooth=True)
+# 长桌东头与隔断屏风之间：设备柜
+S.mesh("rack_cabinet", "设备柜", *K.box(0.5, 1.2, 0.6), pos=(7.6, 0.6, 2.6), color="#1c1e22", material="金属")
+# 长桌前的远端地面：整幅地毯（近边 4.9 m 外，对话框压不到）
+S.mesh("rug", "地毯", *K.box(6.6, 0.02, 2.0), pos=(4.0, 0.01, 1.75), color="#4a2428", material="毯")
 
 # ── 灯与机位（每个 Scene 一组）──
 K.lights(S.hexid, "0540eb5467400001", "白天", points=[((4, 2.8, 0), "#9fc3e8", 0.77), ((4, 1.4, 2.4), "#7fb0d8", 0.63)], ambient=("#57534d", 0.3))
 K.lights(S.hexid, "056eead7aac00000", "夜晚", points=[((4, 1.05, 2.6), "#7fb0d8", 2.4), ((4, 2.8, 0), "#4a5a78", 0.245), ((4, 2.7, -1.4), "#5a7099", 1.2)], ambient=("#2a2e3a", 0.36))
-K.camera(S.hexid, "0540eb5467400001", "网咖-训练区", pos=(4, 1.55, -2.88), look_at=(4, 1.2, 2.16), fov=60, viewpoint="standing", note="站在南门边看训练长桌与六联显示器，桌前六把电竞椅，左侧是储物柜与战术白板")
-K.camera(S.hexid, "056eead7aac00000", "网咖-训练区", pos=(4, 1.55, -2.88), look_at=(4, 1.2, 2.16), fov=60, viewpoint="standing", note="站在南门边看训练长桌与六联显示器，桌前六把电竞椅，左侧是储物柜与战术白板")
+K.camera(S.hexid, "0540eb5467400001", "网咖-训练区", pos=(1.2, 1.55, -4.2), look_at=(2.4, 1.2, 2.4), fov=60, viewpoint="standing", note="站在南门内侧看训练长桌与六联显示器，桌前六把电竞椅，左侧北墙是储物柜与战术白板")
+K.camera(S.hexid, "056eead7aac00000", "网咖-训练区", pos=(1.2, 1.55, -4.2), look_at=(2.4, 1.2, 2.4), fov=60, viewpoint="standing", note="站在南门内侧看训练长桌与六联显示器，桌前六把电竞椅，左侧北墙是储物柜与战术白板")

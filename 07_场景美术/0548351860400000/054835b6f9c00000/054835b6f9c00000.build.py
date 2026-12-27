@@ -1,5 +1,4 @@
 # 美食街 / 美食街-档口街面区  (Blender 5.2 LTS)
-# 由 migrate_build_kit.py 从 blend_lib 脚本转成 scene_kit：物件、灯、相机与原脚本一一对应，坐标是平面图坐标。
 import bpy, scene_kit as K
 
 S = K.spot("054835b6f9c00000")    # 美食街-档口街面区
@@ -65,7 +64,7 @@ S.mesh("awning_e_mid", "条纹雨棚", *K.box(1.3, 0.06, 2.5), pos=(15.15, 2.15,
 S.mesh("awning_e_far", "条纹雨棚", *K.box(1.3, 0.06, 2.5), pos=(15.15, 2.15, 2.2), rot=(0, 0, 18), color="#d94f3d", material="布")
 
 # ── 灯与机位（每个 Scene 一组）──
-K.lights(S.hexid, "054835b6f9c00001", "白天", points=[((8, 5.5, -0.5), "#fff2d0", 1.82)], ambient=("#e8eef2", 0.55))
-K.lights(S.hexid, "054835b6f9c00002", "白天", points=[((8, 5.5, -0.5), "#fff2d0", 1.82)], ambient=("#e8eef2", 0.55))
+K.lights(S.hexid, "054835b6f9c00001", "白天", points=[((8, 5.5, -0.5), "#fff2d0", 1.82)], ambient=("#e8eef2", 0.4))
+K.lights(S.hexid, "054835b6f9c00002", "白天", points=[((8, 5.5, -0.5), "#fff2d0", 1.82)], ambient=("#e8eef2", 0.4))
 K.camera(S.hexid, "054835b6f9c00001", "美食街-档口街面", pos=(9.8, 1.55, -2.4), look_at=(4.5, 1.2, 0.5), fov=60, viewpoint="standing", note="站在街面中段斜对着街西侧的档口排看：近处是半开卷闸的档口，往里是油锅灶台与玻璃卤味柜，档口沿着街一直排到北头")
 K.camera(S.hexid, "054835b6f9c00002", "美食街-公共长桌区", pos=(5.6, 1.55, -2.2), look_at=(12.4, 1.1, 0.8), fov=60, viewpoint="standing", note="站在街西侧往东看就餐区：遮阳棚下的不锈钢公共长桌与两侧原木条凳，长桌后面是街东侧的档口排")

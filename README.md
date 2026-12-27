@@ -476,7 +476,7 @@ sequenceDiagram
 代恋/
 ├── .claude/                          # Claude Code 自动化层
 │   ├── agents/                       # 编排 agent：char-design / scene-design / plot-design
-│   ├── scripts/                      # 公用脚本：cypher_exec.py · snowflake_base62.py（-x hexid 转换）· 场景背景 Blender 链（blend_run.py / blend_lib.py / blend_check.py / blend_render.py / migrate_room_yml.py）· slice_scenes.py（旧链，冻结）· suggest_round.py · migrate_id_anchoring.py（一次性迁移）
+│   ├── scripts/                      # 公用脚本：cypher_exec.py · snowflake_base62.py（-x hexid 转换）· 场景背景 Blender 链（blend_run.py 驱动 / blend_rules.py / svg_plan.py / scene_kit.py / blend_build.py / blend_check.py / blend_section.py / blend_render.py / prompt_i2i.py）· suggest_round.py · migrate_id_anchoring.py（一次性迁移）
 │   └── skills/                       # 全部生产 skill（见 §7 全部 Skill 功能概述）
 │
 ├── 00_init/                          # 创作输入 + Schema（唯一事实来源）
@@ -499,13 +499,17 @@ sequenceDiagram
 │               └── 立绘视频/          # StandingVideo：<video_id>/prompt.md（入库）+ video.mp4 + frames/（不入 git）；没有记录文件，也没有端点图；
                                     #   原片、端点图等中间产物在 .cache/char-stand-video/work/nodes/<video hexid>/（raw/ 与 endpoints/，不入 git）
 │
-├── 07_场景美术/                      # 场景美术产出（目录=hexid 段：location→spot→scene）
+├── 07_场景美术/                      # 场景美术产出（目录=hexid 段：location→spot→scene）；入库的只有平面图、Spot 脚本、各 Scene 的 prompt.md 与 background.png；
+│                                     #   目录里没有状态文件，图层的状态在图上的 status
 │   └── <location_id>/                # hexid(Location.id)
-│       ├── <location_id>.build.py   # 总平面脚本（房间摆放、门窗；同一层的 .blend 与渲染图不入库）
+│       ├── <location_id>.svg          # 平面图，布局真源（楼层、房间、门窗、分区）
 │       └── <spot_id>/                # hexid(Spot.id)
-│           ├── <spot_id>.build.py     # Spot 脚本，空间事实真源（物件、灯与相机）；同目录的 <spot_id>.yml 是旧链留档
+│           ├── <spot_id>.build.py     # Spot 脚本，空间事实真源（近场物件、每个 Scene 的灯与相机）
 │           └── <scene_id>/           # hexid(Scene.id)（机位）
-│               └── background/       # 图层目录：prompt.md + background.png 同层配对
+│               └── background/       # 图层目录：prompt.md + background.png 同层配对；render.png 是这张成图的参考图（不入库）
+│
+├── .tmp/                             # 临时文件（不入库）；scene-bg/<location_id>/ 是场景背景的工作目录：blend、图上文字事实的导出、读数（check.json）、
+│                                     #   机位图 / 剖面图 / 渲染总览，每次运行重画，随时可删
 │
 ├── 13_BGM/                           # BGM 产出（一轨一目录：<bgm_id>/<bgm_id>.md + <bgm_id>.wav；name 是显示名不锚定路径）
 │

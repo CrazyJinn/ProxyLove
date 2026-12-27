@@ -1,70 +1,95 @@
 ---
 name: scene-designer
 description: |
-  推进 Scene 图节点（Location 粒度入口）：occurs_at 事件归组到机位 Scene、Spot 空间细分推理（zone 够用性，歧义点 AskUserQuestion 由用户敲定）、空间脚本（Location 平面图 svg 与 Spot 脚本，原生 bpy 经登记层，出图走 Blender 链）维护。
-  在需要为某地点创建/追加场景视觉设定、推进已有 spot 流程、或为 Location 上未归组的事件做子空间细分时使用。spot 名/ID 直推兼容（经 part_of 定位所属 Location 后走全流程）。
-argument-hint: <location_id 或 Location 名（兼容 spot_id/spot 名）>
+  维护一个地点的空间事实，把 Scene 写到 status=1：画 Location 的平面图（svg，布局真源），写 Spot 脚本（原生 bpy 经 scene_kit 登记——近场物件、灯、每个 Scene 一个相机），读数自检，房间太空就补常规家具，桌椅板凳的形制与材质跟场所的氛围走。出图归 scene-layer-designer，本 skill 不出图。
+  在需要给某地点画平面图或建模、给已有地点追加机位、消化 status 为 0 / -1 的 Scene 占位、房间太空要补家具（轻审驳回说「空」「东西少」，或读数把「家具占画幅」判空）、家具不合这个场所要换（轻审说「椅子不对」「不像酒吧」，或出图前被拦回）、按主审或驳回意见改机位与构图、平面图改过之后对齐脚本、或交互式把事件归组到机位时使用。用户只说「这间屋太空」「机位不对」「酒吧里不该是木头椅子」「给某某画个平面图」也是它，不用非得提「场景设计」。入参是 Location 或 Spot 的 id / 名，后面可以跟一句来意或驳回意见；scene-design agent 与 Harness 推进器按它派发。
+argument-hint: <location_id 或 Location 名（兼容 spot_id/spot 名），可跟一句来意或驳回意见>
 arguments:
   - location
 allowed-tools: Read, Bash, Write, Edit, AskUserQuestion
 ---
 
-> **级联说明**：realizes/anchored_at 边 sync 恒 false——Location/Spot 属性变更不级联作废 Scene。Scene 自身仍是 SceneLayer 的 has_layer(sync=true) 上游：Scene 属性被编辑时 SceneLayer 照常重置。`status=-1` 的 Scene 仍须重新生成并覆盖，禁止因属性已有值而跳过。
-
 # 场景设计（Scene · Location 粒度入口）
 
-为单个 Location 决定空间细分与视觉实现：叙事推导期 Event 只 `occurs_at → Location`（一跳），本 skill 是 **事件归组（anchored_at→Scene）与 Scene 的唯一写入点**——按 Location 上挂载的事件推理既有 spot 是否够用、不够再新增，归组时把事件直挂到该 zone 的目标机位 Scene（**归组即拍机位**；Spot 提供空间语义 name/kind/description 与 3D 布局锚 dsl_path，Scene 补视觉维度 scene_type/time_of_day/机位）并绑定 `realizes` 边（**Spot → Scene**）。新建场景写入内容后即 `status=1`（已完成，无审批），直接参与下游 SceneLayer 生产。
+为一个 Location 维护空间事实，把 Scene 写到 `status=1`。
+
+- **空间事实有两层真源**：Location 的平面图管布局——楼层、房间、门窗，只在这里写一次；Spot 脚本管这个 Spot 的近场物件、灯和相机。
+- **Scene 是 Spot 脚本里的一个相机**。图上的 Scene 节点只放叙事文字：时段、氛围、陈设。
+- **本 skill 是唯一写入点**，写四样：平面图与脚本、Scene 的内容与 status、Spot 的 `dsl_path`、事件的 `anchored_at` 归组。
+- **所有地点都走这条链**：没有别的建模方式。
+- **出图不归这里**：渲染、提示词、图生图由 scene-layer-designer 做。
 
 ## 参数
 
 | 参数 | 说明 | 默认值 |
 |------|------|--------|
-| location | Location 节点 ID（snowflake Base62）或 Location 名；兼容传 spot ID/spot 名（全名 `八楼出租屋-卧室` / 短名 `卧室`，经 part_of 定位所属 Location） | 必传 |
+| location | Location 节点 ID 或 Location 名；也接 spot ID / spot 名（全名 `八楼出租屋-卧室`、短名 `卧室`，经 part_of 找到所属 Location）。后面可以跟一句来意或驳回意见（原话），有就照它分诊 | 必传 |
+
+## 先分诊：这次是哪件事
+
+来的活不一样，走的路不一样。对上号之后只读要用的那几节规程；对不上就先做 1a–1c 再定。
+
+| 这次来干什么 | 怎么认出来 | 段 1 查什么 | 段 2 走哪几步 | 段 3 写什么 | 规程先读 |
+|---|---|---|---|---|---|
+| **新地点建模** | `07_场景美术/<loc>/` 下没有平面图；Scene 是 status 0 的占位，或者还没建 | 1a–1d | 2b → 2c → 2d → 2e → 2f | Scene、`dsl_path` | §1–§7 |
+| **已有地点加机位** | 脚本在；新 Scene 是占位（0 / -1）或这次新建 | 1a–1c、1e | 2b → 2c → 2d → 2e | Scene | §3、§5–§7 |
+| **补家具** | 入参是 spot；读数 `empty=1`；或驳回意见说房间空、东西少 | 1c、1e | 2f | 受影响图层置 -1 | §3、§6、§7，加 furnish.md |
+| **换家具** | 主审或驳回意见说家具不对、不像这个场所（「椅子不对」「这不是酒吧该有的凳子」）；入参带一句「家具不合场所」；画内家具的名字放到哪个场所都一样（椅子、木靠背椅） | 1c、1e | 2d 换家具 → 2e | 受影响图层置 -1 | §3、§7，加 furniture.md |
+| **改构图** | 主审或驳回意见点了物件、机位 | 1c、1e | 2c 或 2d 改 → 2e | 受影响图层置 -1 | §3、§5、§7 |
+| **平面图改过了** | 入参带这句话 | 1d、1e | 2d 对齐脚本 → 2e | 受影响图层置 -1 | §8、§7 |
+| **事件归组** | 入参是地点，1b② 查出未归组的事件 | 1a、1b | 2a → 2b 起 | Spot、`anchored_at`、Scene | §2–§7 |
+
+两种跑法，只差三处：
+
+| | 交互式 | 无人值守 |
+|---|---|---|
+| 怎么认 | 用户直呼，或会话另一端有人 | Harness 推进器以无头会话拉起，系统提示词注明「无人值守」 |
+| 事件归组（2a）、新建 Location（1f） | 照做，歧义点问用户 | 跳过，写进汇报 |
+| 主审 | 诊断图交给用户看，点头才进段 3 | 跳过：自己看完图、没有 FAIL 就往下 |
+| 读数自检、补家具、换家具、写图 | 一样 | 一样 |
+
+无人值守时本 skill 只消化已经存在的 Scene 占位：事件归组和 Spot / Scene 的创建归 `event-stager`。
 
 ## 流程（三段式：查状态 → 完成任务 → 保存结果）
 
-> 本 skill 是 Scene 内容与 status、Spot/anchored_at 归组的唯一写入点，也是空间脚本的写入点。空间事实的真源有两层：**Location 的平面图**（`07_场景美术/<loc>/<loc>.svg`：楼层、房间、门窗，Spot 提供空间语义 name/kind/description 与 3D 布局锚 dsl_path）和**各 Spot 脚本**（`<spot>/<spot>.build.py`：原生 bpy 建的近场物件、灯、相机，经登记层 `scene_kit` 登记）；Scene 是 Spot 脚本里的一个相机。**写之前必读 [references/blend-build-v2.md](references/blend-build-v2.md)**（平面图画法、登记层接口、读数、自检循环）。所有地点都走这条链；[references/blend-build-v1.md](references/blend-build-v1.md) 是退役的旧总平面脚本口径，只作留档。出图由 scene-layer-designer 按脚本渲染、拼提示词、出图，本 skill 不出图。
+规程是 [references/blend-build-v2.md](references/blend-build-v2.md)：怎么画（§2）、怎么写脚本（§3）、读数（§5）、命令（§6）、自检循环（§7），开头有目录。
 
 ### 1. 查询目标节点状态
 
-通过 `${CLAUDE_SKILL_DIR}/../../scripts/cypher_exec.py` 完成定位与决策依据查询：
+通过 `${CLAUDE_SKILL_DIR}/../../scripts/cypher_exec.py` 定位与取决策依据。
 
-**1a. 定位 Location**（按优先级依次尝试，命中即止；spot 入参先解析为所属 Location）：
+**1a. 定位 Location**（按优先级依次试，命中即止；spot 入参先解析成所属 Location）。入参先拆开：第一个空格前是 Location / Spot 的 id 或名（下文的 `<输入>`），后面跟的来意或驳回意见拿去分诊，不进查询：
 
 ```cypher
 // ① 按 Location ID
-MATCH (l:Location {id: '<输入>'}) RETURN l.id AS loc_id, l.name AS loc_name, l.description AS loc_desc;
+MATCH (l:Location {id: '<输入>'}) RETURN l.id AS loc_id, l.name AS loc_name, l.description AS loc_desc LIMIT 1;
 // ② 按 Location 名
-MATCH (l:Location {name: '<输入>'}) RETURN l.id AS loc_id, l.name AS loc_name, l.description AS loc_desc;
-// ③ spot 入参兜底：按 spot ID / 全名 / 短名后缀定位 spot，经 part_of 取所属 Location
-MATCH (l:Location)-[:part_of]->(sp:Spot {id: '<输入>'}) RETURN l.id AS loc_id, l.name AS loc_name, l.description AS loc_desc;
-MATCH (l:Location)-[:part_of]->(sp:Spot {name: '<输入>'}) RETURN l.id AS loc_id, l.name AS loc_name, l.description AS loc_desc;
-MATCH (l:Location)-[:part_of]->(sp:Spot) WHERE sp.name ENDS WITH '-<输入>' RETURN l.id AS loc_id, l.name AS loc_name, l.description AS loc_desc;
+MATCH (l:Location {name: '<输入>'}) RETURN l.id AS loc_id, l.name AS loc_name, l.description AS loc_desc LIMIT 5;
+// ③ spot 入参兜底：按 spot ID / 全名 / 短名后缀定位 spot，经 part_of 取所属 Location（短名可能重名，都列出来）
+MATCH (l:Location)-[:part_of]->(sp:Spot {id: '<输入>'}) RETURN l.id AS loc_id, l.name AS loc_name, l.description AS loc_desc LIMIT 1;
+MATCH (l:Location)-[:part_of]->(sp:Spot {name: '<输入>'}) RETURN l.id AS loc_id, l.name AS loc_name, l.description AS loc_desc LIMIT 5;
+MATCH (l:Location)-[:part_of]->(sp:Spot) WHERE sp.name ENDS WITH '-<输入>'
+RETURN l.id AS loc_id, l.name AS loc_name, l.description AS loc_desc LIMIT 10;
 ```
 
-**1b. Location + 事件 + 既有 Spot/Scene 覆盖**（三个决策查询）：
+**1b. 图上的既有结构**：
 
 ```cypher
-// ①a Location 总览：事件量
-MATCH (l:Location {id: '<loc_id>'})
-OPTIONAL MATCH (e:Event)-[:occurs_at]->(l)
-WITH l, count(DISTINCT e) AS evt_cnt
-RETURN l.name AS loc_name, l.description AS loc_desc, evt_cnt;
-
-// ①b 既有 Spot 及 Scene 覆盖（每行一个 spot；无 Spot 的 Location 返回空）
+// ① 既有 Spot 与 Scene：一行一个 Scene（没有 Scene 的 Spot 也占一行，scene 各列为 null）
 MATCH (l:Location {id: '<loc_id>'})-[:part_of]->(sp:Spot)
 OPTIONAL MATCH (sp)-[:realizes]->(s:Scene)
-WITH sp.id AS spot_id, sp.name AS spot_name, sp.kind AS kind, sp.dsl_path AS dsl_path,
-     collect(DISTINCT coalesce(s.name, s.id)) AS scenes
-RETURN spot_id, spot_name, kind, dsl_path, scenes;
+RETURN sp.id AS spot_id, sp.name AS spot_name, sp.description AS spot_desc, sp.dsl_path AS dsl_path,
+       s.id AS scene_id, s.name AS scene_name, s.status AS scene_status, s.time_of_day AS tod,
+       s.vibe AS vibe, s.deco AS deco
+ORDER BY spot_id, scene_id LIMIT 200;
 
-// ② 未归组事件清单（归组对象；scene-design 未推进过的 Location 此处=全部事件。Event 无 description，事件内容不参与空间判断）
+// ② 未归组事件（归组对象。Event 没有 description，事件内容不参与空间判断）
 MATCH (e:Event)-[:occurs_at]->(l:Location {id: '<loc_id>'})
-WHERE NOT EXISTS { MATCH (e)-[:refines]->(:SubEvent)-[:anchored_at]->(:Scene)<-[:realizes]-(:Spot)<-[:part_of]-(l) }
+WHERE NOT (e)-[:refines]->(:SubEvent)-[:anchored_at]->(:Scene)<-[:realizes]-(:Spot)<-[:part_of]-(l)
 RETURN e.id AS event_id, e.title AS title, e.start_time AS start_time
-ORDER BY e.start_time;
+ORDER BY e.start_time LIMIT 200;
 
-// ③ 既有 zone Spot 归组分布（「既有 spot 够用性」的量化依据）
+// ③ 各 zone 已归组多少事件（判「既有 spot 够不够用」的量化依据）
 MATCH (l:Location {id: '<loc_id>'})-[:part_of]->(sp:Spot)
 OPTIONAL MATCH (e:Event)-[:refines]->(:SubEvent)-[:anchored_at]->(:Scene)<-[:realizes]-(sp)
 WITH sp.id AS spot_id, sp.name AS spot, sp.kind AS kind, sp.dsl_path AS dsl_path,
@@ -73,94 +98,129 @@ RETURN spot_id, spot, kind, dsl_path, size(titles) AS grouped_cnt, titles[..5] A
 ORDER BY grouped_cnt DESC;
 ```
 
-**1c. 探测本 Location 各 Spot 的空间脚本**：1b 返回的各 `dsl_path`——以 `.build.py` 结尾 → 直接用该路径（Spot 已在这条链上）；为空 → 按 id 规则探测磁盘 `07_场景美术/<loc_id>/<spot_id>/<spot_id>.build.py`（目录名与文件名都是节点 id，图上 `n.id` 就是 hexid）。磁盘上已有脚本就必须复用（空间只建模一次）。以 `.yml` 结尾的是没迁移的旧链：停下，在汇报里写「Spot 未迁移」，不读不写 room.yml。脚本首行是 `# MIGRATED_FROM_ROOM_YML` 的，先按 v1 速查 §8 的补家具规程补完再往下走。
+**1c. 找脚本**：1b① 的 `dsl_path` 以 `.build.py` 结尾就用它；为空就按约定路径找磁盘 `07_场景美术/<loc_id>/<spot_id>/<spot_id>.build.py`（目录名与文件名都是节点 id）。磁盘上已有的脚本必须复用——空间只建模一次。
 
-**1d. 探测本 Location 的平面图与其他 Spot 的脚本**：`ls 07_场景美术/<loc_id>/`。`<loc_id>.svg` 是布局真源：往里加区域、门窗，已有房间的布局没有新证据不动。目录里的 `<loc_id>.build.py` 是退役的旧总平面脚本，有 svg 后不再读，不要改。同目录的 `.yml` 是迁移前的留档，不作依据。
+**1d. 找平面图**：`ls 07_场景美术/<loc_id>/`。`<loc_id>.svg` 是布局真源：往里加区域、门窗可以，已有房间的布局没有新证据不动。
 
-**1e. Location 不存在时**：与调用方确认后**只新建 Location**（不连带建 Spot——Spot 由本流程 2b 按事件证据决定；**无人值守时不新建**，只在汇报里报告）：
+**1e. 读现状**（Blender 侧，图上没有）：
+
+```bash
+D:/python/python.exe .claude/scripts/blend_run.py status --loc <loc_id>
+```
+
+一行一个机位：`gate=` 门禁结论、`render=` 参考图新旧、`layer=` 图层状态、`cover=` 家具占画幅、`empty=1` 房间太空。还没写过脚本的地点门禁是 `NOCHECK`；地点下面一个 Scene 都没有时这条命令直接退出，照常往下走。
+
+**1f. Location 不存在时**：与调用方确认后只新建 Location，不连带建 Spot——Spot 由 2a 按事件证据决定。无人值守时不新建，写进汇报。
 
 ```cypher
 MERGE (l:Location {name: '<Location名>'})
   ON CREATE SET l.id = '<snowflake>', l.description = '...';
 ```
 
-### 2. 完成任务（决策）
+### 2. 完成任务
 
-**2a. Spot 够用性推理与事件归组**（对 1b② 的每个未归组事件 u；U 为空则直接跳到 2b 的 Scene 决策）：
+新地点从零建模的顺序：2b 给 Scene 补字段 → 2c 定机位 → 2d 画平面图、写脚本 → 2e 读数自检 → 2f 太空就补家具 → 段 3 写图。已有脚本的地点只走其中改动涉及的那几步，但 2e 每次都要跑。
 
-> **无人值守时跳过本步**（由 Harness 推进器以无头会话拉起、系统提示词注明「无人值守」时）：事件归组与 Spot / Scene 的创建归 `event-stager`——未归组 / 未细化的事件只在汇报里列出，不归组、不新建 Spot / Scene；本 skill 只消化**已经存在**的 Scene 占位（补字段、维护 build 脚本、置 1）与既有的 SceneLayer / BgmTrack 节点。交互式直呼时下面的流程照旧。
+**2a. 事件归组**（对 1b② 的未归组事件逐个判；没有就直接到 2b）
 
-1. **子空间证据抽取**：从 Location.description、既有 Spot 的 name / description 与 u 的 title 找空间线索词（「电脑桌前」「点餐台」「床铺」「厨房」）。事件在图上没有 description，演出拍的 description 属叙事层——都不作空间证据。
-2. **证据明确命中唯一既有 zone**（线索词与该 zone 短名/`description` 语义同空间）→ **自动归组不打扰**，建 `anchored_at(u → 该 zone 拍定机位 Scene)`（归组即拍机位：优先复用既有 Scene，证据指向时段/版本差异才新建），detail 写证据词。判「命中」须引用三条旁证（汇报中列明）：① 语义重合；② 该 zone 已有 Scene（归组即达绿档，零出图成本）；③ 该 zone grouped_cnt 未过载（单 zone 事件叙事密度合理）。
-3. **歧义点 → 停下问（AskUserQuestion 多选，有歧义就问）**：
-   - **触发面**：① 证据可命中**多个**既有 zone；② 粒度歧义——拆新 zone vs 同 Spot 多 Scene（机位/时间窗版本）均可行；③ 证据不足/笼统，需拆 zone。
-   - **候选构成**：按事件语义拟 1-3 个 zone 方案（含短名=Location 名的**整点 zone** 候选——整点建模、全 Location 一个 Spot；Other 由工具自动提供）。
-   - **多选语义**（multiSelect=true）：可同时勾选多个拆 zone 方案——事件归入最贴切的 zone，其余选中 zone 建为**预留**（无归组事件 → 2b 判「暂不出图」不建 Scene，零出图成本）。
-   - **提问纪律**：每题附推荐选项（首位 + Recommended）且**可归因**——理由标签 + 数据依据（如「零拆分成本」「为后续事件预留细分」），不许「我觉得」；facts 不问用户（候选 zone 方案、既有归组分布现查），只问取舍；同 Location 多事件同模式**聚合为一题**、单题列全实体；**一题一答**、依赖排序（用户选拆 zone → 追问 zone 名——name 是人读显示名，不锚定目录，无字符约束）。
-4. **按敲定结果执行**：新增 zone Spot（命名 `<Location名>-<区域>`，kind='zone'，整点即区域段=Location 名）建 part_of + anchored_at（→拍定机位 Scene），或归入用户选定的既有 zone。无子空间证据的归组一律经 3 敲定，不做自动兜底。
-5. **粒度铁律**：同一物理空间的叙事细分优先吸收为同 Spot 多 Scene（机位/时间窗版本），确需拆 zone Spot（≈新物理空间、新空间脚本）时才新建；「新建 zone 一张图起」vs「归组到既有 zone 零成本」作为取舍依据写进提问的推荐理由与汇报。
+> 无人值守跳过本步：未归组、未细化的事件只在汇报里列出，不归组、不新建 Spot / Scene。
 
-**2b. Scene 复用 / 新建**（按归组后的每个 Spot 决定）：
+1. **抽空间线索**：从 Location.description、既有 Spot 的 name / description、事件 title 里找线索词（「电脑桌前」「点餐台」「床铺」）。演出拍的 description 属叙事层，不作空间证据。
+2. **线索只指向一个既有 zone** → 自动归组，不打扰：给事件的拍建 `anchored_at`（SubEvent → 该 zone 拍定的机位 Scene）。归组即拍机位：优先复用既有 Scene，线索指向时段或版本差异才新建；`detail` 写线索词。判「命中」要有三条旁证，汇报里列明：① 语义重合；② 该 zone 已有 Scene，归过去就有现成机位；③ 该 zone 已归组的事件数没有过载。
+3. **有歧义就停下问**（AskUserQuestion）：
+   - 触发面：线索对得上多个 zone；粒度两可——拆新 zone，还是同 Spot 多加一个 Scene；线索笼统，得拆 zone。
+   - 候选：按事件语义拟 1–3 个 zone 方案，其中有「整点 zone」（短名 = Location 名，整个 Location 一个 Spot）；Other 由工具自带。
+   - 多选：事件归入最贴切的一个，其余勾中的建为预留（没有归组事件的 zone 在 2b 记「暂不出图」）。
+   - 提问纪律：每题给推荐项，理由要可归因（如「零拆分成本」），不说「我觉得」；查得到的事实不问用户，只问取舍；同一 Location 同模式的事件并成一题；一题一答，后一题依赖前一题的答案（先选拆不拆，再问 zone 名——name 是人读显示名，不锚定目录）。
+4. **照敲定结果执行**：新建 zone Spot（`<Location名>-<区域>`，kind='zone'；整点 zone 的区域段就是 Location 名），连 part_of 与 anchored_at；或归入选定的既有 zone。没有空间线索的归组一律经这一步敲定，不做自动兜底。
+5. **粒度**：同一物理空间的叙事细分，优先做成同 Spot 多 Scene（机位、时间窗的版本）；拆 zone Spot 意味着新物理空间、新脚本，确有必要才拆。「新建 zone 要出一张图」对「归到既有 zone 零成本」，写进推荐理由与汇报。
 
-- **已有 Scene 已覆盖事件集与时间窗** → 复用（跳过，幂等）——复用判定看 Scene 的版本语义（时段/氛围字段）是否覆盖事件需求，禁止为已有覆盖重复建 Scene。
-- **zone Spot 有归组事件** → 建 Scene realize 之（Spot 提供空间语义，Scene 只补视觉维度）。
-- **zone Spot 无归组事件** → 记录「暂不出图」，不建 Scene（美术按需）。
-- **整点 zone（短名=Location 名）有归组事件** → 建整点 Scene（name=Location 名），realize 该 zone。
-- **时间窗版本**（更新设备前/后、有赛/空场等）→ 同一 Spot 下多个 Scene，版本语义写在 Scene 名与字段（时段/氛围），不另建 Spot。
+**2b. Scene 复用 / 新建 / 补全**（按归组后的每个 Spot 决定）：
 
-**2c. 机位决策**（新建 Scene 时显式决定）：为每个新建 Scene 在 Spot 脚本里定一个相机——`viewpoint`（站 / 坐 / 躺）、`pos`、`look_at`、`fov`、`note`（站在哪、看什么）。机位即构图——「机位后退、家具沿墙、中下部留空」由相机数值保证，参考区间（眼高、俯仰、视平线、视场）见 [references/blend-build-v2.md](references/blend-build-v2.md) §5，越界的项是 WARN 读数，由你看图裁。**眼高跟着主角走**：要给人看的是床、沙发这类贴地的矮家具，用坐姿或躺姿，或者把俯仰加到 13° 上下，否则它们整个落在对话框后面。室内对话机位自门口斜看、视场 50–60。机位落在平面图上的位置用 `plan_cams.png` 看，构图用 `render_slots.png` 看（界面区叠在渲染图上）。
+- **已有 Scene 覆盖了事件集与时间窗** → 复用（幂等）。看 Scene 的版本语义（时段、氛围）是否覆盖事件需求，不为已有覆盖重复建 Scene。
+- **status 0 的占位** → 字段照下面的依据写全。**status -1** → 重新生成并覆盖，不因字段已有值而跳过。
+- **zone Spot 有归组事件** → 建 Scene realize 之：Spot 提供空间语义，Scene 只补视觉维度。
+- **zone Spot 没有归组事件** → 记「暂不出图」，不建 Scene。
+- **整点 zone 有归组事件** → 建整点 Scene（name = Location 名）。
+- **时间窗版本**（更新设备前 / 后、有赛 / 空场）→ 同一 Spot 下多个 Scene，版本语义写在 Scene 名与字段里，不另建 Spot。
 
-对需**新建**的 Scene，生成 snowflake id 并填写内容——**先 Read [Scene.md](../../../00_init/Schema/场景美术/Scene.md)**：字段全集、类型与写法以该文件字段表为准，不凭记忆写字段（时段自 Event.start_time 推导；vibe/deco 撰写纪律已在字段表说明列）。
+对要写字段的 Scene，**先 Read [Scene.md](../../../00_init/Schema/场景美术/Scene.md)**：字段全集、类型与写法以该表为准，不凭记忆写。时段自 Event.start_time 推导。
 
-**内容生成规则**：
-1. 构图/光影/配色**不写字段**——构图由相机数值保证（2c），光影由 Spot 脚本的灯承载，配色归美术风格.md 全局风格。
-2. 调性/陈设类字段的职责分工与撰写纪律以 [00_init/Schema/场景美术/](../../../00_init/Schema/场景美术/) 字段表说明列为准（撰写总则见 [Schema总览.md](../../../00_init/Schema总览.md)）。
+- **构图、光影、配色不写字段**：构图由相机数值保证（2c），光影由脚本的灯承载，配色归美术风格.md。
+- **调性 / 陈设类字段各管什么**，以 [场景美术 Schema](../../../00_init/Schema/场景美术/) 字段表的说明列为准，撰写总则见 [Schema总览.md](../../../00_init/Schema总览.md)。
+- **写陈设前看规程 §9 的三条经验**：陈设里写人，成图里就有人；写招牌字，成图里就有可读的字；时段和氛围句要一致。
 
-**2d. 画平面图、写 Spot 脚本（空间事实的真源）**
+**2c. 机位决策**（新建 Scene 时显式决定）：为每个新建 Scene 在 Spot 脚本里定一个相机——`viewpoint`（站 / 坐 / 躺）、`pos`、`look_at`、`fov`、`note`（站在哪、看什么）。机位即构图：「机位后退、家具沿墙、中下部留空」由相机数值保证。参考区间见规程 §5，越界的项是 WARN 读数，由你看图裁。
 
-> 平面图怎么画、Spot 脚本怎么写在 [references/blend-build-v2.md](references/blend-build-v2.md)（**写之前必读**）。Spot 脚本写原生 bpy，几何经 `scene_kit` 登记；墙、地板、天花、门扇由平面图生成，不手摆。room.yml 与旧总平面脚本（`blend_lib`，[references/blend-build-v1.md](references/blend-build-v1.md)）都是冻结的留档，不再写。
+- **眼高跟着主角走**：要给人看的是床、沙发这类贴地的矮家具，用坐姿或躺姿，或者把俯仰加到 13° 上下，否则它们整个落在对话框后面。
+- **室内对话机位**自门口斜看，视场 50–60。
+- 机位落在平面图上的位置看 `plan_cams.png`，构图看总览 `preview.png`。
 
-- **两层真源**：`07_场景美术/<loc_id>/<loc_id>.svg` 管布局（楼层、房间、门窗，多个楼层并排画在同一张图里）；`07_场景美术/<loc_id>/<spot_id>/<spot_id>.build.py` 管这个 Spot 的近场物件、楼梯、剪影卡与每个 Scene 的灯和相机。**挂靠单元 = Spot**：同一物理空间的叙事细分优先吸收为同 Spot 多 Scene（同一脚本里多一个相机），确需拆 zone Spot（新物理空间）时才新建脚本与房间。
-- **首个 Spot 建模时一并画平面图**，之后往里加区域，已有房间的布局没有新证据不动。房间之间的空间关系只在平面图里写一次。室外场地画成 `data-kind="open"` 的区域；开放场景（游乐园、街道、草坪、市场…）在场地里用 `class="zone"` 的分区把布局圈出来——有脚本的设施按物件落位圈并写 `data-spot`，普通场所都有的地方圈成占位分区（见 v2 §2）。
-- **复用（已存在）**：只追加新 Scene 的灯与相机；物件除非有新事件证据不动。
-- **新写**：建模依据 = Spot.description + Location.description + Scene.deco 里登记的陈设 + 同 Location 已有脚本；**证据不足的物件不建几何、写进图 Scene.deco**（禁止硬猜）。只建不移动的固定大件；可移动小物与杂物堆不建几何，其表现写进 Scene.deco。
-- **家具自己拼、名字写到种类**：单一形状用 `S.mesh` 加 `K.box` / `K.cylinder` / `K.sphere` 一行；多部件的（有腿有靠背的椅子、沙发、床）每件用几个同名网格拼，或用 bpy 的基础体拼好逐个 `K.register`。物件名与门窗名原样进提示词，写到种类——「电竞椅」不写「椅子」。**大件贴墙布置，房间正中不放挡视线大件**；高靠背的家具别挡住这一场的主角。
-- 带迁移标记的脚本（首行 `# MIGRATED_FROM_ROOM_YML`）现在已不存在；再遇到时按 v1 速查 §8 的补家具规程处理。
-- **Scene（机位）**：`K.camera(...)` 一个 Scene 一个相机，来自 2c 的决策；每个 Scene 一组灯 `K.lights(...)`，`tod` 用图上 `Scene.time_of_day`。
-- **文字归图**：一切叙事文字只写图 Scene 节点（字段以段 3 Read 的 Schema 字段表为准，表外不加）；平面图和脚本只存空间事实，不存叙事文字；构图/光影/配色**无字段**（真源=平面图 + 脚本 + 美术风格.md）。
+**2d. 画平面图、写 Spot 脚本**
 
-**2e. build → check → 看图自检循环**（写 / 改后必跑，上限 3 轮）：
+> 画法在规程 §2，接口在 §3，写之前读。墙、地板、天花、门扇由平面图生成，不手摆。
+
+- **两层真源**：`07_场景美术/<loc_id>/<loc_id>.svg` 管布局，多个楼层并排画在同一张图里；`07_场景美术/<loc_id>/<spot_id>/<spot_id>.build.py` 管这个 Spot 的近场物件、楼梯、剪影卡与每个 Scene 的灯和相机。
+- **首个 Spot 建模时一并画平面图**，之后往里加区域、门窗。室外场地与开放场景的画法见规程 §2。画完或挪完房间跑一次 `D:/python/python.exe .claude/scripts/svg_plan.py <loc_id> --fit-viewbox`；解析报警除 W06 外清零才算画完（W06 列的是占位房间）。
+- **开放大场景**（江边、桥上、山顶、场馆外）：按规程 §3 末尾那一节做——机位朝开阔的方向看，栏杆透空、让落差露出来，水面、对岸楼群、桥塔、货船这些远景都建成有名字的登记件，氛围与陈设写画面和尺度；剪影卡只给天色和雾。
+- **复用已有脚本**：只追加新 Scene 的灯与相机；物件没有新的事件证据不动。
+- **新写脚本**：建模依据 = Spot.description、Location.description、Scene.deco 里登记的陈设、同 Location 已有脚本。证据不足的物件不建几何，写进 Scene.deco；只建不移动的固定大件，可移动小物与杂物堆的表现写进 Scene.deco。
+- **家具跟氛围走、配够量**：桌椅板凳的形制、材质、颜色按这个场所定——动笔前先写一句家具口径，物件名写到形制和材质（「铁脚皮面椅」「电竞椅」，不写「椅子」「木靠背椅」），名字原样进提示词，写错了重出多少次图都一样。按场所的默认、怎么落到部件上见 [references/furniture.md](references/furniture.md)；怎么拼见规程 §3；固定件按房间大小配够，补什么见 [references/furnish.md](references/furnish.md)。**换家具**时位置不动，只换部件与材质，家具占画幅基本不变，换完照常走 2e。
+- **平面图改过之后**（房间放大、挪位置、补门窗）：脚本里的物件、灯、相机不会自己跟上，也没有东西会自动报。锚点是平面图，不为迁就脚本改图。重跑 `build,check,plan,section`，先看 `CHECK_LOC`，再按规程 §8 对齐。
+- **Scene 就是相机加一组灯**：`K.camera(...)` 一个 Scene 一个相机，来自 2c；`K.lights(...)` 每个 Scene 一组，`tod` 用图上 `Scene.time_of_day`。
+- **文字归图**：叙事文字只写图上的 Scene 节点，字段以 Schema 字段表为准，表外不加；平面图和脚本只存空间事实。
+
+**2e. 读数自检**（写 / 改后必跑，至多 3 轮）
 
 ```bash
-D:/python/python.exe .claude/scripts/blend_run.py all --loc <loc_id>     # build → check → plan → render → prompt，不花钱
+# 一轮一条命令：组装、读数、只渲染要看的机位。小地点十秒上下。不带 i2i 步，不花钱
+D:/python/python.exe .claude/scripts/blend_run.py build,check,render --loc <loc_id> --scene <scene_id> [--scene …]
+D:/python/python.exe .claude/scripts/blend_run.py plan,section --loc <loc_id>   # 平面图叠机位、剖面图：要看时再出
+D:/python/python.exe .claude/scripts/blend_run.py all --loc <loc_id>            # 首次建模：全部机位都渲染，另出提示词
 ```
 
-每轮看三样：`07_场景美术/<loc>/plan_cams.png`（机位落在哪、朝哪面墙）、要出图的机位的 `render_slots.png`、`CHECK_` 行。**`CHECK_ FAIL` 是执行类的错（相机跑不出来、没相机、渲染尺寸），必须修**。WARN 是线索，其中该动手的：对话线报了陈设里点到的东西，换眼高或俯仰；立绘安全区报的大件挡住了主角，挪家具；物件出房 / 悬空，挪回去；相机出房，挪机位。对每个机位写一句「过 / 改」的依据。按归属改：布局归 svg，物件、灯、相机归 Spot 脚本；改完对全部相机重跑。**上限 3 轮**，仍不过的机位挂起并列进汇报（机位、问题、试过什么）。规程见 v2 速查文档 §7。
+blend 与诊断图在工作目录 `.tmp/scene-bg/<loc_id>/`，每次运行重画，不入库。
 
-**主审**（交互式直呼时）：把 `07_场景美术/<loc>/<loc>.png`（平面预览）、`plan_cams.png`、`preview.png` 与要出图的机位的 `render_slots.png` 交给用户看——布局对不对、构图、机位、立绘三槽是否安全、要给人看的东西在不在对话框和立绘的后面；用户点头才进段 3。用户的主审意见（「右边太挤」「卧室该在门厅左边」「视平线低了」）转成 svg 或脚本改动，重建后再看。无人值守时跳过主审，自己看完图、没有 FAIL 就往下走。
+每轮**先读数，读数过了才看图**。六步的细则在规程 §7，这里是顺序：
+
+1. `CHECK_DONE … FAIL 0`。FAIL 是执行类的错（相机跑不出来、没相机、渲染尺寸），必须修。
+2. `CHECK_LOC`：出房、挡门必须是空的。
+3. 每个机位的 `CHECK_ 物件` 行：`近处大件` 是空的；`悬空` 里只剩挂墙挂顶的东西。`CHECK_ 画内 … 家具占画幅X% 空`：带「空」字的是房间太空，走 2f。
+4. 新写了或换了家具的那一轮，扫一眼 `CHECK_ 坐具桌台` 行：有放到哪个场所都一样的名字、名字或材质跟这个场所打架的，按 [references/furniture.md](references/furniture.md) 换。
+5. 其余 WARN 里该动手的：对话线、立绘安全区、相机出房或藏在门扇里、参考图过暗过曝、平面图改后脚本对不上。
+6. 图只看要出图的机位：先看工作目录的 `preview.png`，要看得细再看 `render.png`，怀疑机位站错了才看 `plan_cams.png`。
+
+对每个机位写一句「过 / 改」的依据。布局归 svg，物件、灯、相机归 Spot 脚本；一个地点的相机共享几何，改完对全部相机重跑。**一轮做对**：把这一轮读数里的问题一次改完再重跑——慢的是每轮的读和想，不是命令。至多 3 轮，仍不过的机位挂起，逐个列进汇报（机位、问题、试过什么）。
+
+**2f. 房间太空：补常规家具**。`CHECK_ 画内` 行的 `家具占画幅` 带「空」字（20 m² 以上的室内，不到 22%），或轻审驳回说房间空、东西少：调机位、改提示词都没用——参考图没变，重出还是空的。对路的修法是给 Spot 脚本补常规家具，照 [references/furnish.md](references/furnish.md) 做：读三个数，先定家具口径，照标准配置挑 12–16 件，按摆放套路一次写完，一条命令跑完，读到 22% 以上就停（至多 3 轮，每轮十秒上下）。这种活主会话直接做，不派子代理——它冷启动读规程、读任务，一个房间近 20 分钟。
+
+**主审**（交互式）：把工作目录里的 `plan_cams.png`、`section_L*.png`、`preview.png` 与要出图的机位的 `render.png` 交给用户看——布局对不对、构图、机位、立绘三槽是否安全、要给人看的东西在不在对话框和立绘的后面。用户点头才进段 3。主审意见（「右边太挤」「卧室该在门厅左边」「视平线低了」）转成 svg 或脚本改动，重建后再看。
 
 ### 3. 保存结果
 
-#### Spot 新建与事件归组（若段 2a 建了新 Spot / 归组了事件）
+级联：realizes / anchored_at 的 sync 恒 false，Location、Spot 的属性变更不作废 Scene。Scene 是 SceneLayer 的 has_layer（sync=true）上游，Scene 属性被编辑时图层照常重置。
+
+**写图纪律**：多条语句用 `;` 分隔、`--multi` 单事务执行——只靠换行分隔时只有首条生效，退出码还是 0；写后读回核对。
+
+#### Spot 新建与事件归组（2a 建了新 Spot 或归组了事件才写）
 
 ```cypher
-// 新建 zone Spot（幂等；MERGE 锚 id——name 可改名不建重复节点；整点 zone 同型，区域段=Location 名）
+// 新建 zone Spot（MERGE 锚 id：name 可改名，不建重复节点；整点 zone 同型，区域段 = Location 名）
 MERGE (sp:Spot {id: '<snowflake_id>'})
   ON CREATE SET sp.name = '<Location名>-<区域>', sp.kind = 'zone', sp.description = '...';
 MATCH (sp:Spot {id: '<snowflake_id>'}), (l:Location {id: '<loc_id>'})
-MERGE (l)-[r:part_of]->(sp) ON CREATE SET r.sync = false;   // 方向 Location→Spot
-// 事件归组（occurs_at→Location 恒保留不动；重指只删本 Location 范围旧 anchored_at——跨地点事件其他地点的归组不动）
-// （旧 Scene 的 Location 归属经 realizes←Spot←part_of 链判定，与 1b② 未归组查询同构）
+MERGE (l)-[r:part_of]->(sp) ON CREATE SET r.sync = false;
+// 事件归组：occurs_at → Location 恒保留；重指时只删本 Location 范围内的旧 anchored_at，跨地点事件在别的地点的归组不动
 MATCH (e:Event {id: '<event_id>'})-[:refines]->(sub:SubEvent)
 MATCH (sub)-[old:anchored_at]->(:Scene)<-[:realizes]-(sp0:Spot)<-[:part_of]-(l0:Location {id: '<loc_id>'})
 DELETE old;
-MATCH (e:Event {id: '<event_id>'})-[:refines]->(sub:SubEvent), (scn:Scene {id: '<scene_id>'})   // 归组即拍机位：目标 = 该 zone 拍定的 Scene；sub 本语句内绑定（变量不跨 ; 语句）
-MERGE (sub)-[r:anchored_at]->(scn) ON CREATE SET r.detail = '<证据词>', r.sync = false;
+MATCH (e:Event {id: '<event_id>'})-[:refines]->(sub:SubEvent), (scn:Scene {id: '<scene_id>'})   // 目标 = 该 zone 拍定的 Scene；变量不跨 ; 语句，sub 在本语句内绑定
+MERGE (sub)-[r:anchored_at]->(scn) ON CREATE SET r.detail = '<线索词>', r.sync = false;
 ```
 
-#### Scene 写入（MERGE 节点 + realizes 边，status=1 已完成）
+#### Scene 写入（MERGE 节点 + realizes 边，status=1）
 
-**字段名以 Schema 为准**：Read [Scene.md](../../../00_init/Schema/场景美术/Scene.md)——SET 字段清单对照该表生成，表外字段一律不写。
+字段名以 [Scene.md](../../../00_init/Schema/场景美术/Scene.md) 为准，SET 清单对照该表生成，表外不写。
 
 ```cypher
 MERGE (s:Scene {id: '<snowflake_id>'})
@@ -172,35 +232,44 @@ SET s.name = '<Location名-区域>',
     s.scene_type = '...', s.time_of_day = '...',
     s.vibe = '...', s.deco = '...',
     s.status = 1;
-// 构图/光影/配色无字段（真源=build 脚本 + 美术风格.md）。
-// Spot 登记 dsl_path（单一真源：指向 Spot 的 build 脚本，以 .build.py 结尾走 Blender 链；目录名与文件名都是节点 id）
+// Spot 登记 dsl_path：指向 Spot 的脚本，以 .build.py 结尾走 Blender 链；目录名与文件名都是节点 id
 MATCH (sp:Spot {id: '<spot_id>'})
 SET sp.dsl_path = '07_场景美术/<loc_id>/<spot_id>/<spot_id>.build.py';
 ```
 
-> realizes 重建时先清后建（幂等——上方「事件归组」段删除语句同构改用 realizes 即可；Scene 节点不删，层链由 scene-layer-designer 管理）。
+- 新建 Scene 创建即 `status = 1`（已完成，无审批）。
+- realizes 重建时先清后建（幂等，写法同上面删除 anchored_at 的语句）。Scene 节点不删，层链由 scene-layer-designer 管理。
+- Scene 节点不持有 `dsl_path`。
 
-**status 写入**：新建场景创建即 `status = 1`（已完成，无审批）。
+#### 构图变了就作废
 
-**指纹门**（改了已有 Spot 脚本的物件、门窗或相机时，段 3 一并做）：跑 `blend_run.py status --loc <loc_id>`，`FP_DIFF` 的机位是构图变了、批准失效——对图上 `SceneLayer.status` 还是 11 的置 -1 并在汇报里点名（重出图由 scene-layer-designer 做，人重新审）。只改灯光不动指纹，已批的不回审，成图要不要重出由人定。
+改了已有脚本的物件、门窗或相机，或改了平面图里这个 Spot 的房间，段 3 一并做：受影响的 Scene——这个 Spot 下的全部 Scene，加上画面里看得到这里的别的机位——图上 `SceneLayer.status` 是 10 或 11 的背景图层置 -1，汇报里点名。重出图由 scene-layer-designer 做，人重新审。
+
+- **别的机位怎么找**：改前把工作目录的 `check.json` 留一份，改后逐个机位比 `info.items` 里的物件名，变了的都算。
+- **只改灯不算**：已批的不动，成图要不要重出由人定。
+- 图批没批只看图上的 status，没有别的记录——漏了这一步，图上不会自己知道。
 
 ```cypher
-// 指纹门：构图变了的已批图层作废重做（只动 FP_DIFF 且 status = 11 的，逐个点名写）
+// 构图变了：受影响机位的图层作废重做（待审的与已批的都置 -1，逐个点名写）
 MATCH (s:Scene {id: '<scene_id>'})-[:has_layer]->(sl:SceneLayer {layer_type: 'background'})
-WHERE sl.status = 11
+WHERE sl.status = 10 OR sl.status = 11
 SET sl.status = -1;
 ```
 
-**验收**：本 Location 所有 occurs_at 事件要么已有 anchored_at 归组、要么在汇报中显式列「暂不归组（原因）」；每个新建 Scene 恰好 1 条 realizes 入边；realize 整点 zone 的 Scene 必须是「整点 Scene」决策（name=Location 名）。**脚本验收**：`blend_run.py check` 没有 FAIL（3 轮自检修不好的机位逐个挂起并列进汇报）；脚本里的每个相机与图上 Scene 一一对应；源 Spot.dsl_path 已登记且以 `.build.py` 结尾（Scene 节点不持有 dsl_path）；Spot 脚本不带迁移标记。
+#### 验收
 
-最后汇总：Location 归组了哪些事件（新建 zone / 归入既有 zone）、复用了哪些已有 Scene、新建了哪些（status=1 已完成）、哪些 zone 暂不出图。
+- 归组：本 Location 的 occurs_at 事件要么已归组，要么在汇报里列「暂不归组（原因）」。
+- Scene：每个新建 Scene 恰好 1 条 realizes 入边；realize 整点 zone 的 Scene 是整点 Scene（name = Location 名）。
+- 脚本：`blend_run.py check` 没有 FAIL；`CHECK_LOC` 里没有出房、挡着门洞的物件；脚本里的每个相机与图上 Scene 一一对应；源 Spot 的 `dsl_path` 已登记且以 `.build.py` 结尾。
+- 3 轮自检修不好的机位逐个挂起，列进汇报。
+
+汇报写清四样：归组了哪些事件（新建 zone / 归入既有 zone）、复用与新建了哪些 Scene（status=1）、哪些 zone 暂不出图、每个机位的读数结论（过，或挂起及原因）；作废了哪些图层也点名。
 
 ## 参考文档
 
-- [场景美术 Schema](../../../00_init/Schema/场景美术/) — Location/Spot/Scene 节点字段、anchored_at/part_of/realizes 边、scene_type 与所需图层
-- [平面图与登记层速查 v2](references/blend-build-v2.md) — svg 画法、`scene_kit` 接口、外壳规则、读数表、命令、自检循环（写之前必读）
-- [build 脚本速查与契约 v1](references/blend-build-v1.md) — 没有 svg 的存量地点：`blend_lib`、相机契约、补家具规程
-- [场景背景出图链_实施文档](../../../02_剧情数据/2026-12-25_场景背景出图链_实施文档.md) — 规矩、设计、术语表
-- [room.yml v3](references/room-yml-v3.md) — 冻结的旧链 DSL，只作留档
-- [剧情 Schema](../../../00_init/Schema/剧情/) — Event 节点、occurs_at/involved 边
+- [平面图与登记层速查 v2](references/blend-build-v2.md) — 整条链、svg 画法、`scene_kit` 接口、开放大场景的机位与远景、外壳规则、读数表、命令、自检循环、用户已裁定、术语。开头有目录，按分诊表读那几节
+- [房间太空：补常规家具](references/furnish.md) — 判定、怎么做才快、摆放套路、按场所的标准配置
+- [家具：形制、材质、颜色跟氛围走](references/furniture.md) — 家具口径怎么定、按场所的默认、名字与部件怎么写、自检
+- [场景美术 Schema](../../../00_init/Schema/场景美术/) — Location / Spot / Scene 节点字段、anchored_at / part_of / realizes 边、scene_type 与所需图层
+- [剧情 Schema](../../../00_init/Schema/剧情/) — Event 节点、occurs_at / involved 边
 - [场景美术风格](../../../00_init/美术风格.md) — 渲染与色彩基调、提示词硬约束（风格收尾串）

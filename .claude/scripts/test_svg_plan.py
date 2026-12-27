@@ -272,9 +272,12 @@ def test_blend_run_plan_step(tmp_path, capsys):
     root = tmp_path / "07_场景美术"
     (root / "loc").mkdir(parents=True)
     (root / "loc" / "loc.svg").write_text(_svg(F1), encoding="utf-8")
-    (root / "loc" / "check.json").write_text(json.dumps({"scenes": scenes}, ensure_ascii=False), encoding="utf-8")
+    work = root.parent / ".tmp" / "scene-bg" / "loc"
+    work.mkdir(parents=True)
+    (work / "check.json").write_text(json.dumps({"scenes": scenes}, ensure_ascii=False), encoding="utf-8")   # 读数在工作目录
     out = blend_run.draw_plan_cams("loc", root)
-    assert out == root / "loc" / "plan_cams.png" and out.is_file()
+    assert out == root.parent / ".tmp" / "scene-bg" / "loc" / "plan_cams.png" and out.is_file()      # 诊断图落在工作目录
+    assert not (root / "loc" / "plan_cams.png").exists()
     assert f"PLAN_OK {out} 机位 2" in capsys.readouterr().out
     assert blend_run.draw_plan_cams("none", root) is None and "PLAN_SKIP" in capsys.readouterr().out
 
@@ -347,7 +350,9 @@ def test_shell_walls_with_holes(tmp_path):
         assert abs(P.boundary_dist((cx, -cy), living.poly) - 0.05) < 1e-6 and not P.point_in((cx, -cy), living.poly)
     door = [o for o in ops if o["kind"] == "door" and o["level"] == 1]
     assert sorted(o["room"] for o in door) == ["S1", "S2"] and all((o["y0"], o["y1"]) == (0.0, 2.1) for o in door)
-    assert not [p for p in parts if p["kind"] in ("door", "threshold")]           # 两间都建模且墙贴上：不补东西
+    assert _box_of(parts, "door_L1O1") == (6.08, 6.12, 3, 4, 0, 2.1)               # 门默认闭合：门扇居中在两间之间的门洞里
+    assert _box_of(parts, "shell_door_L1O1_threshold_0") == (6.0, 6.2, 3, 4, -0.1, 0)  # 门洞脚下补一条地面：两面墙的占位谁的地面都不盖
+    assert next(p for p in parts if p["name"] == "shell_door_L1O1_threshold_0")["room"] == "S1"
 
 
 def test_shell_openings_heights_follow_floor(tmp_path):
@@ -364,10 +369,11 @@ def test_shell_door_panel_and_threshold(tmp_path):
       <line class="door" x1="2" y1="8" x2="3" y2="8" data-name="入口"/></g>'''
     parts, _ = _shell(_load(tmp_path, _svg(entry)))
     assert _box_of(parts, "door_L1O1") == (2, 3, 8.03, 8.07, 0, 2.1)               # 只通向室外：闭合门扇
+    assert _box_of(parts, "shell_door_L1O1_threshold_0") == (2, 3, 8.0, 8.1, -0.1, 0)  # 门扇脚下也要有地面（墙的占位上）
     wide = F1.replace('width="6" height="8"/>', 'width="5.8" height="8"/>', 1)     # 客厅窄 0.2 → 墙缝 0.4
     parts, _ = _shell(_load(tmp_path, _svg(wide)))
-    thr = [p for p in parts if p["kind"] == "threshold"]
-    assert len(thr) == 1 and _box_of(parts, thr[0]["name"]) == (5.9, 6.1, 3, 4, -0.1, 0) and thr[0]["room"] == "S1"
+    thr = [p for p in parts if p["kind"] == "threshold" and p["level"] == 1]       # 一层这扇门：墙缝 0.4，整条补齐（二层那扇另算）
+    assert len(thr) == 1 and _box_of(parts, thr[0]["name"]) == (5.8, 6.2, 3, 4, -0.1, 0) and thr[0]["room"] == "S1"
 
 
 def test_shell_open_ground(tmp_path):
@@ -377,23 +383,27 @@ def test_shell_open_ground(tmp_path):
     assert len(parts) == 1 and _box_of(parts, "shell_B_ground") == (8 - 40, 20 + 40, -40, 8 + 40, -0.1, 0)
 
 
-def test_shell_door_to_open_ground_is_passage(tmp_path):
-    """门外是室外场地：墙上是敞口，不放门扇；门外什么都没有：放闭合门扇。"""
+def test_shell_door_is_closed_unless_data_open(tmp_path):
+    """门默认闭合：门外是室内、是室外场地、什么都没有，都放一扇门扇；写了 data-open 才是通道。"""
     body = '''<g class="floor" data-level="1">
       <rect class="room" data-spot="A" x="0" y="0" width="6" height="8"/>
       <line class="door" x1="2" y1="8" x2="3" y2="8"/>
       <polygon class="room open" data-kind="open" data-spot="B" points="0,9.5 6,9.5 6,14 0,14"/></g>'''
-    parts, _ = _shell(_load(tmp_path, _svg(body)))
-    assert not [p for p in parts if p["kind"] == "door"] and len([p for p in parts if p["kind"] == "ground"]) == 1
+    parts, ops = _shell(_load(tmp_path, _svg(body)))
+    assert len([p for p in parts if p["kind"] == "door"]) == 1 and len([p for p in parts if p["kind"] == "ground"]) == 1
+    assert ops[0]["open"] is False
+    opened = _load(tmp_path, _svg(body.replace('<line class="door" ', '<line class="door" data-open="1" ')))
+    parts, ops = _shell(opened)
+    assert not [p for p in parts if p["kind"] == "door"] and ops[0]["open"] is True      # 通道：不放门扇
     alone = body.split('<polygon')[0] + "</g>"
     parts, _ = _shell(_load(tmp_path, _svg(alone)))
     assert _box_of(parts, "door_L1O1") == (2, 3, 8.03, 8.07, 0, 2.1)
     iron = alone.replace('<line class="door" ', '<line class="door" data-panel="#7c8794:金属" ')
     parts, _ = _shell(_load(tmp_path, _svg(iron)))
-    assert [p for p in parts if p["kind"] == "door"][0]["color"] == "#7c8794"
-    shut = iron.replace("</g>", '<polygon class="room open" data-kind="open" data-spot="B" points="0,9.5 6,9.5 6,14 0,14"/></g>')
-    parts, _ = _shell(_load(tmp_path, _svg(shut)))
-    assert len([p for p in parts if p["kind"] == "door"]) == 1                   # 写了 data-panel：门外有场地也放门扇
+    assert [p for p in parts if p["kind"] == "door"][0]["color"] == "#7c8794"          # data-panel 只管门扇的颜色材质
+    both = _load(tmp_path, _svg(iron.replace('data-panel="#7c8794:金属" ', 'data-panel="#7c8794:金属" data-open="1" ')))
+    parts, _ = _shell(both)
+    assert not [p for p in parts if p["kind"] == "door"] and any(w.startswith("W13") and "data-open" in w for w in both.warnings)
 
 
 def test_shell_l_shaped_room(tmp_path):
@@ -456,20 +466,22 @@ def test_zones_parse_and_lint(tmp_path):
     assert len(plan.zones) == 6 and plan.zones[1].shape == "circle" and len(plan.zones[1].poly) == P.CIRCLE_SEG
     z = {x.name: x for x in plan.zones}
     assert z["旋转木马"].center == (10, -25) and z["旋转木马"].h == 3.6 and z["旋转木马"].spot == "P1"      # 图纸 y 翻成地面 z；归场地的 Spot 刻画
+    assert not z["旋转木马"].mass                                                               # 归 Spot 刻画的分区不出体块，哪怕写了 data-h
     assert z["入园广场"].h is None and z["入园广场"].floor == P.ZONE_SPEC["plaza"] and z["过山车轨道"].area == 0
-    assert z["售票亭"].h == 3.0 and any(w.startswith("W13") and "售票亭" in w for w in plan.warnings)   # 有体块的类型没写 data-h
+    assert z["售票亭"].h == 3.0 and z["售票亭"].mass and any(w.startswith("W13") and "售票亭" in w for w in plan.warnings)   # 只占位的：有体块的类型没写 data-h
     assert any(w.startswith("W20") and "停车场" in w for w in plan.warnings)                            # 出红线
     assert not _has(plan, "W21") and not _has(plan, "W22") and not _has(plan, "W16")
     names = [x["name"] for x in plan.to_json()["zones"]]
-    assert names == ["入园广场", "旋转木马", "售票亭", "停车场", "过山车轨道", "入园闸机"] and plan.to_json()["zones"][1]["mass"]
+    mass = [x["mass"] for x in plan.to_json()["zones"]]
+    assert names == ["入园广场", "旋转木马", "售票亭", "停车场", "过山车轨道", "入园闸机"] and mass == [False, False, True, False, False, True]
     assert plan.zones[5].type == "gate" and plan.zones[5].h == 1.2
     clean = _load(tmp_path, _svg(Z1_CLEAN), open_shell=True)
     assert not clean.warnings, clean.warnings
 
 
 def test_zones_overlap_spot_clash_no_site(tmp_path):
-    p = _load(tmp_path, _svg(Z1_CLEAN.replace('cx="10" cy="25" r="4"', 'cx="31" cy="31" r="4"')))
-    assert any(w.startswith("W21") and "旋转木马" in w and "售票亭" in w for w in p.warnings)
+    p = _load(tmp_path, _svg(Z1_CLEAN.replace('cx="10" cy="25" r="4"', 'cx="31" cy="31" r="4"').replace('data-h="3.6" data-spot="P1"', 'data-h="3.6"')))
+    assert any(w.startswith("W21") and "旋转木马" in w and "售票亭" in w for w in p.warnings)   # 两块体块相压
     p = _load(tmp_path, _svg(Z1_CLEAN.replace('data-name="售票亭" data-h="3.2"', 'data-name="售票亭" data-spot="NOPE" data-h="3.2"')))
     assert any(w.startswith("W22") and "NOPE" in w for w in p.warnings)                     # 归属写了一个图上没有的 Spot
     p = _load(tmp_path, _svg('<g id="plan"><rect class="zone" data-type="plaza" data-name="广场" x="0" y="0" width="5" height="5"/></g>',
@@ -487,13 +499,19 @@ def test_zone_parts_styled_png(tmp_path):
     by = {p["name"]: p for p in parts}
     g, ride, booth = by["zone_z_plaza_0"], by["zone_z_ride"], by["zone_z_booth_0"]
     assert g["kind"] == "zone_ground" and abs(g["z1"] - g["z0"] - P.ZONE_T) < 1e-9 and (g["y0"], g["y1"]) == (2.0, 12.0)                            # Blender y = 图纸 y
-    assert ride["kind"] == "zone_mass" and ride["shape"] == "cylinder" and (ride["r"], ride["cx"], ride["cy"], ride["z1"]) == (4, 10, 25, 3.6)
+    assert ride["kind"] == "zone_ground" and ride["shape"] == "cylinder" and (ride["r"], ride["cx"], ride["cy"]) == (4, 10, 25)
+    assert abs(ride["z1"] - ride["z0"] - P.ZONE_T) < 1e-9                                  # 归 Spot 刻画：只铺地面色，不出体块
     assert booth["kind"] == "zone_mass" and booth["z1"] == 3.2 and booth["room"] == "site"
     assert not any(n.startswith("zone_z_track") for n in by)
+    plain = _load(tmp_path, _svg(Z1_CLEAN.replace('data-h="3.6" data-spot="P1"', 'data-h="3.6"')))
+    mass = {p["name"]: p for p in P.shell_parts(plain)[0]}["zone_z_ride"]
+    assert mass["kind"] == "zone_mass" and (mass["z0"], mass["z1"]) == (0.0, 3.6)           # 没人刻画的圆分区才出圆柱体块
     s = P.styled_svg(plan)
-    assert 'class="zone plaza"' in s and 'class="zone ride mass spot"' in s and '<polyline class="track"' in s and "图例" in s
-    assert "游乐园</text>" in s and "⌀ 8 m · 高 3.6 m" in s and "20 × 10 m" in s and "6 × 6 m" in s
-    assert 'class="zone ride mass spot here"' in P.styled_svg(plan, here="P1")              # 场地的 Spot 卡：归它刻画的分区都红框
+    assert 'class="zone plaza"' in s and 'class="zone ride spot"' in s and 'class="zone booth mass"' in s
+    assert '<polyline class="track"' in s and "图例" in s
+    assert "游乐园</text>" in s and "⌀ 8 m" in s and "20 × 10 m" in s and "6 × 6 m" in s and "· 高 3.6 m" not in s
+    assert "⌀ 8 m · 高 3.6 m" in P.styled_svg(plain)                                        # 体块的高度写在尺寸行里
+    assert 'class="zone ride spot here"' in P.styled_svg(plan, here="P1")              # 场地的 Spot 卡：归它刻画的分区都红框
     assert 'style="font-size:0.50px;text-anchor:middle" x="28.000" y="0.000">入园闸机' in s   # 细长横条：名字放到形状上方
     assert '<text class="zt" x="18.094" y="36.539">过山车轨道</text>' in s        # 轨道名：最长段旁、朝内侧偏开，不压线
     vb = [float(v) for v in re.search(r'viewBox="([^"]+)"', s).group(1).split()]
@@ -502,3 +520,81 @@ def test_zone_parts_styled_png(tmp_path):
     out = tmp_path / "z.png"
     P.draw_plan(plan, str(out))
     assert out.exists()
+
+
+# ── 建筑外观件 ──
+def _facade(plan):
+    return P.facade_parts(plan, P.shell_parts(plan)[1])
+
+
+def _union(parts, name):
+    """同名长方体的整体包围盒（一件外观件由几个长方体组成）。"""
+    hit = [p for p in parts if p["name"] == name]
+    assert hit, name
+    return tuple(round(f(p[k] for p in hit), 6) for f, k in
+                 ((min, "x0"), (max, "x1"), (min, "y0"), (max, "y1"), (min, "z0"), (max, "z1")))
+
+
+def test_facade_walls_only_on_the_outside(tmp_path):
+    """外墙外皮贴在露在建筑外面的墙上、带着门窗洞；两间之间的墙不出；屋面板只铺在最高一层。"""
+    parts = _facade(_load(tmp_path, _svg(F1)))
+    assert {p["kind"] for p in parts} == {"facade"} and all(p["mat"] and p["pname"] for p in parts)
+    wall = [p for p in parts if p["facade"] == "wall"]
+    assert {p["name"] for p in wall} == {"facade_wall_L1", "facade_wall_L2"} and {p["pname"] for p in wall} == {"外墙"}
+    assert _union(parts, "facade_wall_L1") == (-0.12, 15.32, -0.12, 8.12, -0.1, 3.0)       # 一层：客厅、门厅、楼梯间一圈
+    east = lambda p, x: p["level"] == 1 and p["x0"] < x + 0.02 and p["x1"] > x                     # 压在这面南北走向的墙上
+    assert not [p for p in wall if east(p, 6.1) and p["y0"] >= -0.001 and p["y1"] <= 8.001]         # 客厅与门厅之间不出
+    assert not [p for p in wall if east(p, 12.1) and p["y0"] >= 4.999 and p["y1"] <= 8.001]         # 门厅与楼梯间之间不出
+    assert [p for p in wall if east(p, 12.1) and p["y0"] >= -0.001 and p["y1"] <= 5.001]            # 门厅东墙露在外面的那半截照样出
+    assert not [p for p in wall if p["level"] == 1 and p["y1"] <= 0 and p["x0"] <= 1 and p["x1"] >= 3
+                and p["z0"] < 0.9 < p["z1"]]                                              # 窗洞处留空
+    assert all(p["x0"] < p["x1"] and p["y0"] < p["y1"] and p["z0"] < p["z1"] for p in parts)
+    roof = _union(parts, "facade_roof")
+    assert roof[:4] == (-0.35, 15.55, -0.35, 8.35) and roof[4] > 5.9                        # 二层天花之上，四周外挑
+    assert all(p["level"] == 2 and p["pname"] == "屋檐" for p in parts if p["facade"] == "roof")
+
+
+def test_facade_window_and_door_fittings(tmp_path):
+    body = '''<g class="floor" data-level="1" data-height="3">
+      <rect class="room" data-spot="A" x="0" y="0" width="6" height="8"/>
+      <line class="door" x1="2" y1="8" x2="3" y2="8" data-name="入口"/>
+      <line class="window" x1="6" y1="2" x2="6" y2="5" data-name="侧窗" data-sill="1" data-height="1.5"/>
+      <line class="window" x1="4" y1="8" x2="5" y2="8" data-sill="0.8"/></g>'''
+    parts = _facade(_load(tmp_path, _svg(body)))
+    names = {p["name"] for p in parts}
+    assert {n for n in names if not n.startswith("facade_wall")} == {
+        "facade_roof", "facade_stoop_L1O1p", "facade_canopy_L1O1p",                                   # 门：只在外面那一侧
+        "facade_glass_L1O2", "facade_frame_L1O2", "facade_sill_L1O2", "facade_glass_L1O3", "facade_frame_L1O3",
+        "facade_sill_L1O3"}
+    assert _union(parts, "facade_stoop_L1O1p") == (1.75, 3.25, 8.1, 9.0, -0.14, 0)          # 门外平台：顶面与门槛齐
+    assert _union(parts, "facade_canopy_L1O1p") == (1.6, 3.4, 8.1, 9.2, 2.41, 2.49)         # 雨棚：门洞上方 0.31 m
+    assert _union(parts, "facade_glass_L1O2") == (6.03, 6.07, 2, 5, 1.0, 2.5)               # 侧窗：玻璃面在墙厚中间
+    assert _union(parts, "facade_frame_L1O2") == (5.985, 6.115, 2, 5, 1.0, 2.5)
+    mullions = sorted((round(p["y0"], 6), round(p["y1"], 6)) for p in parts if p["name"] == "facade_frame_L1O2"
+                      and abs(p["y1"] - p["y0"] - 0.05) < 1e-6)
+    assert mullions == [(2.975, 3.025), (3.975, 4.025)]                                      # 3 m 宽的窗：两根竖梃
+    assert _union(parts, "facade_sill_L1O2") == (5.92, 6.18, 1.94, 5.06, 0.95, 1.0)               # 窗台：比墙厚两侧各挑 0.08
+    assert {p["pname"] for p in parts if p["name"].endswith(("L1O2", "L1O3")) and "wall" not in p["name"]} == {"侧窗", "窗"}
+    assert not [p for p in parts if p["name"] == "facade_frame_L1O3" and abs(p["y1"] - p["y0"] - 0.05) < 1e-6]   # 1 m 宽的窗没有竖梃
+
+
+def test_facade_skips_openings_inside_the_building(tmp_path):
+    """两间之间的门窗不出玻璃、窗台、平台与雨棚。"""
+    body = '''<g class="floor" data-level="1">
+      <rect class="room" data-spot="A" x="0" y="0" width="6" height="8"/>
+      <rect class="room" data-spot="B" x="6.2" y="0" width="6" height="8"/>
+      <line class="window" x1="6" y1="2" x2="6.2" y2="5"/>
+      <line class="door" x1="6" y1="5.5" x2="6.2" y2="6.5"/></g>'''
+    parts = _facade(_load(tmp_path, _svg(body)))
+    assert {p["facade"] for p in parts} == {"wall", "roof"}
+    assert _union(parts, "facade_wall_L1") == (-0.12, 12.32, -0.12, 8.12, -0.1, 2.6)
+
+
+def test_facade_wall_of_a_partly_buried_side(tmp_path):
+    """一面墙只有半截挨着别的房间：露出来的那半截照常出外皮。"""
+    body = '''<g class="floor" data-level="1">
+      <rect class="room" data-spot="A" x="0" y="0" width="6" height="8"/>
+      <rect class="room" data-spot="B" x="6.2" y="0" width="3" height="4"/></g>'''
+    parts = _facade(_load(tmp_path, _svg(body)))
+    east = [p for p in parts if p["facade"] == "wall" and abs(p["x0"] - 6.1) < 1e-6 and abs(p["x1"] - 6.12) < 1e-6]
+    assert sorted((p["y0"], p["y1"]) for p in east) == [(4.0, 8.1)]

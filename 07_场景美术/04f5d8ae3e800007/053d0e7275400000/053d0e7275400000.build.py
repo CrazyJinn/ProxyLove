@@ -1,5 +1,4 @@
 # 登山步道 / 登山步道-山顶  (Blender 5.2 LTS)
-# 由 migrate_build_kit.py 从 blend_lib 脚本转成 scene_kit：物件、灯、相机与原脚本一一对应，坐标是平面图坐标。
 import bpy, scene_kit as K
 
 S = K.spot("053d0e7275400000")    # 登山步道-山顶

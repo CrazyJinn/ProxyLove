@@ -1,29 +1,37 @@
 # -*- coding: utf-8 -*-
 """blend_run.py —— 驱动（系统 Python，不进 Blender）：查图导出 Scene 事实 → 拉起 Blender 跑 build / check → 平面图叠机位 →
-拉起 Blender 渲染 → 写提示词 → 出图（i2i）并在成图上叠界面区；另报指纹与迁移标记。
+拉起 Blender 渲染 → 写提示词 → 出图（i2i）；另报现状。
 
 用法（在 Asset 根下，用带 requests / PIL / neo4j 的解释器，Windows 上是 D:/python/python.exe）：
     python .claude/scripts/blend_run.py <步[,步…]> --loc <hexid> [--scene <hexid> …] [--out <数据根>] [--force] [--yes]
-    步：build check plan render prompt i2i status view ；all = build,check,plan,render,prompt（不含 i2i）
+    步：build check plan section render prompt i2i status view ；all = build,check,plan,section,render,prompt（不含 i2i）
 
-    build   组装 <loc>/<loc>.blend；有 <loc>.svg 走平面图，没有走旧的总平面脚本 <loc>.build.py
-    check   全部相机跑一遍读数与报警，写 <loc>/check.json（只有执行类的错是 FAIL）
-    plan    平面图叠机位视锥 → <loc>/plan_cams.png（机位取自 check.json）；没有 svg 的地点跳过
-    render  出 render.png + render_slots.png 与总览 preview.png；只出 check 结论不是 FAIL 的 Scene，--force 才出 FAIL 的
+    build   组装 <工作目录>/<loc>.blend：空场景 → 平面图出外壳 → 依次跑 Spot 脚本，每次全量重建
+    check   全部相机跑一遍读数与报警，另查一遍全量物件（不看相机），写 <工作目录>/check.json（只有执行类的错是 FAIL）
+    plan    平面图叠机位视锥 → <工作目录>/plan_cams.png（机位取自 check.json）
+    section 俯视剖面图 → <工作目录>/section_L<层>.png：对着平面图核外壳、家具落位、门洞；平光、不投影
+    render  出各机位的 render.png（i2i 的参考图）与总览 <工作目录>/preview.png（这次渲染的机位各叠上界面区，拼在一起）；
+            只出 check 结论不是 FAIL 的 Scene，--force 才出 FAIL 的；参考图过暗或过曝打一行 RENDER_WARN
     prompt  写各 Scene 的 prompt.md；SceneLayer 已是 10 / 11 的不重写，--force 才重写
-    i2i     付费出图：渲染图 + prompt.md → background.png + background_slots.png，指纹记进 <loc>.fp.json。
+    i2i     付费出图：参考图 + prompt.md → background.png。
             必须用 --scene 点名机位；不带 --yes 只 dry-run（落提示词、打印命令、不调接口）；
-            环境变量 SCENE_BG_NO_I2I=1 时带了 --yes 也只 dry-run
-    status  逐机位报门禁结论、指纹（一致 / 变了 / 无记录）、参考图是否过期；列出还带迁移标记的 Spot
+            环境变量 SCENE_BG_NO_I2I=1 时带了 --yes 也只 dry-run；图层已批准（11）的机位默认不重出，--force 才重出
+    status  带 --loc：逐机位报门禁结论、参考图新旧、家具占画幅、图层状态。
+            不带 --loc：全库现状，一个地点一行，末尾合计与要处理的（只读，不写任何文件）
     view    在 Blender 界面里按机位看 3D（须用 --scene 点名一个机位）
 
-- 数据根缺省是 07_场景美术/，--out 指到别处试跑。
-- 图只读：Spot 与 Scene 的字段经 cypher_exec.py 取出，写 <loc>/<loc>.scenes.json，供 check 与 prompt 用。
+文件放在哪（目录名与文件名都是节点的 hexid）
+    数据根 07_场景美术/<loc>/      入库的只有 <loc>.svg、<spot>/<spot>.build.py、各 Scene 的 prompt.md 与 background.png；
+                                   <spot>/<scene>/background/render.png（参考图）不入库
+    工作目录 .tmp/scene-bg/<loc>/    <loc>.blend、<loc>.scenes.json（图上文字事实的导出）、check.json（读数）、plan_cams.png、
+                                   section_L*.png、preview.png：每次运行都会重画，不入库，随时可以整个删掉
+
+- 数据根缺省是 07_场景美术/，--out 指到别处试跑；工作根跟着数据根走（数据根上一级下的 .tmp/scene-bg）。
+- 图只读：Spot 与 Scene 的字段经 cypher_exec.py 取出，写 <工作目录>/<loc>.scenes.json，供 check 与 prompt 用。
 - Blender 可执行文件取环境变量 BLENDER_EXE，没有则取项目根 settings.json 的 blender_path；代码里不写死路径。
 - 出图脚本要 requests：用当前解释器跑，环境变量 OFOX_PYTHON 可以另指一个。
 - stdout 里大写前缀开头的行给 agent 读。
 """
-import hashlib
 import json
 import math
 import os
@@ -34,14 +42,13 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
-from blend_rules import cli_scenes, default_root, slot_shapes  # noqa: E402
+from blend_rules import check_path, cli_scenes, default_root, work_dir  # noqa: E402
 
 ASSET = SCRIPTS.parent.parent
 SETTINGS = ASSET / "settings.json"
 OFOX = SCRIPTS.parent / "skills" / "infra-image-generator" / "scripts" / "ofoxai_api.py"
-FP_FILE, MIGRATED_MARK = "{}.fp.json", "# MIGRATED_FROM_ROOM_YML"
-MARKERS = ("BLEND_", "CHECK_", "RENDER_", "BUILD_", "PLAN_", "BUILD_ERROR", "CHECK_ERROR", "RENDER_ERROR")
-STEPS = ("build", "check", "plan", "render", "prompt", "i2i", "status", "view")
+MARKERS = ("BLEND_", "CHECK_", "RENDER_", "BUILD_", "PLAN_", "SECTION_", "BUILD_ERROR", "CHECK_ERROR", "RENDER_ERROR")
+STEPS = ("build", "check", "plan", "section", "render", "prompt", "i2i", "status", "view")
 
 
 def settings():
@@ -60,7 +67,7 @@ def blender_exe():
 
 
 def export_scenes(loc, root):
-    """只读查询：Location 下的 Spot 与 Scene 文字事实，写 <loc>.scenes.json。图上找不到这个 Location 就停。"""
+    """只读查询：Location 下的 Spot 与 Scene 文字事实，写 <工作目录>/<loc>.scenes.json。图上找不到这个 Location 就停。"""
     cypher = (
         "MATCH (l:Location {id:'%s'})-[:part_of]->(s:Spot) " % loc
         + "OPTIONAL MATCH (s)-[:realizes]->(sc:Scene) "
@@ -77,15 +84,41 @@ def export_scenes(loc, root):
     if not rows:
         sys.exit(f"图上找不到 Location {loc}，或它下面没有 Scene")
     out = {s["scene_id"]: s for s in rows}
-    path = root / loc / f"{loc}.scenes.json"
+    path = work_dir(loc, root) / f"{loc}.scenes.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
     return out
 
 
+def export_all(root):
+    """一次只读查询取出全部 Location 的 Scene 事实，返回 {loc: {scene_id: 事实}}。全库查现状用，不写文件。"""
+    cypher = (
+        "MATCH (l:Location)-[:part_of]->(s:Spot) "
+        "OPTIONAL MATCH (s)-[:realizes]->(sc:Scene) "
+        "OPTIONAL MATCH (sc)-[:has_layer]->(ly:SceneLayer {layer_type:'background'}) "
+        "RETURN l.id AS loc_id, l.name AS loc_name, l.priority AS prio, s.id AS spot_id, s.name AS spot_name, "
+        "s.dsl_path AS dsl_path, sc.id AS scene_id, sc.name AS scene_name, sc.scene_type AS scene_type, "
+        "sc.time_of_day AS tod, sc.vibe AS vibe, sc.deco AS deco, sc.status AS scene_status, ly.status AS layer_status "
+        "LIMIT 5000"
+    )
+    p = subprocess.run([sys.executable, str(SCRIPTS / "cypher_exec.py"), "--stdin", "--json"],
+                       input=cypher, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if p.returncode:
+        sys.exit("查图失败：\n" + p.stdout + p.stderr)
+    out = {}
+    for r in json.loads(p.stdout[p.stdout.index("["):]):
+        if r.get("scene_id"):
+            out.setdefault(r["loc_id"], {})[r["scene_id"]] = r
+    return out
+
+
 def in_blender(script, *args, blend=None):
-    """跑一份 Blender 内的脚本；只回显标记行，失败时回显末尾日志。"""
-    cmd = [blender_exe(), "-b"] + ([str(blend)] if blend else []) + ["--python", str(SCRIPTS / script), "--", *map(str, args)]
+    """跑一份 Blender 内的脚本；只回显标记行，失败时回显末尾日志。
+
+    --python-exit-code：脚本抛异常时让 Blender 以非零码退出。不加的话退出码仍是 0，标记行打出来之后才崩的话，
+    这里会当作成功，往下拿磁盘上原有的 blend 继续跑。"""
+    cmd = [blender_exe(), "-b"] + ([str(blend)] if blend else []) + \
+        ["--python-exit-code", "3", "--python", str(SCRIPTS / script), "--", *map(str, args)]
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
     t = time.time()
     p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
@@ -105,17 +138,6 @@ def load_json(path):
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 
 
-def load_fp(loc_dir):
-    """指纹状态文件 <loc>.fp.json（不入库）：scenes 里每个机位一条，出图时记 fingerprint 与成图 sha1，批准时记 approved。"""
-    return load_json(loc_dir / FP_FILE.format(loc_dir.name))
-
-
-def save_json(path, data):
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(tmp, path)
-
-
 def ofox_python():
     """跑出图脚本的解释器：ofoxai_api.py 要 requests，当前解释器不一定有。"""
     cands = [os.environ.get("OFOX_PYTHON"), sys.executable]
@@ -125,31 +147,36 @@ def ofox_python():
     sys.exit("当前解释器没有 requests：换一个解释器跑本脚本，或用环境变量 OFOX_PYTHON 指定")
 
 
-def slots_overlay(src, dst):
-    """成图上叠立绘三槽与对话框，给轻审看游戏里实际露出来的部分。形状表同渲染图的槽位图。"""
-    from PIL import Image, ImageDraw
-
-    img = Image.open(src).convert("RGB")
-    w, h = img.size
-    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(layer)
-    for x0, y0, x1, y1, color, alpha in slot_shapes(w, h):
-        rgb = tuple(int(color[i:i + 2], 16) for i in (0, 2, 4))
-        draw.rectangle([x0, y0, x1 - 1, y1 - 1], fill=(*rgb, int(round(alpha * 255))))
-    Image.alpha_composite(img.convert("RGBA"), layer).convert("RGB").save(dst)
+def i2i_refused(f, force=False):
+    """这个机位现在不许重出的原因，可以重出返回空串。图层已批准的默认不重出：成图是原地覆盖的，那等于换掉人批过的图。"""
+    return "" if force or f.get("layer_status") != 11 else "图层已批准（11）"
 
 
-def run_i2i(loc, root, facts, only, yes):
-    """出图：渲染图 + prompt.md → background.png，再叠界面区存 background_slots.png。只写数据根，不写图。"""
+def scene_cover(res):
+    """读数记录里的家具占画幅；没有读数、或是室外机位，返回 None（室外不判空）。"""
+    info = (res or {}).get("info") or {}
+    return None if info.get("open") else info.get("cover")
+
+
+def is_empty(res):
+    """房间太空：读数判的（20 m² 以上的室内、家具占画幅不到 blend_rules.COVER_EMPTY、图层不是已批准），记在 info.empty。"""
+    return bool(((res or {}).get("info") or {}).get("empty"))
+
+
+def run_i2i(loc, root, facts, only, yes, force=False):
+    """出图：参考图 + prompt.md → background.png。只写数据根，不写图。图层已批准的机位默认跳过（force 才重出）。"""
     if not only:
         sys.exit("i2i 要用 --scene 点名机位")
     blocked = os.environ.get("SCENE_BG_NO_I2I") == "1"
     real = yes and not blocked
-    checked = {s["scene_id"]: s.get("fingerprint", "") for s in load_json(root / loc / "check.json").get("scenes", [])}
     for sid in only:
         f = facts.get(sid)
         if not f:
             print(f"I2I_ERROR {sid} 不在这个 Location 下")
+            continue
+        why = i2i_refused(f, force)
+        if why:
+            print(f"I2I_SKIP {sid} {why}，不重出；确要重出带 --force")
             continue
         bg = root / loc / f["spot_id"] / sid / "background"
         if not (bg / "prompt.md").is_file() or not (bg / "render.png").is_file():
@@ -168,17 +195,6 @@ def run_i2i(loc, root, facts, only, yes):
         print(f"I2I_{'OK' if ok else 'ERROR'} {sid} rc={p.returncode} {time.time() - t:.0f}s {res[:160]}")
         if not ok:
             print(f"I2I_ERROR {sid} {(p.stdout + p.stderr)[-500:]}")
-            continue
-        slots_overlay(bg / "background.png", bg / "background_slots.png")
-        fp = load_fp(root / loc)
-        fp.setdefault("scenes", {})[sid] = dict(
-            fingerprint=checked.get(sid, ""), image_sha1=hashlib.sha1((bg / "background.png").read_bytes()).hexdigest(),
-            generated_at=time.strftime("%Y-%m-%d %H:%M:%S"))
-        save_json(root / loc / FP_FILE.format(loc), fp)
-
-
-def spot_script(root, loc, spot_id):
-    return root / loc / spot_id / f"{spot_id}.build.py"
 
 
 def plan_cameras(scenes):
@@ -194,63 +210,90 @@ def plan_cameras(scenes):
 
 
 def draw_plan_cams(loc, root):
-    """平面图叠机位视锥：<loc>.svg + check.json 里各相机的世界坐标与朝向 → <loc>/plan_cams.png。
+    """平面图叠机位视锥：<loc>.svg + check.json 里各相机的世界坐标与朝向 → <工作目录>/plan_cams.png。
 
-    自检循环里 agent 看的两张图之一（另一张是 render_slots.png）：机位落在哪个房间、朝哪面墙，一眼看全。
+    自检循环里 agent 看的图之一：机位落在哪个房间、朝哪面墙，一眼看全。
     """
     svg = root / loc / f"{loc}.svg"
     if not svg.is_file():
-        print(f"PLAN_SKIP {loc} 没有 {svg.name}（旧总平面脚本的地点）")
+        print(f"PLAN_SKIP {loc} 没有 {svg.name}")
         return None
     import svg_plan
 
     plan = svg_plan.load(svg)
-    cams = plan_cameras(load_json(root / loc / "check.json").get("scenes", []))
-    out = root / loc / "plan_cams.png"
+    cams = plan_cameras(load_json(check_path(loc, root)).get("scenes", []))
+    out = work_dir(loc, root) / "plan_cams.png"
+    out.parent.mkdir(parents=True, exist_ok=True)
     svg_plan.draw_plan(plan, out, cameras=cams)
     print(f"PLAN_OK {out} 机位 {len(cams)}")
     return out
 
 
-def migrated(root, loc, spot_id):
-    p = spot_script(root, loc, spot_id)
-    return p.is_file() and p.read_text(encoding="utf-8").lstrip().startswith(MIGRATED_MARK)
-
-
 def run_status(loc, root, facts):
-    """逐机位一行：门禁结论、指纹状态、参考图新不新、图层状态、Spot 还带不带迁移标记。"""
-    loc_dir = root / loc
-    checked = {s["scene_id"]: s for s in load_json(loc_dir / "check.json").get("scenes", [])}
-    fp = load_fp(loc_dir).get("scenes", {})
-    blend = loc_dir / f"{loc}.blend"
-    marks, tally = {}, {}
+    """逐机位一行：门禁结论、参考图新不新、家具占画幅、图层状态。"""
+    checked = {s["scene_id"]: s for s in load_json(check_path(loc, root)).get("scenes", [])}
+    blend = work_dir(loc, root) / f"{loc}.blend"
+    tally = {}
     for sid, f in facts.items():
         res = checked.get(sid)
-        appr = fp.get(sid, {}).get("approved")
-        if appr:
-            fps = "FP_OK" if appr.get("fingerprint") and appr["fingerprint"] == res.get("fingerprint") else "FP_DIFF"
-        elif f.get("layer_status") in (10, 11):
-            fps = "FP_NONE"
-        else:
-            fps = "FP_NA"
-        render = loc_dir / f["spot_id"] / sid / "background" / "render.png"
+        render = root / loc / f["spot_id"] / sid / "background" / "render.png"
         rs = "missing" if not render.is_file() else \
             "stale" if blend.is_file() and render.stat().st_mtime < blend.stat().st_mtime else "fresh"
-        mg = marks.setdefault(f["spot_id"], migrated(root, loc, f["spot_id"]))
         key = (res or {}).get("status", "NOCHECK")
         tally[key] = tally.get(key, 0) + 1
-        print(f"STATUS {sid} {f.get('scene_name', '')} gate={key} {fps} render={rs} layer={f.get('layer_status')} "
-              f"spot={f['spot_id']} migrated={int(mg)}")
-    for spot_id, mg in marks.items():
-        if mg:
-            print(f"MIGRATED_SPOT {spot_id}")
-    print("STATUS_DONE 机位 " + " ".join(f"{k} {v}" for k, v in sorted(tally.items()))
-          + f" 迁移标记 {sum(marks.values())}/{len(marks)}")
+        cover = scene_cover(res)
+        print(f"STATUS {sid} {f.get('scene_name', '')} gate={key} render={rs} layer={f.get('layer_status')} spot={f['spot_id']}"
+              + ("" if cover is None else f" cover={cover:.1f}% empty={int(is_empty(res))}"))
+    print("STATUS_DONE 机位 " + " ".join(f"{k} {v}" for k, v in sorted(tally.items())))
+
+
+LAYER_ZH = {None: "待生成", 0: "待生成", -1: "待生成", 10: "待审", 11: "已批"}
+
+
+def status_all(root):
+    """全库现状，有 Scene 的地点一行：机位数、门禁结论、参考图新旧、图层状态、太空的机位数。末尾一行合计，再列要处理的。只读。"""
+    facts = export_all(root)
+    tot = dict(scenes=0, fresh=0, stale=0, missing=0, empty=0)
+    gates, layers, todo = {}, {}, []
+    for loc in sorted(facts, key=lambda k: (next(iter(facts[k].values())).get("loc_name") or k)):
+        first = next(iter(facts[loc].values()))
+        loc_dir = root / loc
+        checked = {s["scene_id"]: s for s in load_json(check_path(loc, root)).get("scenes", [])}
+        blend = work_dir(loc, root) / f"{loc}.blend"
+        row = dict(scenes=0, fresh=0, stale=0, missing=0, empty=0)
+        g, ly = {}, {}
+        for sid, f in facts[loc].items():
+            res, key = checked.get(sid), "NOCHECK"
+            row["scenes"] += 1
+            if res:
+                key = res.get("status", "NOCHECK")
+            g[key], gates[key] = g.get(key, 0) + 1, gates.get(key, 0) + 1
+            render = loc_dir / f["spot_id"] / sid / "background" / "render.png"
+            rs = "missing" if not render.is_file() else                 "stale" if blend.is_file() and render.stat().st_mtime < blend.stat().st_mtime else "fresh"
+            row[rs], tot[rs] = row[rs] + 1, tot[rs] + 1
+            lk = LAYER_ZH.get(f.get("layer_status"), str(f.get("layer_status")))
+            ly[lk], layers[lk] = ly.get(lk, 0) + 1, layers.get(lk, 0) + 1
+            if is_empty(res):
+                row["empty"], tot["empty"] = row["empty"] + 1, tot["empty"] + 1
+                todo.append(f"房间太空 {f.get('scene_name')}（{first.get('loc_name') or loc}，机位 {sid}）")
+            if key == "FAIL":
+                todo.append(f"门禁 FAIL {f.get('scene_name')}（{first.get('loc_name') or loc}，机位 {sid}）")
+        tot["scenes"] += row["scenes"]
+        order = lambda d, ks: " ".join(f"{k} {d[k]}" for k in ks if d.get(k))  # noqa: E731
+        print(f"STATUS_LOC {loc} {first.get('loc_name') or loc}{'（P3，推进器不推）' if first.get('prio') == 'P3' else ''} "
+              f"机位 {row['scenes']} 门禁 {order(g, ['FAIL', 'WARN', 'PASS', 'NOCHECK']) or '—'} "
+              f"参考 {order(row, ['fresh', 'stale', 'missing'])} 图层 {order(ly, ['待生成', '待审', '已批']) or '—'}"
+              + (f" 太空 {row['empty']}" if row["empty"] else ""))
+    print(f"STATUS_ALL 地点 {len(facts)} 机位 {tot['scenes']} 门禁 {order(gates, ['FAIL', 'WARN', 'PASS', 'NOCHECK'])} "
+          f"参考 {order(tot, ['fresh', 'stale', 'missing'])} 图层 {order(layers, ['待生成', '待审', '已批'])}"
+          + (f" 太空 {tot['empty']}" if tot["empty"] else ""))
+    for t in todo:
+        print(f"STATUS_TODO {t}")
 
 
 def open_view(loc, root, facts, only):
     """在 Blender 界面里打开 blend 并切到某个 Scene 的 3D 视图；不点名机位就列出可选的。"""
-    blend = root / loc / f"{loc}.blend"
+    blend = work_dir(loc, root) / f"{loc}.blend"
     if not blend.is_file():
         sys.exit("还没有 blend，先跑 build")
     if len(only) != 1:
@@ -269,28 +312,35 @@ def main():
 
     loc = val("--loc")
     if not loc:
+        if a and not a[0].startswith("--") and set(a[0].split(",")) == {"status"}:
+            status_all(Path(val("--out") or default_root()).resolve())
+            return
         sys.exit(__doc__)
     steps = a[0] if a and not a[0].startswith("--") else "all"
-    todo = {"build", "check", "plan", "render", "prompt"} if steps == "all" else set(steps.split(","))
+    todo = {"build", "check", "plan", "section", "render", "prompt"} if steps == "all" else set(steps.split(","))
     bad = todo - set(STEPS)
     if bad:
         sys.exit(f"不认识的步：{sorted(bad)}\n{__doc__}")
     only, root = cli_scenes(), Path(val("--out") or default_root()).resolve()   # 绝对路径：Blender 里工作目录未必同这里
+    work = work_dir(loc, root)
     facts = export_scenes(loc, root)
     if "view" in todo:
         open_view(loc, root, facts, only)
         return
-    blend = root / loc / f"{loc}.blend"
-    if todo & {"build", "check", "plan", "render", "prompt"} and not any((root / loc / f"{loc}{e}").is_file() for e in (".svg", ".build.py")):
-        sys.exit(f"找不到平面图 {root / loc / f'{loc}.svg'}，也没有总平面脚本 {root / loc / f'{loc}.build.py'}")
-    if "build" in todo and not in_blender("blend_build.py", "--loc", loc, "--root", root):
+    blend = work / f"{loc}.blend"
+    if todo & {"build", "check", "plan", "section", "render", "prompt"} and not (root / loc / f"{loc}.svg").is_file():
+        sys.exit(f"找不到平面图 {root / loc / f'{loc}.svg'}")
+    if "build" in todo and not in_blender("blend_build.py", "--loc", loc, "--root", root, "--work", work):
         sys.exit(1)
-    if todo & {"check", "render", "plan"} and not in_blender("blend_check.py", "--loc", loc, "--root", root, blend=blend):
+    if todo & {"check", "render", "plan", "section"} and not in_blender(
+            "blend_check.py", "--loc", loc, "--root", root, "--work", work, blend=blend):
         sys.exit(1)
     if "plan" in todo:
         draw_plan_cams(loc, root)
+    if "section" in todo and not in_blender("blend_section.py", "--loc", loc, "--root", root, "--work", work, blend=blend):
+        sys.exit(1)
     if "render" in todo:
-        res = load_json(root / loc / "check.json")["scenes"]
+        res = load_json(check_path(loc, root))["scenes"]
 
         def want(s):
             return (not only or s["scene_id"] in only) and (s["status"] != "FAIL" or "--force" in a)
@@ -298,13 +348,14 @@ def main():
         picked = [s for s in res if want(s)]
         if not picked:
             print("RENDER_SKIP 没有 check 不是 FAIL 的 Scene（--force 可强行出 FAIL 的）")
-        elif not in_blender("blend_render.py", *[x for s in picked for x in ("--scene", s["scene_id"])], blend=blend):
+        elif not in_blender("blend_render.py", "--loc", loc, "--root", root, "--work", work,
+                            *[x for s in picked for x in ("--scene", s["scene_id"])], blend=blend):
             sys.exit(1)
     if "prompt" in todo:
         from prompt_i2i import write_prompts
-        write_prompts(loc, root, only, "--force" in a)
+        write_prompts(loc, root, only, "--force" in a, work)
     if "i2i" in todo:
-        run_i2i(loc, root, facts, only, "--yes" in a)
+        run_i2i(loc, root, facts, only, "--yes" in a, "--force" in a)
     if "status" in todo:
         run_status(loc, root, facts)
     print(f"SCENES {len(facts)}")

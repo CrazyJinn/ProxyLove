@@ -48,15 +48,6 @@ env/
 # 场景背景出图链的原型（脚本、blend、渲染图与成图；搬进 .claude/scripts/ 之前只留在本机）
 /demo/
 
-# 场景背景出图链的 blend 与渲染类产物：都能由 build 脚本几秒重建，不入库。
-# 07_场景美术 下入库的只有 build 脚本、room.yml（冻结留档）、各 Scene 的 prompt.md 与 background.png。
-07_场景美术/**/*.blend
-07_场景美术/**/*.blend1
-07_场景美术/**/check.json
-07_场景美术/**/*.scenes.json
-07_场景美术/**/*.fp.json
-07_场景美术/**/render*.png
-07_场景美术/**/preview.png
-07_场景美术/**/plan_cams.png
-07_场景美术/*/*.png
-07_场景美术/**/background_slots.png
+# 场景背景出图链的产物：07_场景美术 下入库的只有平面图、Spot 脚本、各 Scene 的 prompt.md 与 background.png；
+# 参考图（render.png）不入库。blend、读数与诊断图每次运行都会重画，放在 .tmp/scene-bg/ 下（已被上面的 .tmp/ 规则覆盖）。
+07_场景美术/**/render.png

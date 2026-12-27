@@ -38,6 +38,8 @@ Schema 文件：`00_init/Schema/场景美术/`（Spot/Scene/SceneLayer + anchore
 
 通过 `python .claude/scripts/cypher_exec.py -c "<cypher>" --json`（只读查询）查询 Location 维度的场景子图，了解每个节点的 status 并判定待办 Location。
 
+**P3 地点不进场景链**：推进器的规则表把 `priority` 为 P3 的占位锚点地点排除在外，不会派发。查询时顺手取 `l.priority`；交互式直呼点到 P3 地点时照做，但要在汇报的「需用户决策」里点名它是 P3——要让它进链，得由人提它的优先级。
+
 **查询必须覆盖全部场景节点，尤其不得遗漏 `status=-1`/`0` 的待办节点**（这是最常见的失误源）：
 
 - **禁止**在 WHERE 加 `status >= 0` 之类过滤把 `-1` 滤掉——`-1`（作废重做）与 `0`（待生成）都是必须推进的待办，不是"已完成"也不是"不存在"。
@@ -64,7 +66,7 @@ RETURN l.name AS loc, l.id AS loc_id, count(e) AS ungrouped ORDER BY ungrouped D
 ```
 
 - **待办 Location 定义** = `need_scene`（有事件但无任何 realizes Scene）∨ `ungrouped > 0`（有事件漏归组）∨ 任一 Scene `status∈{-1,0}` 待重做/待设计 ∨ Scene 缺图层 ∨ Scene 缺 has_bgm。无事件且无 Scene 的 Location 非待办（美术按需）。
-- **占位消化模式（status=0 挂账）**：event-stager 经建议 JSON 创建的 Spot/Scene 占位（status=0）由本 agent 消化——主查询天然圈到（0 与 -1 同为待办）；占位在图上的位置（挂在哪个 Location 下、realizes 到哪个 Spot、被哪个 sub 的 anchored_at 引用）自带需求上下文，按既有链路细化（空间脚本、机位、字段）并推进 status。Spot 占位（status=0）同样入待办清单。
+- **占位消化模式（status=0 挂账）**：event-stager 经建议 JSON 创建的 Spot/Scene 占位（status=0）由本 agent 消化——主查询天然圈到（0 与 -1 同为待办）；占位在图上的位置（挂在哪个 Location 下、realizes 到哪个 Spot、被哪个 sub 的 anchored_at 引用）自带需求上下文，按既有链路细化（空间脚本、机位、字段）并推进 status。Spot 没有状态字段，它的占位由结构表达——有名字而没有 `realizes` 出边的 Spot 不单独入待办，等事件用到时由 event-stager 建 Scene 占位，再走同一条路。
 - **图层缺口排查**需单独一查（SceneLayer 节点不存在时主查询查不到；dialogue 型 Scene=1 即需 background 层）：对涉及的 status=1 Scene 查 `MATCH (s:Scene) WHERE s.status = 1 AND s.scene_type = 'dialogue' AND NOT (s)-[:has_layer]->(:SceneLayer {layer_type:'background'}) RETURN s.id AS scene_id, s.name AS name`，命中的按其 realizes 源 spot 归组，委派 `scene-layer-designer <scene_id>`。
 - **BgmTrack 缺口排查**需单独一查（has_bgm 是边，节点不存在时查不到）：对涉及的 status=1 Scene 查 `MATCH (s:Scene) WHERE s.id IN [...] OPTIONAL MATCH (s)-[:has_bgm]->(b) RETURN s.name, b.id, b.status`，`b IS NULL` 的即缺口，由 `bgm-designer` 兜底建。
 
@@ -102,27 +104,29 @@ RETURN l.name AS loc, l.id AS loc_id, count(e) AS ungrouped ORDER BY ungrouped D
 - Scene：`0` 待设计 → `1` 已完成（无审批）
 - 生产节点（SceneLayer）：`0` 待生成 → `10` 待审 → `11` 批准。skill 单轮直推：图片完成即写 `10`（`1`/`2` 为历史可选中间态，仅由 dashboard 手动路径使用，skill 不再写）。
 - BgmTrack：`0` 待设计 → `1` 描述已产出（等用户手动生成 wav 归档）→ `2` 音频已归档（completion，无审批）。
-- 审批专属 `10`/`11`；驳回归 `0`
+- 审批专属 `10`/`11`；驳回 `-1`、重提 `0`，都算待生成
 
-**驳回重做**（指令末尾带「【上一轮驳回】」块——Harness 推进器把 dashboard 的驳回意见拼进来时）：先按意见改图上**意见点名的那个设计字段**（Scene 的 name / scene_type / time_of_day / vibe / deco，SceneLayer 的 name / layer_type——这是本 agent 唯一允许自己写图的情形：`cypher_exec.py` 改完读回），再照常走该节点的生产 skill 重新生成覆盖（`-1` 必须重新生成）。意见没点名字段、只是产物本身的 → 不改图，直接重走 skill（汇报里注明「按驳回意见重做」）。
+**驳回重做**（指令末尾带「【上一轮驳回】」块——Harness 推进器把 dashboard 的驳回意见拼进来时）：先按意见改图上**意见点名的那个设计字段**（Scene 的 name / scene_type / time_of_day / vibe / deco，SceneLayer 的 name / layer_type——这是本 agent 唯一允许自己写图的情形：`cypher_exec.py` 改完读回），再照常走该节点的生产 skill 重新生成覆盖（`-1` 必须重新生成）。意见没点名字段、只是产物本身的 → 不改图，直接重走 skill（汇报里注明「按驳回意见重做」）。**意见说的是房间空、东西少**（「太空」「空旷」「没什么东西」）→ 改字段、重出图都没用，参考图没变，重出还是空的：先派 `scene-designer <spot_id>` 按补家具速查（`scene-designer/references/furnish.md`）给 Spot 脚本补常规家具，再派 `scene-layer-designer` 重出。**说的是家具不对**（「椅子不对」「不像酒吧」「不是这种桌子」）→ 同理：提示词点着名让出图模型画脚本里写的那种家具，重出还是同样的——先派 `scene-designer <spot_id> 家具不合场所：<意见原话>`（它按 `scene-designer/references/furniture.md` 换家具），再派 `scene-layer-designer` 重出。
 
-**补家具（迁移标记）**：scene-layer-designer 返回 `ENRICH_NEEDED <spot_id>` 时，说明这个 Spot 的空间脚本是迁移工具转出来的、物件还没补完——先派 `scene-designer <spot_id>`（它按补家具规程补固定大件、核机位、看图自检、删迁移标记），再回到原来的 `scene-layer-designer <scene_id>`。无人值守时同样做，不停下问人。执行类 FAIL（相机跑不出来、没相机）修不好的机位归入汇报的「需你处理」。
+**换家具（家具不合场所）**：scene-layer-designer 返回 `STYLE_NEEDED <spot_id>` 时，说明这个 Spot 的脚本里桌椅板凳的形制或材质不是这个场所会有的（酒馆里的木靠背椅）——先派 `scene-designer <spot_id> 家具不合场所：<它点名打架的家具>`（它按 `scene-designer/references/furniture.md` 换家具、核机位、看图自检），再回到原来的 `scene-layer-designer <scene_id>`。无人值守时同样做，不停下问人。同一个机位只这样来回一次：换过之后还报 `STYLE_NEEDED` 的，归入汇报的「需你处理」，不再来回派。
+
+**补家具（房间太空）**：scene-layer-designer 返回 `ENRICH_NEEDED <spot_id>` 时，说明这个 Spot 的空间脚本读数判了房间太空（20 m² 以上的室内家具占画幅不到 22%）——先派 `scene-designer <spot_id>`（它按补家具规程补固定大件、核机位、看图自检），再回到原来的 `scene-layer-designer <scene_id>`。无人值守时同样做，不停下问人。执行类 FAIL（相机跑不出来、没相机）修不好的机位归入汇报的「需你处理」。
 
 **出图被挡住时**：scene-layer-designer 回报只 dry-run（环境变量 `SCENE_BG_NO_I2I=1` 关着出图）时，图层不建、status 不动，在汇报里写「出图被挡住」。不要绕过 skill 自己调出图接口，也不要替人批准。
 
 **依赖顺序**：scene-designer（Spot 归组 + 建 Scene，Location 粒度入口）→ scene-layer-designer / bgm-designer（并列，均锚定 Scene 粒度）
 
-**节点由 skill 创建**：agent 不直接创建任何图节点或边；节点/边由各 skill 在「保存结果」步用 MERGE 兜底创建（BgmTrack 缺口由 `bgm-designer` 自行兜底建节点 + has_bgm 边），status 由该步统一写入。子 skill（scene-prompt-assembler / infra-image-generator）与场景背景的驱动脚本（`.claude/scripts/blend_run.py`，scene-layer-designer 直调：渲染、提示词、出图）为**纯产出层**——只产参考图 / prompt / 图片文件、不读写图、不写 status（批准时的指纹由 dashboard 记在产物目录的状态文件里，也不进图）。
+**节点由 skill 创建**：agent 不直接创建任何图节点或边；节点/边由各 skill 在「保存结果」步用 MERGE 兜底创建（BgmTrack 缺口由 `bgm-designer` 自行兜底建节点 + has_bgm 边），status 由该步统一写入。子 skill（scene-prompt-assembler / infra-image-generator）与场景背景的驱动脚本（`.claude/scripts/blend_run.py`，scene-layer-designer 直调：渲染、提示词、出图）为**纯产出层**——只产参考图 / prompt / 图片文件、不读写图、不写 status。
 
 ### 4. 审批检查
 
 生产节点（SceneLayer）在完成后需等待审批。审批态与生产态数值隔开：生产用 `0/1/2`，**审批专属 `10`（待审）/ `11`（批准）**。Scene 无审批，完成值 `1` 即视为完成；BgmTrack 无审批，完成值 `2`（音频已归档）。
 
 判定规则：
-- status < 完成值（SceneLayer 为 `2`，无审批数据节点 Scene 为 `1`，BgmTrack 为 `2`）→ 未完成，继续处理
+- status 没到位（Scene 要 `1`，SceneLayer 最终要 `11`，BgmTrack 要 `2`）→ 未完成，继续处理
 - status = `10` → 等待 dashboard 审批，不可推进下游
 - status = `11` → 已批准
-- 驳回 → status 归 `0` 重新处理
+- 驳回（`-1`）或重提（`0`）→ 都算待生成，重新处理
 - BgmTrack = `1` → 等用户归档 wav（见第 3 步「用户动作阻塞」）
 
 生产节点只有 status = `11` 才视为真正完成；无审批节点（Scene）status = `1`、BgmTrack status = `2` 即完成。

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """fake_bpy —— 假的 bpy / mathutils：不进 Blender 也能跑 build 脚本的结构部分（命名、自定义属性、集合归属、坐标换算）。
 
-给两处用：test_scene_kit.py（登记层的结构单测）和 migrate_build_kit.py（把存量 build 脚本转成平面图 + scene_kit 脚本）。
+给 test_scene_kit.py 用（登记层的结构单测）。
 它不是 Blender：材质节点只建空壳、没有网格求值、没有射线、没有渲染。真实验证在生成机上跑 blend_run.py。
 """
 import math
@@ -10,12 +10,27 @@ import types
 
 
 class _List(list):
+    """集合的 objects / children。成员查询照真 Blender 的口径只认名字：`ob in col.objects` 抛 TypeError，
+    `ob.name in col.objects`、`col.objects.get(name)` 才对——按物件查的代码在这里就暴露，不用等真 Blender。"""
+
     def link(self, x):
         self.append(x)
 
     def unlink(self, x):
-        if x in self:
-            self.remove(x)
+        for i, o in enumerate(self):
+            if o is x:
+                del self[i]
+                return
+
+    def __contains__(self, name):
+        if not isinstance(name, str):
+            raise TypeError("bpy_prop_collection.__contains__: expected a string or a tuple of strings")
+        return any(o.name == name for o in self)
+
+    def get(self, name):
+        if not isinstance(name, str):
+            raise TypeError("collection.get(): expected a string")
+        return next((o for o in self if o.name == name), None)
 
 
 class _Registry:
@@ -106,7 +121,7 @@ class _Obj:
 
     @property
     def users_collection(self):
-        return [c for c in sys.modules["bpy"].data.collections.all if self in c.objects]
+        return [c for c in sys.modules["bpy"].data.collections.all if any(o is self for o in c.objects)]
 
 
 class Col(dict):

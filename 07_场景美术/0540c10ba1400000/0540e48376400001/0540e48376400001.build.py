@@ -1,5 +1,4 @@
 # 美术馆 / 美术馆-展厅  (Blender 5.2 LTS)
-# 由 migrate_build_kit.py 从 blend_lib 脚本转成 scene_kit：物件、灯、相机与原脚本一一对应，坐标是平面图坐标。
 import bpy, scene_kit as K
 
 S = K.spot("0540e48376400001")    # 美术馆-展厅
@@ -27,5 +26,29 @@ S.mesh("painting_partition_e1", "展墙挂画", *K.box(1.4, 1.1, 0.02), pos=(4.9
 S.mesh("painting_partition_e2", "展墙挂画", *K.box(1.4, 1.1, 0.02), pos=(4.96, 1.9, 7.8), rot=90, color="#93867a", material="布艺")
 
 # ── 灯与机位（每个 Scene 一组）──
+# ── 展厅的常规配置：主画两侧的挂画与说明牌、与右侧对称的一面展墙、西南角的雕塑（走廊正中不放东西：门厅机位隔着通道口正对着它）、吸音吊顶格栅与射灯轨道（都在通道口南边看不见的地方：门厅机位隔着 2.6 m 高的通道口，看得见展厅北部的天花板） ──
+S.mesh("painting_n1", "馆藏挂画", *K.box(1.6, 1.9, 0.02), pos=(-4.9, 2.2, 13.19), color="#8a7b6a", material="布艺")
+S.mesh("painting_n4", "馆藏挂画", *K.box(1.6, 1.9, 0.02), pos=(4.9, 2.2, 13.19), color="#7d8a72", material="布艺")
+S.mesh("label_n1", "说明牌", *K.box(0.3, 0.14, 0.02), pos=(-4.25, 1.15, 13.18), color="#f2f0ea", material="漆")
+S.mesh("label_n4", "说明牌", *K.box(0.3, 0.14, 0.02), pos=(4.25, 1.15, 13.18), color="#f2f0ea", material="漆")
+S.mesh("partition_left", "自由展墙", *K.box(0.3, 3, 5), pos=(-4.8, 1.5, 8.7), color="#e3e0d8", material="金属")
+S.mesh("painting_partition_l1", "展墙挂画", *K.box(1.4, 1.1, 0.02), pos=(-4.64, 1.9, 10), rot=90, color="#93867a", material="布艺")
+S.mesh("painting_partition_l2", "展墙挂画", *K.box(1.4, 1.1, 0.02), pos=(-4.64, 1.9, 7.8), rot=90, color="#93867a", material="布艺")
+S.mesh("pedestal_sw", "雕塑基座", *K.cylinder(0.8, 1.2), pos=(-5.8, 0, 12.2), color="#d8d4cb", material="混凝土", smooth=True)
+S.mesh("sculpture_sw", "石膏雕塑", *K.sphere(0.7), pos=(-5.8, 1.55, 12.2), color="#e8e4dc", material="瓷", smooth=True)
+S.mesh("intro_board", "展览前言牌", *K.box(0.8, 1.6, 0.08), pos=(6.5, 0.8, 12.9), color="#3a3d42", material="金属")
+S.mesh("grille_1", "吸音吊顶格栅", *K.box(13.6, 0.12, 0.25), pos=(0, 4.22, 4.5), color="#d8d4cb", material="金属")
+S.mesh("grille_2", "吸音吊顶格栅", *K.box(13.6, 0.12, 0.25), pos=(0, 4.22, 5.7), color="#d8d4cb", material="金属")
+S.mesh("grille_3", "吸音吊顶格栅", *K.box(13.6, 0.12, 0.25), pos=(0, 4.22, 6.9), color="#d8d4cb", material="金属")
+S.mesh("grille_4", "吸音吊顶格栅", *K.box(13.6, 0.12, 0.25), pos=(0, 4.22, 8.1), color="#d8d4cb", material="金属")
+S.mesh("grille_5", "吸音吊顶格栅", *K.box(13.6, 0.12, 0.25), pos=(0, 4.22, 9.3), color="#d8d4cb", material="金属")
+S.mesh("grille_6", "吸音吊顶格栅", *K.box(13.6, 0.12, 0.25), pos=(0, 4.22, 10.5), color="#d8d4cb", material="金属")
+S.mesh("track_1", "射灯轨道", *K.box(10.8, 0.06, 0.06), pos=(0, 4.3, 10), color="#2e3138", material="金属")
+S.mesh("spot_1", "射灯", *K.cylinder(0.12, 0.22), pos=(-5.4, 4.06, 10), color="#fff4e0", glow=0.6, material="发光", smooth=True)
+S.mesh("spot_2", "射灯", *K.cylinder(0.12, 0.22), pos=(-3.2, 4.06, 10), color="#fff4e0", glow=0.6, material="发光", smooth=True)
+S.mesh("spot_3", "射灯", *K.cylinder(0.12, 0.22), pos=(0, 4.06, 10), color="#fff4e0", glow=0.6, material="发光", smooth=True)
+S.mesh("spot_4", "射灯", *K.cylinder(0.12, 0.22), pos=(3.2, 4.06, 10), color="#fff4e0", glow=0.6, material="发光", smooth=True)
+S.mesh("spot_5", "射灯", *K.cylinder(0.12, 0.22), pos=(5.4, 4.06, 10), color="#fff4e0", glow=0.6, material="发光", smooth=True)
+
 K.lights(S.hexid, "0540e48376400003", "白天", points=[((0, 3.9, 11.7), "#f5f3ea", 1.82), ((0, 4, 6.7), "#eef0ea", 1.12)], ambient=("#57534d", 0.3))
 K.camera(S.hexid, "0540e48376400003", "美术馆-展厅", pos=(0, 1.55, 4.4), look_at=(0, 1.4, 11.7), fov=66, viewpoint="standing", note="站在展厅入口内侧，沿中轴看向尽头的主画与两侧挂画")

@@ -1,5 +1,4 @@
 # 漫展会场 / 漫展会场-舞台区  (Blender 5.2 LTS)
-# 由 migrate_build_kit.py 从 blend_lib 脚本转成 scene_kit：物件、灯、相机与原脚本一一对应，坐标是平面图坐标。
 import bpy, scene_kit as K
 
 S = K.spot("053c78a279400000")    # 漫展会场-舞台区

@@ -1,5 +1,4 @@
 # 游乐园 / 游乐园-游乐园  (Blender 5.2 LTS)
-# 由 migrate_build_kit.py 从 blend_lib 脚本转成 scene_kit：物件、灯、相机与原脚本一一对应，坐标是平面图坐标。
 import bpy, scene_kit as K
 
 S = K.spot("0548a32ad9000000")    # 游乐园-游乐园
@@ -74,6 +73,6 @@ K.lights(S.hexid, "0577dd081fc00000", "白天", points=[((6.8, 6, 19), "#fff2d8"
 K.lights(S.hexid, "0577dd081fc00001", "白天", points=[((6.8, 6, 21.5), "#fff2d8", 1.4)], ambient=("#b4cdea", 0.5))
 K.lights(S.hexid, "0577dd081fc00002", "白天", points=[((20.9, 5, -2.8), "#fff2d8", 1.4)], ambient=("#b4cdea", 0.5))
 K.camera(S.hexid, "0548a32ad9000001", "游乐园", pos=(12.5, 1.6, -7.5), look_at=(11.5, 1.4, 4.5), fov=60, viewpoint="standing", note="站在入园广场的步道口往园区里看：步道尽头是摩天轮，左侧旋转木马，右侧摊位，远处左侧是过山车的提升坡")
-K.camera(S.hexid, "0577dd081fc00000", "游乐园-过山车排队口", pos=(7.4, 1.55, 10), look_at=(6.8, 1, 18.4), fov=60, viewpoint="standing", note="站在北侧支路尽头的过山车排队口，正对红色入口拱门往站台看：棚下折返栏杆，左侧站台，轨道从站台一路爬升再向左俯冲")
+K.camera(S.hexid, "0577dd081fc00000", "游乐园-过山车排队口", pos=(4.4, 1.55, 9.5), look_at=(3.2, 1.1, 24), fov=60, viewpoint="standing", note="站在过山车排队口拱门左柱前方的支路边斜看：右侧是红色入口拱门与棚下折返栏杆，正前方站台雨棚后是过山车的提升坡一路爬到画面上部，再向左俯冲出去")
 K.camera(S.hexid, "0577dd081fc00001", "游乐园-设施排队区", pos=(6.8, 1.55, 23.4), look_at=(6.8, 1.1, 19), fov=60, viewpoint="standing", note="站在排队区最前端的闸口回望队伍：头顶黄色遮阳棚，棚下折返栏杆，棚外是入口拱门、旋转木马与左侧的摩天轮")
 K.camera(S.hexid, "0577dd081fc00002", "游乐园-长椅休息区", pos=(21.2, 1.55, -7.4), look_at=(20.9, 0.79, -2), fov=60, viewpoint="standing", note="站在休息区南侧的步道边，看树荫下朝南的公园长椅与花坛，远处左侧是套圈摊和摩天轮")

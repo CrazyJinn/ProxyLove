@@ -1,5 +1,4 @@
 # 康复中心 / 康复中心-前台  (Blender 5.2 LTS)
-# 由 migrate_build_kit.py 从 blend_lib 脚本转成 scene_kit：物件、灯、相机与原脚本一一对应，坐标是平面图坐标。
 import bpy, scene_kit as K
 
 S = K.spot("053c967372800000")    # 康复中心-前台
@@ -24,7 +23,7 @@ S.mesh("recep_chair_armpost_l", "接待转椅", *K.box(0.05, 0.2, 0.06), pos=(-1
 S.mesh("recep_chair_armpost_r", "接待转椅", *K.box(0.05, 0.2, 0.06), pos=(-1.295, 0.58, -4.51), color="#3a3d42", material="金属")
 S.mesh("recep_chair_armpad_l", "接待转椅", *K.box(0.08, 0.04, 0.27), pos=(-1.905, 0.7, -4.52), color="#1c1e22", material="塑")
 S.mesh("recep_chair_armpad_r", "接待转椅", *K.box(0.08, 0.04, 0.27), pos=(-1.295, 0.7, -4.52), color="#1c1e22", material="塑")
-S.mesh("logo_wall", "机构形象墙", *K.box(3.4, 1.4, 0.02), pos=(0.5, 1.8, -4.21), color="#4a7086", material="金属")
+S.mesh("logo_wall", "机构形象墙", *K.box(2.1, 1.4, 0.02), pos=(-0.15, 1.8, -4.21), color="#4a7086", material="金属")
 S.mesh("bench", "候诊凳", *K.box(0.5, 0.06, 2), pos=(3.7, 0.42, -9.25), color="#9c8f7f", material="原木")
 S.mesh("bench_back", "候诊凳", *K.box(0.06, 0.4, 2), pos=(3.96, 0.68, -9.25), color="#9c8f7f", material="原木")
 S.mesh("bench_leg1", "候诊凳", *K.box(0.46, 0.42, 0.05), pos=(3.7, 0.21, -8.4), color="#7d7266", material="金属")
