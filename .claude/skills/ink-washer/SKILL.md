@@ -43,6 +43,7 @@ python $R wash --events-ready                     # 图上轻小说已交、修�
 python $R assemble --section <section_id> [--full-branches] [--no-polish] [--dry-run]   # 拼节：就绪的节 → 节级 ink，Section 0 / -1 → 10
 python $R check --event <event_id>                # 对事件级 ink 跑门禁（零 LLM）
 python $R check --section <section_id>            # 对节级 ink 跑门禁（零 LLM）
+python $R relay --event <event_id> [--dry-run]   # 转写待审的事件级 ink：P5 角色的说话行改成代述行 `旁白:【角色名】:原话`（零 LLM、不写图）
 ```
 
 - stdout 只有一个 JSON 对象，原样转述；过程日志走 stderr。一次洗稿通常一两分钟（调模型，可能重试几遍）。

@@ -196,7 +196,7 @@ python 99_game/tools/chapter_packs_updater.py '<stem>' \
 
 ## 参考文档
 
-- 台词.ink 方言（人读定稿）与图行投影：[script_splitter.py](../section-voice-publisher/scripts/script_splitter.py)（parse_ink——机器侧权威；方言规范见 [ink方言规范.md](../chapter-dialoguer/references/ink方言规范.md)）+ [merge_sections_to_chapter.py](../../../99_game/tools/merge_sections_to_chapter.py)（graph_lines_to_doc 图行投影）
+- 台词.ink 方言（人读定稿）与图行投影：[script_splitter.py](../section-voice-publisher/scripts/script_splitter.py)（parse_ink——机器侧权威；方言规范见 [ink方言规范.md](../section-voice-publisher/references/ink方言规范.md)）+ [merge_sections_to_chapter.py](../../../99_game/tools/merge_sections_to_chapter.py)（graph_lines_to_doc 图行投影）
 - 节合并工具：[99_game/tools/merge_sections_to_chapter.py](../../../99_game/tools/merge_sections_to_chapter.py)（图行 → 1 章 JSON）
 - manifest 生成器：[99_game/tools/manifest_builder.py](../../../99_game/tools/manifest_builder.py)（--rebuild 全量图驱动）
 - 章资源清单更新器：[99_game/tools/chapter_packs_updater.py](../../../99_game/tools/chapter_packs_updater.py)

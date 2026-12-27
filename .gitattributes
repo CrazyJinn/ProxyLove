@@ -1,4 +1,7 @@
 # 与 Harness 仓库的 fingerprint.py 副本保持字节一致（该文件被跨仓库一致性测试逐字节比对）
 .claude/scripts/fingerprint.py text eol=lf
-# 同理：台词.ink 解析器是工作区 Harness 的 ink-washer 逐字节拷贝的门禁依据
+# 同理：台词.ink 解析器与行分类、量化规则是工作区 Harness 的 ink-washer 逐字节拷贝的门禁依据
 .claude/skills/section-voice-publisher/scripts/ink_parser.py text eol=lf
+.claude/skills/section-voice-publisher/scripts/ink_line_rules.py text eol=lf
+# 方言规范里的「写法速览」是洗稿器系统提示的源，同样被逐字节比对
+.claude/skills/section-voice-publisher/references/ink方言规范.md text eol=lf

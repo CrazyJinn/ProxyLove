@@ -6,7 +6,7 @@ branch_stitch / cond_stitch / rejoin_stitch / external_stitches
                             分支落点的 stitch 名怎么取（选择去向 br_… / 挂条件事件 cd_… / 汇流 …_rejoin）
 _stage_lint                 舞台时序回放（撞槽覆盖换绘 / 双轨同框是 ERROR，其余 WARNING）
 ensure_no_placeholders      split 门禁：含 llm: 占位的定稿拒绝拆分
-方言规范：Asset 的 .claude/skills/chapter-dialoguer/references/ink方言规范.md（本模块是它的机器侧权威）。
+方言规范：Asset 的 .claude/skills/section-voice-publisher/references/ink方言规范.md（本模块是它的机器侧权威）。
 工作区 Harness 的 ink-washer 逐字节拷贝本文件做洗稿门禁——两边必须保持字节一致，改任何一边都要同步另一边。
 
 行型（parse_ink 的 row dict：op/who/text/kind/bed/options/scene_block_id）：say / narrate / transition（sfx:）/
@@ -474,7 +474,7 @@ def parse_ink_text(text: str, external=None) -> dict:
                          "text": m.group(2).strip(), "scene_block_id": cur_block})
             continue
         raise ValueError(f"台词.ink 第 {n} 行无法解析：{raw!r}"
-                         "（方言规范见 chapter-dialoguer references/ink方言规范.md）")
+                         "（方言规范见 section-voice-publisher references/ink方言规范.md）")
     _flush_choices()
     if not blocks:
         raise ValueError("台词.ink 缺场景块标记行（=== <scene_block_id> // <Scene 名>（<时段>））")

@@ -1,7 +1,7 @@
 """台词.ink 拆分对齐进图（Section → 逐句 LineAudio，produces{order} 大间距排序）。
 
 section-voice-publisher 第一步「拆分进图」的唯一实现。把已确认定稿（Section.status=11 的
-台词.ink，人读 ink 方言——规范见 chapter-dialoguer references/ink方言规范.md）幂等
+台词.ink，人读 ink 方言——规范见同目录上一层的 references/ink方言规范.md）幂等
 拆分为图节点：
 
   parse_ink 解析 台词.ink（方言 v4，标准合法 ink：ASCII knot/stitch 标识符、knot 行尾

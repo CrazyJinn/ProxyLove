@@ -202,7 +202,8 @@ status=10 的行进 dashboard 审批中心「逐句音频审」（按节分组�
 
 ## 参考文档
 
-- 拆分对齐：[script_splitter.py](scripts/script_splitter.py)（parse_ink/align/split——台词.ink↔图行对齐与 order 中点的唯一实现；方言规范见 chapter-dialoguer references/ink方言规范.md）
+- 拆分对齐：[script_splitter.py](scripts/script_splitter.py)（parse_ink/align/split——台词.ink↔图行对齐与 order 中点的唯一实现）
+- 台词.ink 方言规范：[references/ink方言规范.md](references/ink方言规范.md)——方言规则的唯一出处，行型、写法、分支、舞台、过场记号与量化门禁只在这里写；[ink_parser.py](scripts/ink_parser.py) 与 [ink_line_rules.py](scripts/ink_line_rules.py) 是它的机器侧实现，改规则改规范、再同步实现
 - 选绘建边：[portrait_binder.py](scripts/portrait_binder.py)（candidates/apply——候选池与 `LineAudio-[:uses]->StandingIllustration` 边的唯一实现）
 - 挑行与绑定：[voice_bundler.py](scripts/voice_bundler.py)（make_voice_key / tasks-from-graph --nodes / bind-graph）
 - 基线音色设计：[char-voice-design](../char-voice-design/SKILL.md)（VoiceDesign 生成）
