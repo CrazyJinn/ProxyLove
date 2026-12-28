@@ -1,4 +1,4 @@
-Using Python 3.14.4 environment at: .venv-qwen
+# Python 3.14；环境在 env/.venv-qwen，torch / torchaudio 从 D:/model 下的本地 wheel 装
 accelerate==1.12.0
 annotated-doc==0.0.5
 annotated-types==0.8.0
