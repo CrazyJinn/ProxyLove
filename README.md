@@ -1,6 +1,8 @@
 # 代恋 - 编排 Agent 流程图
 
-> **本文定位**：可视化 [.claude/agents/](.claude/agents/) 编排层 Agent（四链 `char-design` / `scene-design` / `plot-design` / `event-design`）与 [.claude/skills/](.claude/skills/) 叙事事件链 skill（`event-ideator` 共识提出 + `event-stager` 拆解定稿 + `suggest-consumer` 严检执行）的执行流程（[§3](#叙事事件生产流程五步)），统一用**时序图**表达。
+> **本仓是数据仓**：`.claude/`（编排 agent / 生产 skill / 公用脚本）在同工作区的 **game-builder** 仓（Claude Code 在那边跑，经其 settings.json 的 `asset_root` 指回本仓读写产物）；本仓只有 Schema、剧情数据、美术、声音、剧本与 `99_game/`。下文的流程说明仍以 skill 为视角，路径一律以 game-builder 为准。
+
+> **本文定位**：可视化 [.claude/agents/](../game-builder/.claude/agents/) 编排层 Agent（四链 `char-design` / `scene-design` / `plot-design` / `event-design`）与 [.claude/skills/](../game-builder/.claude/skills/) 叙事事件链 skill（`event-ideator` 共识提出 + `event-stager` 拆解定稿 + `suggest-consumer` 严检执行）的执行流程（[§3](#叙事事件生产流程五步)），统一用**时序图**表达。
 >
 > - **审批流程独立成节**（[§2](#2-审批流程)），不在各 Agent 时序图里展开——时序图只画"生产调度"主线，遇到待审就用 `⏸ 待审 → 批准` 一行带过并引用 §2。
 
@@ -470,10 +472,12 @@ sequenceDiagram
 
 ## 项目文件夹结构
 
-> 目录前缀的数字是**流水线阶段编号**（创作输入 `00_` → 叙事数据 `01_` → 剧情数据 `02_` → 美术 `06_/07_` → 声音 `13_/14_/15_` → 剧本 `25_` → 成品 `99_`），按编号即可判断某产物在链路中的位置。**id 锚定**：产物目录/文件名/运行时键一律用节点 id 的 **hexid**（`to_hexid(id)` 16 位小写 hex，`snowflake_base62.py`，与 Base62 互逆）——节点 name/title 改名零漂移，显示名查图。`.claude/` 是 Claude Code 自动化层（skill / agent / 脚本），`env/` 是声音链隔离环境（gitignore）。人工治理后台不在本仓库（独立项目 dailian-dashboard，共享同一图数据库）。
+> 目录前缀的数字是**流水线阶段编号**（创作输入 `00_` → 叙事数据 `01_` → 剧情数据 `02_` → 美术 `06_/07_` → 声音 `13_/14_/15_` → 剧本 `25_` → 成品 `99_`），按编号即可判断某产物在链路中的位置。**id 锚定**：产物目录/文件名/运行时键一律用节点 id 的 **hexid**（`to_hexid(id)` 16 位小写 hex，`snowflake_base62.py`，与 Base62 互逆）——节点 name/title 改名零漂移，显示名查图。`.claude/`（skill / agent / 脚本）在 game-builder 仓，不在本仓；`env/` 是声音链隔离环境（gitignore）。人工治理后台不在本仓库（独立项目 dailian-dashboard，共享同一图数据库）。
 
 ```
 代恋/
+├── （.claude/ 不在本仓：agents / skills / scripts 在 ../game-builder/，见该仓 README）
+│
 ├── .claude/                          # Claude Code 自动化层
 │   ├── agents/                       # 编排 agent：char-design / scene-design / plot-design
 │   ├── scripts/                      # 公用脚本：cypher_exec.py · snowflake_base62.py（-x hexid 转换）· 场景背景 Blender 链（blend_run.py 驱动 / blend_rules.py / svg_plan.py / scene_kit.py / blend_build.py / blend_check.py / blend_section.py / blend_render.py / prompt_i2i.py）· suggest_round.py · migrate_id_anchoring.py（一次性迁移）
