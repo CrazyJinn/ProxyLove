@@ -12,7 +12,7 @@
 | description | 描述 | string | 否 | 一句空间描述（这是什么区域，如「地铁车厢内部」）；视觉与剧情不写 |
 | dsl_path | DSL 路径 | string | 否 | `07_场景美术/<location_id>/<spot_id>/<spot_id>.build.py`（hexid 段；该 spot 的空间脚本相对路径，文件名=本节点 id）。**挂靠单元 = Spot（建模单元，通常即物理房间）**：同一物理空间的叙事细分优先吸收为同 Spot 多 Scene（同一脚本里多一个相机），确需拆 zone Spot（≈新物理空间）时才产新文件。**以 `.build.py` 结尾 = 该 spot 已建模**——脚本是这个 Spot 的空间事实真源（近场物件、每个 Scene 的灯与相机；所在地点的布局在上一级的 `<location_id>.svg` 平面图里），其 realizes 的全部 Scene 出图走 Blender 链（渲染参考图 → 脚本拼提示词 → 图生图）；为空走自由文本组装（回退面） |
 
-> Spot 不参与生产流水线（无 status 字段——待细化缺口由结构表达：有 name/kind 无 realizes 出边即占位骨架，scene-designer 圈定消化）。创建纪律：证据明确命中唯一既有 zone 时自动归组；歧义点（多 zone 命中/粒度歧义/证据不足）须人工敲定（禁止硬猜）。整点需求由短名=Location 名的整点 zone 承载。
+> Spot 不参与生产流水线（无 status 字段——待细化缺口由结构表达：有 name/kind 无 realizes 出边即占位骨架）。**Spot 由 event-stager 随拆拍建占位**（事件缺 sub 锚定的机位就建 Spot + Scene 占位并对用户整体拍板，交互式与无人值守同）；scene-designer 不建 Spot、不写 anchored_at，只消化这里建好的占位（补 description、画进平面图、写脚本、登记 dsl_path）。整点需求由短名=Location 名的整点 zone 承载。
 > zone Spot 与同名 Scene 不冲突（label 不同且 realizes 边显式连接）。
 
 ---

@@ -32,7 +32,7 @@ suggest-consumer      → 同名 _建议.json（lint 全 PASS）
 |---|---|
 | 新想法/锚点：char 名/id、base event id/title、arc 故事线；用户说「想事件」「启发事件」「敲定事件」「新增事件」「建故事线」「故事线对账」 | `Skill event-ideator <入参>` |
 | 共识文档：`*_共识.md` 路径；用户说「细化这个共识」「消化共识」「继续拆」 | 先 Bash 查同日期同主题 `_定稿.md` / `_建议.json` 是否已存在（存在 = 已拆解/已消费，汇报防重，不重跑）→ 无则 `Skill event-stager <共识文档路径>` |
-| 图中事件：event id/title 列表或时间窗；用户说「细化」「重拆」「补拆这批事件」 | `Skill event-stager <id/title/时间窗>`（图模式） |
+| 图中事件：event id/title 列表或时间窗；用户说「细化」「重拆」「补拆这批事件」；**「归组」「把这几场归到某机位」「给这事件加个房间」**（事件归组与 Spot 占位的创建只归 event-stager，scene 侧不做） | `Skill event-stager <id/title/时间窗>`（图模式） |
 | 待消费：用户说「消费草稿」「组装建议」「严检定稿」「执行写回」 | `Skill suggest-consumer <文档路径>`（无路径时按该 skill 的扫描规则找最新文档） |
 | 占位人物细化：共识/定稿路径（由本 agent 在推进中自行检测，或用户说「细化占位」「细化这个人物」「给 X 补常驻地」）；char 名/id 点名（存量治理） | `Skill entity-refiner <文档路径 或 char 名/id>` |
 | **驳回返修**：指令以「返修：event_id=」开头、带一段驳回意见（Harness 推进器拉起的无人值守会话；人或 dashboard 也可以这样点名） | `Skill event-stager <事件 id>`（返修入口）→ 同轮连推 `Skill suggest-consumer <返修定稿>`（返修模式） |

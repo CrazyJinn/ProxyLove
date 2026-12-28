@@ -2,7 +2,7 @@
 name: scene-designer
 description: |
   维护一个地点的空间事实，把 Scene 写到 status=1：画 Location 的平面图（svg，布局真源），写 Spot 脚本（原生 bpy 经 scene_kit 登记——近场物件、灯、每个 Scene 一个相机），读数自检，房间太空就补常规家具，桌椅板凳的形制与材质跟场所的氛围走。出图归 scene-layer-designer，本 skill 不出图。
-  在需要给某地点画平面图或建模、给已有地点追加机位、消化 status 为 0 / -1 的 Scene 占位、房间太空要补家具（轻审驳回说「空」「东西少」，或读数把「家具占画幅」判空）、家具不合这个场所要换（轻审说「椅子不对」「不像酒吧」，或出图前被拦回）、按主审或驳回意见改机位与构图、平面图改过之后对齐脚本、或交互式把事件归组到机位时使用。用户只说「这间屋太空」「机位不对」「酒吧里不该是木头椅子」「给某某画个平面图」也是它，不用非得提「场景设计」。入参是 Location 或 Spot 的 id / 名，后面可以跟一句来意或驳回意见；scene-design agent 与 Harness 推进器按它派发。
+  在需要给某地点画平面图或建模、给已有地点追加机位、消化 status 为 0 / -1 的 Scene 占位、房间太空要补家具（轻审驳回说「空」「东西少」，或读数把「家具占画幅」判空）、家具不合这个场所要换（轻审说「椅子不对」「不像酒吧」，或出图前被拦回）、按主审或驳回意见改机位与构图、平面图改过之后对齐脚本时使用。用户只说「这间屋太空」「机位不对」「酒吧里不该是木头椅子」「给某某画个平面图」也是它，不用非得提「场景设计」。事件归组（把事件归到机位、建 Spot）不归这里，归 event-stager。入参是 Location 或 Spot 的 id / 名，后面可以跟一句来意或驳回意见；scene-design agent 与 Harness 推进器按它派发。
 argument-hint: <location_id 或 Location 名（兼容 spot_id/spot 名），可跟一句来意或驳回意见>
 arguments:
   - location
@@ -15,7 +15,7 @@ allowed-tools: Read, Bash, Write, Edit, AskUserQuestion
 
 - **空间事实有两层真源**：Location 的平面图管布局——楼层、房间、门窗，只在这里写一次；Spot 脚本管这个 Spot 的近场物件、灯和相机。
 - **Scene 是 Spot 脚本里的一个相机**。图上的 Scene 节点只放叙事文字：时段、氛围、陈设。
-- **本 skill 是唯一写入点**，写四样：平面图与脚本、Scene 的内容与 status、Spot 的 `dsl_path`、事件的 `anchored_at` 归组。
+- **本 skill 是唯一写入点**，写三样：平面图与脚本、Scene 的内容与 status、Spot 的 `dsl_path`。**不建 Spot、不写 `anchored_at`**——事件归组与 Spot / Scene 占位的创建归 event-stager（交互式与无人值守同）。
 - **所有地点都走这条链**：没有别的建模方式。
 - **出图不归这里**：渲染、提示词、图生图由 scene-layer-designer 做。
 
@@ -37,18 +37,17 @@ allowed-tools: Read, Bash, Write, Edit, AskUserQuestion
 | **换家具** | 主审或驳回意见说家具不对、不像这个场所（「椅子不对」「这不是酒吧该有的凳子」）；入参带一句「家具不合场所」；画内家具的名字放到哪个场所都一样（椅子、木靠背椅） | 1c、1e | 2d 换家具 → 2e | 受影响图层置 -1 | §3、§7，加 furniture.md |
 | **改构图** | 主审或驳回意见点了物件、机位 | 1c、1e | 2c 或 2d 改 → 2e | 受影响图层置 -1 | §3、§5、§7 |
 | **平面图改过了** | 入参带这句话 | 1d、1e | 2d 对齐脚本 → 2e | 受影响图层置 -1 | §8、§7 |
-| **事件归组** | 入参是地点，1b② 查出未归组的事件 | 1a、1b | 2a → 2b 起 | Spot、`anchored_at`、Scene | §2–§7 |
 
 两种跑法，只差三处：
 
 | | 交互式 | 无人值守 |
 |---|---|---|
 | 怎么认 | 用户直呼，或会话另一端有人 | Harness 推进器以无头会话拉起，系统提示词注明「无人值守」 |
-| 事件归组（2a）、新建 Location（1f） | 照做，歧义点问用户 | 跳过，写进汇报 |
+| 新建 Location（1f） | 照做（与调用方确认） | 跳过，写进汇报 |
 | 主审 | 诊断图交给用户看，点头才进段 3 | 跳过：自己看完图、没有 FAIL 就往下 |
 | 读数自检、补家具、换家具、写图 | 一样 | 一样 |
 
-无人值守时本 skill 只消化已经存在的 Scene 占位：事件归组和 Spot / Scene 的创建归 `event-stager`。
+两种跑法都不归组事件、不建 Spot：事件归组与 Spot / Scene 占位的创建归 `event-stager`，这里只消化已经存在的 Scene 占位（交互式用户点名「加机位」时可为既有 Spot 新建 Scene，见 2b）。
 
 ## 流程（三段式：查状态 → 完成任务 → 保存结果）
 
@@ -83,19 +82,12 @@ RETURN sp.id AS spot_id, sp.name AS spot_name, sp.description AS spot_desc, sp.d
        s.vibe AS vibe, s.deco AS deco
 ORDER BY spot_id, scene_id LIMIT 200;
 
-// ② 未归组事件（归组对象。Event 没有 description，事件内容不参与空间判断）
-MATCH (e:Event)-[:occurs_at]->(l:Location {id: '<loc_id>'})
-WHERE NOT (e)-[:refines]->(:SubEvent)-[:anchored_at]->(:Scene)<-[:realizes]-(:Spot)<-[:part_of]-(l)
-RETURN e.id AS event_id, e.title AS title, e.start_time AS start_time
-ORDER BY e.start_time LIMIT 200;
-
-// ③ 各 zone 已归组多少事件（判「既有 spot 够不够用」的量化依据）
-MATCH (l:Location {id: '<loc_id>'})-[:part_of]->(sp:Spot)
-OPTIONAL MATCH (e:Event)-[:refines]->(:SubEvent)-[:anchored_at]->(:Scene)<-[:realizes]-(sp)
-WITH sp.id AS spot_id, sp.name AS spot, sp.kind AS kind, sp.dsl_path AS dsl_path,
-     collect(DISTINCT e.title) AS titles
-RETURN spot_id, spot, kind, dsl_path, size(titles) AS grouped_cnt, titles[..5] AS sample
-ORDER BY grouped_cnt DESC;
+// ② 各 Scene 挂了哪些拍（需求上下文：这个机位为谁而设；只读，不据此归组或改挂）
+MATCH (l:Location {id: '<loc_id>'})-[:part_of]->(sp:Spot)-[:realizes]->(s:Scene)
+OPTIONAL MATCH (sub:SubEvent)-[a:anchored_at]->(s)
+WITH s, collect(sub.title) AS subs, collect(a.detail) AS details
+RETURN s.name AS scene, subs, [d IN details WHERE d IS NOT NULL | d] AS details
+ORDER BY scene LIMIT 200;
 ```
 
 **1c. 找脚本**：1b① 的 `dsl_path` 以 `.build.py` 结尾就用它；为空就按约定路径找磁盘 `07_场景美术/<loc_id>/<spot_id>/<spot_id>.build.py`（目录名与文件名都是节点 id）。磁盘上已有的脚本必须复用——空间只建模一次。
@@ -110,7 +102,7 @@ D:/python/python.exe .claude/scripts/blend_run.py status --loc <loc_id>
 
 一行一个机位：`gate=` 门禁结论、`render=` 参考图新旧、`layer=` 图层状态、`cover=` 家具占画幅、`empty=1` 房间太空。还没写过脚本的地点门禁是 `NOCHECK`；地点下面一个 Scene 都没有时这条命令直接退出，照常往下走。
 
-**1f. Location 不存在时**：与调用方确认后只新建 Location，不连带建 Spot——Spot 由 2a 按事件证据决定。无人值守时不新建，写进汇报。
+**1f. Location 不存在时**：与调用方确认后只新建 Location，不连带建 Spot——Spot 由 event-stager 建占位。无人值守时不新建，写进汇报。
 
 ```cypher
 MERGE (l:Location {name: '<Location名>'})
@@ -121,27 +113,15 @@ MERGE (l:Location {name: '<Location名>'})
 
 新地点从零建模的顺序：2b 给 Scene 补字段 → 2c 定机位 → 2d 画平面图、写脚本 → 2e 读数自检 → 2f 太空就补家具 → 段 3 写图。已有脚本的地点只走其中改动涉及的那几步，但 2e 每次都要跑。
 
-**2a. 事件归组**（对 1b② 的未归组事件逐个判；没有就直接到 2b）
+**2a. 事件归组：不在本 skill。** 入参地点下若有未归组 / 未细化的事件，只在汇报里列出并指向 event-design（event-stager 拆拍时建 Spot / Scene 占位并锚 `anchored_at`），不归组、不建 Spot、不改挂。平面图上「有事件、没 Spot」的房间画成占位房间（W06，预期态）。
 
-> 无人值守跳过本步：未归组、未细化的事件只在汇报里列出，不归组、不新建 Spot / Scene。
+**2b. Scene 复用 / 新建 / 补全**（按每个 Spot 决定）：
 
-1. **抽空间线索**：从 Location.description、既有 Spot 的 name / description、事件 title 里找线索词（「电脑桌前」「点餐台」「床铺」）。演出拍的 description 属叙事层，不作空间证据。
-2. **线索只指向一个既有 zone** → 自动归组，不打扰：给事件的拍建 `anchored_at`（SubEvent → 该 zone 拍定的机位 Scene）。归组即拍机位：优先复用既有 Scene，线索指向时段或版本差异才新建；`detail` 写线索词。判「命中」要有三条旁证，汇报里列明：① 语义重合；② 该 zone 已有 Scene，归过去就有现成机位；③ 该 zone 已归组的事件数没有过载。
-3. **有歧义就停下问**（AskUserQuestion）：
-   - 触发面：线索对得上多个 zone；粒度两可——拆新 zone，还是同 Spot 多加一个 Scene；线索笼统，得拆 zone。
-   - 候选：按事件语义拟 1–3 个 zone 方案，其中有「整点 zone」（短名 = Location 名，整个 Location 一个 Spot）；Other 由工具自带。
-   - 多选：事件归入最贴切的一个，其余勾中的建为预留（没有归组事件的 zone 在 2b 记「暂不出图」）。
-   - 提问纪律：每题给推荐项，理由要可归因（如「零拆分成本」），不说「我觉得」；查得到的事实不问用户，只问取舍；同一 Location 同模式的事件并成一题；一题一答，后一题依赖前一题的答案（先选拆不拆，再问 zone 名——name 是人读显示名，不锚定目录）。
-4. **照敲定结果执行**：新建 zone Spot（`<Location名>-<区域>`，kind='zone'；整点 zone 的区域段就是 Location 名），连 part_of 与 anchored_at；或归入选定的既有 zone。没有空间线索的归组一律经这一步敲定，不做自动兜底。
-5. **粒度**：同一物理空间的叙事细分，优先做成同 Spot 多 Scene（机位、时间窗的版本）；拆 zone Spot 意味着新物理空间、新脚本，确有必要才拆。「新建 zone 要出一张图」对「归到既有 zone 零成本」，写进推荐理由与汇报。
-
-**2b. Scene 复用 / 新建 / 补全**（按归组后的每个 Spot 决定）：
-
-- **已有 Scene 覆盖了事件集与时间窗** → 复用（幂等）。看 Scene 的版本语义（时段、氛围）是否覆盖事件需求，不为已有覆盖重复建 Scene。
+- **已有 Scene 覆盖了需求与时间窗** → 复用（幂等）。看 Scene 的版本语义（时段、氛围）是否覆盖需求，不为已有覆盖重复建 Scene。
 - **status 0 的占位** → 字段照下面的依据写全。**status -1** → 重新生成并覆盖，不因字段已有值而跳过。
-- **zone Spot 有归组事件** → 建 Scene realize 之：Spot 提供空间语义，Scene 只补视觉维度。
-- **zone Spot 没有归组事件** → 记「暂不出图」，不建 Scene。
-- **整点 zone 有归组事件** → 建整点 Scene（name = Location 名）。
+- **Spot 下有 Scene 占位（stager 建的）** → 消化它：Spot 提供空间语义，Scene 只补视觉维度。
+- **Spot 没有 Scene** → 不建，记「暂不出图」；哪个事件用到由 stager 建占位。交互式用户点名「给这个 spot 加机位」时才新建 Scene realize 之（同一物理空间的叙事细分优先同 Spot 多 Scene；拆 zone Spot 意味着新物理空间、新脚本，确有必要才拆——拆 zone 归 stager 建占位）。
+- **整点 zone 有 Scene 占位** → 消化整点 Scene（name = Location 名）。
 - **时间窗版本**（更新设备前 / 后、有赛 / 空场）→ 同一 Spot 下多个 Scene，版本语义写在 Scene 名与字段里，不另建 Spot。
 
 对要写字段的 Scene，**先 Read [Scene.md](../../../00_init/Schema/场景美术/Scene.md)**：字段全集、类型与写法以该表为准，不凭记忆写。时段自 Event.start_time 推导。
@@ -202,21 +182,9 @@ blend 与诊断图在工作目录 `.tmp/scene-bg/<loc_id>/`，每次运行重画
 
 **写图纪律**：多条语句用 `;` 分隔、`--multi` 单事务执行——只靠换行分隔时只有首条生效，退出码还是 0；写后读回核对。
 
-#### Spot 新建与事件归组（2a 建了新 Spot 或归组了事件才写）
+#### Spot 不由本 skill 建
 
-```cypher
-// 新建 zone Spot（MERGE 锚 id：name 可改名，不建重复节点；整点 zone 同型，区域段 = Location 名）
-MERGE (sp:Spot {id: '<snowflake_id>'})
-  ON CREATE SET sp.name = '<Location名>-<区域>', sp.kind = 'zone', sp.description = '...';
-MATCH (sp:Spot {id: '<snowflake_id>'}), (l:Location {id: '<loc_id>'})
-MERGE (l)-[r:part_of]->(sp) ON CREATE SET r.sync = false;
-// 事件归组：occurs_at → Location 恒保留；重指时只删本 Location 范围内的旧 anchored_at，跨地点事件在别的地点的归组不动
-MATCH (e:Event {id: '<event_id>'})-[:refines]->(sub:SubEvent)
-MATCH (sub)-[old:anchored_at]->(:Scene)<-[:realizes]-(sp0:Spot)<-[:part_of]-(l0:Location {id: '<loc_id>'})
-DELETE old;
-MATCH (e:Event {id: '<event_id>'})-[:refines]->(sub:SubEvent), (scn:Scene {id: '<scene_id>'})   // 目标 = 该 zone 拍定的 Scene；变量不跨 ; 语句，sub 在本语句内绑定
-MERGE (sub)-[r:anchored_at]->(scn) ON CREATE SET r.detail = '<线索词>', r.sync = false;
-```
+Spot 节点与 `part_of`、`anchored_at` 归 event-stager（占位随拆拍建好）。本 skill 对 Spot 只写一个字段：`dsl_path`（见下）。画平面图时房间 `data-spot` 填 stager 建的 Spot id；还没 Spot 的房间画成占位房间，不建节点。
 
 #### Scene 写入（MERGE 节点 + realizes 边，status=1）
 
@@ -238,7 +206,7 @@ SET sp.dsl_path = '07_场景美术/<loc_id>/<spot_id>/<spot_id>.build.py';
 ```
 
 - 新建 Scene 创建即 `status = 1`（已完成，无审批）。
-- realizes 重建时先清后建（幂等，写法同上面删除 anchored_at 的语句）。Scene 节点不删，层链由 scene-layer-designer 管理。
+- realizes 重建时先清后建（幂等：先 DELETE 本 Spot 到该 Scene 的 realizes，再 MERGE）。Scene 节点不删，层链由 scene-layer-designer 管理。
 - Scene 节点不持有 `dsl_path`。
 
 #### 构图变了就作废
@@ -258,12 +226,12 @@ SET sl.status = -1;
 
 #### 验收
 
-- 归组：本 Location 的 occurs_at 事件要么已归组，要么在汇报里列「暂不归组（原因）」。
+- Spot：本 Location 下每个 Spot 要么已登记 `dsl_path`（建模过），要么在汇报里列「暂不出图」；未归组 / 未细化的事件（若有）只列出并指向 event-design，不归组。
 - Scene：每个新建 Scene 恰好 1 条 realizes 入边；realize 整点 zone 的 Scene 是整点 Scene（name = Location 名）。
 - 脚本：`blend_run.py check` 没有 FAIL；`CHECK_LOC` 里没有出房、挡着门洞的物件；脚本里的每个相机与图上 Scene 一一对应；源 Spot 的 `dsl_path` 已登记且以 `.build.py` 结尾。
 - 3 轮自检修不好的机位逐个挂起，列进汇报。
 
-汇报写清四样：归组了哪些事件（新建 zone / 归入既有 zone）、复用与新建了哪些 Scene（status=1）、哪些 zone 暂不出图、每个机位的读数结论（过，或挂起及原因）；作废了哪些图层也点名。
+汇报写清四样：复用与新建了哪些 Scene（status=1）、哪些 zone 暂不出图、每个机位的读数结论（过，或挂起及原因）、要交给 event-design 的未归组事件（若有）；作废了哪些图层也点名。
 
 ## 参考文档
 

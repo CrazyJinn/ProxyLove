@@ -295,7 +295,7 @@ sequenceDiagram
     Note over A,BGM: ② 逐 Location 按依赖顺序委派 Skill
     loop 每个待办 Location
         A->>Scene: Skill scene-designer location_id
-        Note right of Scene: 定位 Location → 聚合 occurs_at 事件<br/>→ Spot 够用性推理 + anchored_at 直挂 Scene(归组即拍机位)<br/>（新增 zone / 歧义点提问敲定）<br/>→ 按事件复用/新建 Scene（新建立机位）<br/>→ 写 build 脚本（blend_run.py all：组装、门禁、渲染）<br/>→ MERGE 写 status + Spot 登记 dsl_path
+        Note right of Scene: 定位 Location → 读 event-stager 建好的 Spot / Scene 占位<br/>（归组与 Spot 创建归 event-stager，本 skill 不做）<br/>→ 复用/补全 Scene 字段（用户点名加机位时新建）<br/>→ 写 build 脚本（blend_run.py all：组装、门禁、渲染）<br/>→ MERGE 写 status + Spot 登记 dsl_path
         Scene-->>A: Scene → 1
 
         A->>Layer: Skill scene-layer-designer scene_id
@@ -441,7 +441,7 @@ sequenceDiagram
 
 | Skill | 阶段 | 功能 | 主要产出 | 读写图 / 写 status |
 |-------|------|------|---------|-------------------|
-| scene-designer | ① 场景（Location 粒度入口） | 定位 Location → 聚合 occurs_at 事件 → Spot 够用性推理 + anchored_at 直挂 Scene（新增 zone / 歧义点提问敲定；归组即拍机位）→ 按事件复用/新建 Scene（新建立机位）→ 写 build 脚本并过门禁（blend_run.py，自修至多 5 轮） | Scene 字段 + build 脚本 + anchored_at 归组 | ✅ |
+| scene-designer | ① 场景（Location 粒度入口） | 定位 Location → 读 event-stager 建好的 Spot / Scene 占位（归组与 Spot 创建归 event-stager，本 skill 不做）→ 复用/补全 Scene 字段（用户点名加机位时新建）→ 写 build 脚本并读数自检（blend_run.py，至多 3 轮） | Scene 字段 + build 脚本 + Spot.dsl_path | ✅ |
 | scene-layer-designer | ② 图层 | 场景图层（文生图/图生图） | SceneLayer prompt + 图 | ✅ |
 | scene-prompt-assembler | 纯产出 | 组装场景提示词（模式 A 自由文本——服务 dsl_path 为空的存量；Blender 链的提示词由 blend_run.py 脚本拼出） | prompt 文件 | ❌ |
 

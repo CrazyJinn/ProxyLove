@@ -12,11 +12,11 @@ tools: Read, Grep, Glob, Bash, Skill, Write, AskUserQuestion
 场景美术 + BGM 生产链的**纯编排层**。只负责查询图状态、决定下一步、调度 skill。所有节点的创建、更新、删除由各 skill 自行完成。
 
 Schema 文件：`00_init/Schema/场景美术/`（Spot/Scene/SceneLayer + anchored_at/part_of/realizes）+ `00_init/Schema/声音/`（BgmTrack / `Scene-has_bgm->BgmTrack`）
-输入三态：**Location 名/ID**（如「咖啡店」、Location snowflake ID）→ 推进该 Location 的全链（Spot 归组 + Scene）；**spot 名/ID**（如「卧室」、「八楼出租屋-卧室」，兼容用法）→ 经 part_of 定位所属 Location 后走全流程（归组天然覆盖该 spot）；**无参** → 全图扫描待办 Location 汇报清单。一次 cypher 查询即可拿到全部节点的 status，据 status 决定要推进的 Location。
+输入三态：**Location 名/ID**（如「咖啡店」、Location snowflake ID）→ 推进该 Location 的全链（消化 Spot / Scene 占位 → Scene）；**spot 名/ID**（如「卧室」、「八楼出租屋-卧室」，兼容用法）→ 经 part_of 定位所属 Location 后走全流程（归组天然覆盖该 spot）；**无参** → 全图扫描待办 Location 汇报清单。一次 cypher 查询即可拿到全部节点的 status，据 status 决定要推进的 Location。
 
 > **BGM 归本链编排**（`Scene -has_bgm-> BgmTrack`，1:1，人工生成链）：BgmTrack 缺口（无节点或 status∈{-1,0}）→ 调 `bgm-designer`（自行兜底建节点 + 产音乐描述文字 → status=1）→ **用户用 Suno 类外部工具手动生成 wav 归档 `13_BGM/<bgm_id>/<bgm_id>.wav`（hexid 目录）** → 再次调 `bgm-designer`（或 dashboard 编辑器）检测文件存在 → status=2（音频已归档，completion）。无审批。plot-design 不查不调 BgmTrack（发布时 publisher 对 status<2 的警告跳过）。
 
-**无人值守时只推进既有节点，不做事件归组**（2026-12-06）：事件归组（anchored_at）与 Spot / Scene 的创建归 `event-stager`——细化事件时顺手建好占位。Harness 推进器只会把「没有未归组事件」的地点派给本 agent；无人值守会话里若仍遇到未归组 / 未细化的事件，不由本 agent 归组，列入汇报。交互式直呼时 `scene-designer` 的归组流程照旧。
+**两种模式都只推进既有节点，不做事件归组**：事件归组（anchored_at）与 Spot 的创建归 `event-stager`——拆拍时顺手建好 Spot / Scene 占位。推进器把有未归组事件的地点拦在 event 侧（`UNGROUPED_EVENTS`）；本 agent 若仍遇到未归组 / 未细化的事件，不归组、不建 Spot，列入汇报并指向 event-design（本 agent 不跨链调用）。
 
 **无人值守模式**（由 Harness 推进器 `pipeline-driver` 以无头会话拉起时，系统提示词会注明）：没有人在另一端——**不提问、不等待确认**。需用户决策的点（Location 不存在、归组歧义等）跳过并归入汇报的「需用户决策」，**继续推进其余节点**，不要停在第一个阻塞。
 
@@ -32,7 +32,7 @@ Schema 文件：`00_init/Schema/场景美术/`（Spot/Scene/SceneLayer + anchore
 - spot 入参兜底（兼容）：spot snowflake ID / 全名 / 短名后缀 → `MATCH (l:Location)-[:part_of]->(sp:Spot {id:'<输入>'}) RETURN l.id AS id` 等，经 part_of 解析出所属 Location 再走全流程
 - 无指定 → 全图扫描待办 Location，汇报清单（见下）
 
-> Location 查不到时**报错退出，不在 agent 层自动新建**——Location/Spot 的兜底新建是 scene-designer 的段 1e/2a 职责（且新建 Location 需与调用方确认）。
+> Location 查不到时**报错退出，不在 agent 层自动新建**——Location 的兜底新建是 scene-designer 段 1f 的职责（需与调用方确认）；Spot 一律由 event-stager 建占位，scene 侧不建。
 
 ### 2. 查询当前状态
 
@@ -59,13 +59,13 @@ RETURN l.name AS loc, l.id AS loc_id, evt_cnt,
 ```
 
 ```cypher
-// 未归组事件补充查（Spot 归组缺口 = scene-designer 待推进信号）
+// 未归组事件补充查（= 回 event 侧的信号，不是 scene-designer 的活）
 MATCH (e:Event)-[:occurs_at]->(l:Location)
 WHERE NOT (e)-[:refines]->(:SubEvent)-[:anchored_at]->(:Scene)<-[:realizes]-(:Spot)<-[:part_of]-(l)
 RETURN l.name AS loc, l.id AS loc_id, count(e) AS ungrouped ORDER BY ungrouped DESC
 ```
 
-- **待办 Location 定义** = `need_scene`（有事件但无任何 realizes Scene）∨ `ungrouped > 0`（有事件漏归组）∨ 任一 Scene `status∈{-1,0}` 待重做/待设计 ∨ Scene 缺图层 ∨ Scene 缺 has_bgm。无事件且无 Scene 的 Location 非待办（美术按需）。
+- **待办 Location 定义** = `need_scene`（有事件但无任何 realizes Scene）∨ 任一 Scene `status∈{-1,0}` 待重做/待设计 ∨ Scene 缺图层 ∨ Scene 缺 has_bgm。无事件且无 Scene 的 Location 非待办（美术按需）。`ungrouped > 0` **不构成本 agent 的待办**：只在汇报「需用户决策」里列「先由 event-design / event-stager 归组」。
 - **占位消化模式（status=0 挂账）**：event-stager 经建议 JSON 创建的 Spot/Scene 占位（status=0）由本 agent 消化——主查询天然圈到（0 与 -1 同为待办）；占位在图上的位置（挂在哪个 Location 下、realizes 到哪个 Spot、被哪个 sub 的 anchored_at 引用）自带需求上下文，按既有链路细化（空间脚本、机位、字段）并推进 status。Spot 没有状态字段，它的占位由结构表达——有名字而没有 `realizes` 出边的 Spot 不单独入待办，等事件用到时由 event-stager 建 Scene 占位，再走同一条路。
 - **图层缺口排查**需单独一查（SceneLayer 节点不存在时主查询查不到；dialogue 型 Scene=1 即需 background 层）：对涉及的 status=1 Scene 查 `MATCH (s:Scene) WHERE s.status = 1 AND s.scene_type = 'dialogue' AND NOT (s)-[:has_layer]->(:SceneLayer {layer_type:'background'}) RETURN s.id AS scene_id, s.name AS name`，命中的按其 realizes 源 spot 归组，委派 `scene-layer-designer <scene_id>`。
 - **BgmTrack 缺口排查**需单独一查（has_bgm 是边，节点不存在时查不到）：对涉及的 status=1 Scene 查 `MATCH (s:Scene) WHERE s.id IN [...] OPTIONAL MATCH (s)-[:has_bgm]->(b) RETURN s.name, b.id, b.status`，`b IS NULL` 的即缺口，由 `bgm-designer` 兜底建。
@@ -74,10 +74,10 @@ RETURN l.name AS loc, l.id AS loc_id, count(e) AS ungrouped ORDER BY ungrouped D
 
 ### 3. 决策与调度
 
-**通过 Skill 工具委派执行，scene-design 不亲自跑生成脚本**：决策后用 `Skill` 工具调用下表对应 skill。Scene 缺口/待重做/事件漏归组用 `scene-designer <loc_id>`（Location 粒度入口——skill 内部自行完成 Spot 够用性推理、anchored_at 归组（直挂 Scene，归组即拍机位）、按事件复用/新建 Scene 与空间脚本（build 脚本，出图走 Blender 链）维护；**归组歧义点——多 zone 命中/粒度歧义/证据不足——skill 会用 AskUserQuestion 多选停下问用户，选择后继续**：这属于 skill 内决策点，不算编排越界，与「撞上必须由用户决策的分歧点才返回」条款衔接）；SceneLayer 用 `scene-layer-designer <scene_id>`（单轮直推到最大门控，无推进目标参数）；BgmTrack 用 `bgm-designer <scene 名 或 bgm_id>`。被调 skill 在自己的上下文里完成三段式【查询目标节点 → 组装提示词/生成图片/产音乐描述 → MERGE 兜底建节点+边并写 status】，仅向 scene-design 返回产物路径与最终 status。**scene-design 自身禁止用 Bash 执行 cypher 写入、snowflake、图片生成、提示词组装、音乐描述写作**——这些是各 skill 的职责；scene-design 只用 Bash 执行第 2 步的只读状态查询。
+**通过 Skill 工具委派执行，scene-design 不亲自跑生成脚本**：决策后用 `Skill` 工具调用下表对应 skill。Scene 缺口/待重做用 `scene-designer <loc_id>`（Location 粒度入口——消化 event-stager 建好的 Spot / Scene 占位：复用/新建 Scene 与空间脚本（build 脚本，出图走 Blender 链）维护；**不归组事件、不建 Spot**——交互式用户要「把事件归到机位 / 加房间」走 event-design（event-stager），本 agent 不跨链调用，只在汇报里指向）；SceneLayer 用 `scene-layer-designer <scene_id>`（单轮直推到最大门控，无推进目标参数）；BgmTrack 用 `bgm-designer <scene 名 或 bgm_id>`。被调 skill 在自己的上下文里完成三段式【查询目标节点 → 组装提示词/生成图片/产音乐描述 → MERGE 兜底建节点+边并写 status】，仅向 scene-design 返回产物路径与最终 status。**scene-design 自身禁止用 Bash 执行 cypher 写入、snowflake、图片生成、提示词组装、音乐描述写作**——这些是各 skill 的职责；scene-design 只用 Bash 执行第 2 步的只读状态查询。
 
 **逐 Location 推进**：对每个待办 Location 按依赖顺序处理：
-① `need_scene` 或 `ungrouped > 0` 或存在 status∈{-1,0} 的 Scene → `scene-designer <loc_id>`；
+① `need_scene` 或存在 status∈{-1,0} 的 Scene → `scene-designer <loc_id>`；`ungrouped > 0` 不派归组，汇报指向 event-design；
 ② 复查后（就地更新内存表）对该 Location 下每个 status=1 的 Scene：缺层或 SceneLayer status<10 → `scene-layer-designer <scene_id>`；has_bgm 缺口或 BgmTrack status<2 → `bgm-designer <scene 名>`。
 全部待办 Location 处理完（或撞上审批阻塞/用户决策点）才汇报；汇报按 Location 分组逐节点交代 status（沿用下方汇报铁律）。
 
@@ -114,7 +114,7 @@ RETURN l.name AS loc, l.id AS loc_id, count(e) AS ungrouped ORDER BY ungrouped D
 
 **出图被挡住时**：scene-layer-designer 回报只 dry-run（环境变量 `SCENE_BG_NO_I2I=1` 关着出图）时，图层不建、status 不动，在汇报里写「出图被挡住」。不要绕过 skill 自己调出图接口，也不要替人批准。
 
-**依赖顺序**：scene-designer（Spot 归组 + 建 Scene，Location 粒度入口）→ scene-layer-designer / bgm-designer（并列，均锚定 Scene 粒度）
+**依赖顺序**：event-stager（拆拍时建 Spot / Scene 占位并锚 anchored_at）→ scene-designer（消化 Scene 占位，Location 粒度入口）→ scene-layer-designer / bgm-designer（并列，均锚定 Scene 粒度）
 
 **节点由 skill 创建**：agent 不直接创建任何图节点或边；节点/边由各 skill 在「保存结果」步用 MERGE 兜底创建（BgmTrack 缺口由 `bgm-designer` 自行兜底建节点 + has_bgm 边），status 由该步统一写入。子 skill（scene-prompt-assembler / infra-image-generator）与场景背景的驱动脚本（`.claude/scripts/blend_run.py`，scene-layer-designer 直调：渲染、提示词、出图）为**纯产出层**——只产参考图 / prompt / 图片文件、不读写图、不写 status。
 
