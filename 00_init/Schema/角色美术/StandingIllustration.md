@@ -19,7 +19,7 @@
 
 **status 枚举**：`0` 待生成 → `10` 待审（图片完成即待审，单轮直推）→ `11` 批准
 
-**变体额度**：每套着装（IllusDesign）下非锚点变体的数量上限按所属 Character 的 `priority` 分档（表见 [Character.md](Character.md) 的 priority 六级表；未评级按 P2）。上限只在选绘兜底建新变体时校验，不按额度备货。**选绘只提需求、建占位**（2026-12-03 用户裁定）：表情变体的需求占位由选绘建（`status=0`，带 `vibe`），锚点占位由 char-illus-designer / event-stager 建；两者的图都由 `char-design` 调度 `char-stand-designer` 出（到待审为止，立绘视频仍由用户直触）。**vibe 是选绘判断贴切与否的依据**：按它的语义与台词对照，`variant_label` 只是显示名（规则见 section-voice-publisher SKILL.md 3b）；同一着装内各变体的 vibe 要在语义上区分得开。
+**变体额度**：每套着装（IllusDesign）下非锚点变体的数量上限按所属 Character 的 `priority` 分档（表见 [Character.md](Character.md) 的 priority 六级表；未评级按 P2）。上限只在选绘兜底建新变体时校验，不按额度备货。**选绘只提需求、建占位**（2026-12-03 用户裁定）：表情变体的需求占位由选绘建（`status=0`，带 `vibe`），锚点占位由 char-illus-designer / event-stager 建；两者的图都由 Harness 推进器派 `char-stand-designer` 出（到待审为止，立绘视频仍由用户直触）。**vibe 是选绘判断贴切与否的依据**：按它的语义与台词对照，`variant_label` 只是显示名（规则见 section-voice-publisher SKILL.md 3b）；同一着装内各变体的 vibe 要在语义上区分得开。
 
 > **历史注记**：`eye / brow / mouth / head_angle / hand / foot` 六个标签字段已于 2026-12-01 退役（双提示词方案：姿势的唯一载体是立绘 md 的落定态姿势段 + 伴生 motion.md，六字段表达不了朝向且与海报式组装耦合）；全部节点已清理。
 

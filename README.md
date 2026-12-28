@@ -3,6 +3,7 @@
 > **本仓是数据仓**：`.claude/`（编排 agent / 生产 skill / 公用脚本）在同工作区的 **game-builder** 仓（Claude Code 在那边跑，经其 settings.json 的 `asset_root` 指回本仓读写产物）；本仓只有 Schema、剧情数据、美术、声音、剧本与 `99_game/`。下文的流程说明仍以 skill 为视角，路径一律以 game-builder 为准。
 
 > **本文定位**：可视化 [.claude/agents/](../game-builder/.claude/agents/) 编排层 Agent（四链 `char-design` / `scene-design` / `plot-design` / `event-design`）与 [.claude/skills/](../game-builder/.claude/skills/) 叙事事件链 skill（`event-ideator` 共识提出 + `event-stager` 拆解定稿 + `suggest-consumer` 严检执行）的执行流程（[§3](#叙事事件生产流程五步)），统一用**时序图**表达。
+> **现状**：`char-design` / `scene-design` / `plot-design` 三个编排 agent 已退役，人物 / 场景 / 节三链的派发归 Harness 推进器（[world_harness/pipeline-driver](../world_harness/pipeline-driver/README.md)：按轮次直调 skill，规则表是其唯一决策源）；本文对应它们的三段时序图保留为历史设计，只有 `event-design` 一段仍是现状。
 >
 > - **审批流程独立成节**（[§2](#2-审批流程)），不在各 Agent 时序图里展开——时序图只画"生产调度"主线，遇到待审就用 `⏸ 待审 → 批准` 一行带过并引用 §2。
 
