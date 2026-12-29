@@ -1,6 +1,6 @@
 # 代恋 - 编排 Agent 流程图
 
-> **本仓是数据仓**：`.claude/`（编排 agent / 生产 skill / 公用脚本）在同工作区的 **game-builder** 仓（Claude Code 在那边跑，经其 settings.json 的 `asset_root` 指回本仓读写产物）；本仓只有 Schema、剧情数据、美术、声音、剧本与 `99_game/`。下文的流程说明仍以 skill 为视角，路径一律以 game-builder 为准。
+> **本仓是数据仓**：`.claude/`（编排 agent / 生产 skill / 公用脚本）在同工作区的 **game-builder** 仓（Claude Code 在那边跑，经其 settings.json 的 `asset_root` 指回本仓读写产物）；本仓只有创作输入、剧情数据、美术、声音、剧本与 `99_game/`；Schema 在 game-builder 的 `schema/`。下文的流程说明仍以 skill 为视角，路径一律以 game-builder 为准。
 
 > **本文定位**：可视化 [.claude/agents/](../game-builder/.claude/agents/) 编排层 Agent（四链 `char-design` / `scene-design` / `plot-design` / `event-design`）与 [.claude/skills/](../game-builder/.claude/skills/) 叙事事件链 skill（`event-ideator` 共识提出 + `event-stager` 拆解定稿 + `suggest-consumer` 严检执行）的执行流程（[§3](#叙事事件生产流程五步)），统一用**时序图**表达。
 > **现状**：`char-design` / `scene-design` / `plot-design` 三个编排 agent 已退役，人物 / 场景 / 节三链的派发归 Harness 推进器（[world_harness/pipeline-driver](../world_harness/pipeline-driver/README.md)：按轮次直调 skill，规则表是其唯一决策源）；本文对应它们的三段时序图保留为历史设计，只有 `event-design` 一段仍是现状。
@@ -484,10 +484,7 @@ sequenceDiagram
 │   ├── scripts/                      # 公用脚本：cypher_exec.py · snowflake_base62.py（-x hexid 转换）· 场景背景 Blender 链（blend_run.py 驱动 / blend_rules.py / svg_plan.py / scene_kit.py / blend_build.py / blend_check.py / blend_section.py / blend_render.py / prompt_i2i.py）· suggest_round.py · migrate_id_anchoring.py（一次性迁移）
 │   └── skills/                       # 全部生产 skill（见 §7 全部 Skill 功能概述）
 │
-├── 00_init/                          # 创作输入 + Schema（唯一事实来源）
-│   ├── Schema/                       # Neo4j Schema：四域目录（剧情/角色美术/场景美术/声音）——每节点一文件 + 各域 边.md
-│   ├── Schema总览.md                 # 总纲：结构图 / ID 规则 / 属性撰写总则 / 边全表
-│   └── migration/
+├── 00_init/                          # 创作输入（游戏概览 / 美术风格 / migration）；Schema 在 game-builder 的 schema/
 │
 ├── 01_叙事数据/                      # 历史：初始建图离线产出
 │   └── csv/                          # 实体/关系 CSV + import.cypher
