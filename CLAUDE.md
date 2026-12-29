@@ -11,9 +11,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 这个仓库是什么
 
-「代恋」的数据仓：图数据库的 Schema、剧情数据、美术与声音产物、节级剧本，以及 Godot 工程 `99_game/`。
+「代恋」的数据仓：创作输入、剧情数据、美术与声音产物、节级剧本，以及 Godot 工程 `99_game/`。
 
-生产用的 skill、脚本与 Claude Code 的项目配置在同工作区的 game-builder 仓。**Claude Code 在那边跑**，经 `gamebuilder.paths.asset_root()` 指回本仓读写。在本仓能改的是数据与 Schema；要跑生产命令去 game-builder。流水线怎么走见那边的 CLAUDE.md 与本仓的 [README.md](README.md)。
+生产用的 skill、脚本与 Claude Code 的项目配置在同工作区的 game-builder 仓。**Claude Code 在那边跑**，经 `gamebuilder.paths.asset_root()` 指回本仓读写。在本仓能改的是数据；Schema 在 game-builder 的 `schema/`；要跑生产命令去 game-builder。流水线怎么走见那边的 CLAUDE.md 与本仓的 [README.md](README.md)。
 
 ## 目录
 
@@ -21,7 +21,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 | 目录 | 放什么 | 谁写 |
 |---|---|---|
-| `00_init/` | Schema 与创作输入 | 人 |
+| `00_init/` | 创作输入，游戏概览与美术风格两份 | 人 |
 | `01_叙事数据/`、`02_剧情数据/` | 叙事与剧情的文档 | `event-ideator`、`event-stager` |
 | `06_角色美术/` | 设计图、立绘、立绘视频 | 角色链的 skill |
 | `07_场景美术/` | 平面图、Spot 脚本、各机位的背景图 | 场景链的 skill |
@@ -35,10 +35,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Schema
 
-`00_init/Schema/` 分四个域目录，每个节点一份文件，每个域一份边的文件，另有 `Schema总览.md`。它是节点、边、字段、方向、基数、sync 的唯一事实来源，写任何 Cypher 之前先读。
+Schema 在 game-builder 的 `schema/`，本仓没有它。它是节点、边、字段、方向、基数、sync 的唯一事实来源，写任何 Cypher 之前先读。
 
 - **Schema 变更须用户确认**。节点、边、字段的任何增删改都是设计决策，先单独列出变更项请用户裁定。
-- 字段的中文名在 Dashboard 的 `app/services/node_fields.py` 里是手工抄的一份，没有自动加载。改 Schema 的字段中文名时要跨仓手工同步它。
+- 字段的中文名由 Dashboard 经 `gamebuilder/schema.py` 从字典派生。字典里改了词，带括注的字段要同步 Dashboard `app/services/node_fields.py` 的 `FIELD_ZH_DIFF`。
 
 ## 99_game
 

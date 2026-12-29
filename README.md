@@ -41,13 +41,13 @@
 ```
 -1  作废重做（sync 级联重置后；看到 -1 必须重生成覆盖，禁止跳过）
  0  待处理 / 待生成
- 1  已完成（数据节点；BgmTrack 中间态=描述已产出）
- 2  归档态（BgmTrack：音频已归档）
+ 1  进行中（BgmTrack：提示词完成，wav 待外部生成）
+ 2  修订稿待重洗（只有 Event 用）
 10  待审（审批专属，等 dashboard）
-11  批准（生产节点唯一"真正完成"值）
+11  到位（有审批 = 批准；无审批 = 建档完成 / 归档）
 ```
 
-> 审批态与生产态数值隔开：生产用 `0/1/2`，审批专属 `10`/`11`。数据节点完成值 `1`（无审批）；生产节点完成值 `11`。**全图统一，无 label 专属值**。
+> 审批态与生产态数值隔开：中间态用 `0/1/2`，审批专属 `10`/`11`。完成值全图统一为 `11`，无审批的数据节点建档即到位。**全图统一，无 label 专属完成值**。
 
 ---
 
@@ -94,7 +94,7 @@ sequenceDiagram
 | Section（定稿态） | 定稿审：`0` 待定稿（成员事件草稿全部到位才能做：洗稿车道成员事件的事件级 ink 全 11、跑团车道全 11）→ 洗稿器 / dialoguer 产出 台词.ink 直写 `10` 定稿待审 → 人工批准 `11`；驳回 `10→-1`（洗稿车道由洗稿器重拼，跑团车道重走 dialoguer）；-1 亦来自成员事件草稿被作废/驳回/换稿/撤回、级联；**编辑保存即 11**（人工编辑免审） | `11`（已批）→ 节级拆分+配音 + 该节立绘推进 |
 | LineAudio（逐句音频审） | 配音完成 → 行节点 `10`（section-voice-publisher 的 bind-graph 直写，不经 submit；**行级** status 只代表音频审批） | 全部行 `11` = 该节配音完成（派生判断，无节级批准按钮；全章各节产物就绪 + 立绘全 11 才发布） |
 
-> Chapter **无 status**（结构审已取消，组章即结构就绪）；AppearanceStyle / LanguageStyle / CostumeStyle / Scene 等数据节点完成值 `1`，**无审批**。
+> Chapter **无 status**（结构审已取消，组章即结构就绪）；AppearanceStyle / LanguageStyle / CostumeStyle / Scene 等数据节点完成值 `11`，**无审批**。
 > 产物各态独立——作废 / 驳回事件草稿（Event.status→-1，或洗稿车道上换了稿重新交；所在节的定稿若在 10 / 11 一并作废——定稿只能用当前这份草稿）、驳回定稿（Section.status→-1：洗稿车道由洗稿器重拼，跑团车道 plot-design 下轮重调 dialoguer 整篇重写；行不动）、驳回单句 LineAudio 行只重配该句；上游变更的作废走 sync 级联（见 §6）。定稿支持**人工微调回路**：直接编辑 台词.ink 改单句 →「保存并同步 LineAudio」**保存即 11**（人工编辑免审，不经审批；写文件 + 对齐进图，被改句置 0 重配、未变句按 text_sha1 保留审批结果，手改不丢）。
 
 ---
@@ -172,7 +172,7 @@ sequenceDiagram
     CD->>DB: 入口查询圈占位（IllusDesign/CostumeStyle status=0；占位 Character 按缺外貌链结构判据圈定）
     SD->>DB: 入口查询圈 status=0 占位（Spot/Scene + 空间脚本细化）
     CD-->>U: IllusDesign → 10 待审 ⏸（见 §2 审批流程）
-    SD-->>U: Scene → 1（无审批）/ SceneLayer → 10 待审 ⏸（见 §2 审批流程）
+    SD-->>U: Scene → 11（无审批）/ SceneLayer → 10 待审 ⏸（见 §2 审批流程）
     end
 
     rect rgb(255, 240, 245)
@@ -193,8 +193,8 @@ sequenceDiagram
 
 | 图节点 | Skill | Status 流程 | 审批 |
 |--------|-------|------------|------|
-| AppearanceStyle / LanguageStyle | char-concept-designer（AppearanceStyle 只建空节点 + 估身高，外貌字段由用户手工填；LanguageStyle 生成内容） | -1/0 → 1 | 无 |
-| CostumeStyle | char-costume-designer | -1/0 → 1 | 无 |
+| AppearanceStyle / LanguageStyle | char-concept-designer（AppearanceStyle 只建空节点 + 估身高，外貌字段由用户手工填；LanguageStyle 生成内容） | -1/0 → 11 | 无 |
+| CostumeStyle | char-costume-designer | -1/0 → 11 | 无 |
 | VoiceDesign | char-voice-design | -1/0→10→11 | ✅ |
 | DesignSheet（首版/已有版本推进） | char-design-sheet `<char_id>` | -1/0→10→11 | ✅ |
 | DesignSheet（增量版本，剪发等永久形象变更） | char-design-sheet `<char_id> <base_ds_id> <口述改动>`（图生图：参考版设计图为底，仅变更口述维度，保持同人物脸部一致） | 新建 →10→11 | ✅ |
@@ -232,10 +232,10 @@ sequenceDiagram
     Note over A,S5: ② 按依赖顺序逐节点整体委派 Skill
     A->>S1: Skill char-concept-designer char_id
     Note right of S1: 内部三段式：查→组装→MERGE 写 status
-    S1-->>A: Appearance/Language → 1
+    S1-->>A: Appearance/Language → 11
 
     A->>S2: Skill char-costume-designer char_id
-    S2-->>A: Costume → 1
+    S2-->>A: Costume → 11
 
     A->>SV: Skill char-voice-design char_id（与 costume 无依赖，可并列）
     Note right of SV: 读 LanguageStyle 生成 instruct + 统一长句 ref_text<br/>先落盘 3 候选 ref + 9 情绪试听（Qwen3 Base）再写图
@@ -270,9 +270,9 @@ sequenceDiagram
 
 | 图节点 | Skill | Status 流程 | 审批 |
 |--------|-------|------------|------|
-| Scene | scene-designer `<location_id 或 Location 名>`（Location 粒度入口，兼容 spot 直推） | -1/0 → 1 | 无 |
+| Scene | scene-designer `<location_id 或 Location 名>`（Location 粒度入口，兼容 spot 直推） | -1/0 → 11 | 无 |
 | SceneLayer | scene-layer-designer `<scene_id>` | -1/0→10→11 | ✅ |
-| BgmTrack | bgm-designer（缺口兜底自建） | -1/0→1（描述产出）→2（用户放 wav 后检测） | 无 |
+| BgmTrack | bgm-designer（缺口兜底自建） | -1/0→1（描述产出）→11（用户放 wav 后检测） | 无 |
 
 ### 时序图
 
@@ -299,7 +299,7 @@ sequenceDiagram
     loop 每个待办 Location
         A->>Scene: Skill scene-designer location_id
         Note right of Scene: 定位 Location → 读 event-stager 建好的 Spot / Scene 占位<br/>（归组与 Spot 创建归 event-stager，本 skill 不做）<br/>→ 复用/补全 Scene 字段（用户点名加机位时新建）<br/>→ 写 build 脚本（blend_run.py all：组装、门禁、渲染）<br/>→ MERGE 写 status + Spot 登记 dsl_path
-        Scene-->>A: Scene → 1
+        Scene-->>A: Scene → 11
 
         A->>Layer: Skill scene-layer-designer scene_id
         Note right of Layer: Blender 链：blend_run.py 渲染参考图 + 脚本拼 prompt.md<br/>→ 图生图出 background.png<br/>（dsl_path 空的存量走 assembler 模式 A 自由文本）
@@ -309,7 +309,7 @@ sequenceDiagram
         A->>BGM: Skill bgm-designer scene 名（缺口或 -1/0）
         Note right of BGM: 无节点自行兜底建 BgmTrack(0)+has_bgm<br/>产音乐描述文字 → status=1
         BGM-->>A: 描述已产出（等用户外部生成 wav 归档 13_BGM/）
-        Note over A,U: 🎵 用户动作阻塞：用户生成 wav 放入后<br/>再触发 bgm-designer 检测置 2（无审批）
+        Note over A,U: 🎵 用户动作阻塞：用户生成 wav 放入后<br/>再触发 bgm-designer 检测置 11（无审批）
     end
     end
 
@@ -347,7 +347,7 @@ sequenceDiagram
 | LineAudio（逐句台词行 ×N） | `section-voice-publisher`（拆分进图 + 配音） | say 行：-1/0→10→11；非音频行拆分即 11 | ✅（逐句审） |
 | LineAudio（音频环境行 op=transition / bed_start） | `ambient-sfx-designer`（plot-design 单节聚焦在配音步之后编排） | sfx / bed 行：0→10→11 | ✅（逐句审） |
 | StandingIllustration | 占位由 `section-voice-publisher` 选绘 apply 建（uses 边 + 缺口 status=0，只提需求）；出图归 `char-design`（char-stand-designer），plot-design 不推进 | 占位 0 →（char-design）10→11 | ✅ |
-| BgmTrack | `bgm-designer`（**scene-design 编排**，plot-design 不查不调） | -1/0→1→2 | 无（手工放入文件夹即合格） |
+| BgmTrack | `bgm-designer`（**scene-design 编排**，plot-design 不查不调） | -1/0→1→11 | 无（手工放入文件夹即合格） |
 
 > `chapter-publisher`（章级发布，不写节点 status）**不在此表**——由用户直接触发，不在 plot-design 职责内。
 
@@ -432,7 +432,7 @@ sequenceDiagram
 | char-concept-designer | ① 概念 | 语言风格设计 + 外貌节点建档（只估身高，外貌字段由用户手工维护） | LanguageStyle 字段 + AppearanceStyle 空节点 | ✅ |
 | char-costume-designer | ② 着装 | 着装设计 | CostumeStyle 字段 | ✅ |
 | char-voice-design | ② 声音设计（与着装并列） | 角色基线音色多候选设计（instruct ≤60 字 + 统一长句 ref_text → 3 候选 ref + 每候选 3 情绪试听，dashboard 试听「采用」固化） | `14_声音设计/<char_id>/candidates/` + `ref.wav`（hexid 目录） | ✅ |
-| bgm-designer | 场景 BGM（scene-design 编排，亦可用户直触） | 缺口自行兜底建 BgmTrack + 生成音乐描述文字给用户 → 用户外部工具手动产 wav 归档 `13_BGM/<bgm_id>/<bgm_id>.wav`（hexid 目录）→ 检测置 2（Scene-has_bgm->BgmTrack 1:1） | BgmTrack vibe/prompt + `13_BGM/<bgm_id>/<bgm_id>.md` 文档 + wav | ✅ |
+| bgm-designer | 场景 BGM（scene-design 编排，亦可用户直触） | 缺口自行兜底建 BgmTrack + 生成音乐描述文字给用户 → 用户外部工具手动产 wav 归档 `13_BGM/<bgm_id>/<bgm_id>.wav`（hexid 目录）→ 检测置 11（Scene-has_bgm->BgmTrack 1:1） | BgmTrack vibe/prompt + `13_BGM/<bgm_id>/<bgm_id>.md` 文档 + wav | ✅ |
 | char-design-sheet | ③ 三视图 | 外貌底图设计（参考图图生图：dashboard 上传的真人参考照片为外貌基准，AppearanceStyle 有值的字段作用户的手工覆盖项压过照片、没值的维度随照片） | DesignSheet prompt + 图 | ✅ |
 | char-illus-designer | ④ 立绘设计图（+ 锚点占位） | 着装适配立绘（图生图）；设计图保存后给这套着装**建锚点占位**（`standing_anchor.py ensure`：平静立绘 `static=1`、立绘视频的首帧——只建节点不出图）。认领 stager 建的 IllusDesign 占位不建重复节点；设计图重出时把锚点置 -1 跟着重出。每套着装 1 张付费出图（锚点图归 char-stand-designer） | IllusDesign prompt + 图 + 该着装的锚点占位节点 | ✅ |
 | char-stand-designer | ⑤ 立绘（锚点 + 表情变体） | 表情/动作变体（图生图），stand_id 按需模式（变体需求由 section-voice-publisher 配音判断期选绘兜底建占位——选绘只提需求，vibe 含变体调性；锚点占位由 char-illus-designer 建）；2026-12-03 起由 char-design 按角色调度，到待审为止 | StandingIllustration prompt + 图 | ✅（char-design 调度） |
@@ -481,7 +481,7 @@ sequenceDiagram
 │
 ├── .claude/                          # Claude Code 自动化层
 │   ├── agents/                       # 编排 agent：char-design / scene-design / plot-design
-│   ├── scripts/                      # 公用脚本：cypher_exec.py · snowflake_base62.py（-x hexid 转换）· 场景背景 Blender 链（blend_run.py 驱动 / blend_rules.py / svg_plan.py / scene_kit.py / blend_build.py / blend_check.py / blend_section.py / blend_render.py / prompt_i2i.py）· suggest_round.py · migrate_id_anchoring.py（一次性迁移）
+│   ├── scripts/                      # 公用脚本：cypher_exec.py · snowflake_base62.py（-x hexid 转换）· 场景背景 Blender 链（blend_run.py 驱动 / blend_rules.py / svg_plan.py / scene_kit.py / blend_build.py / blend_check.py / blend_section.py / blend_render.py / prompt_i2i.py）· suggest_round.py
 │   └── skills/                       # 全部生产 skill（见 §7 全部 Skill 功能概述）
 │
 ├── 00_init/                          # 创作输入（游戏概览 / 美术风格 / migration）；Schema 在 game-builder 的 schema/
