@@ -50,3 +50,4 @@
 | fs_384487_phone_vibrate_surface | cell phone vibrate glass_loopable.wav | mobaudio | https://freesound.org/people/mobaudio/sounds/384487/ | CC0 | 05475bd505400017 | ch02 sec00 手机在桌面震动嗡嗡（硬质表面共振）；峰值截取 1.5s |
 | fs_704896_end_call | Old Cell End Call.wav | AlfredHitch | https://freesound.org/people/AlfredHitch/sounds/704896/ | CC0 | 05475bd505800012 | ch02 sec00 通话挂断提示音；1.0s 原样 |
 | fs_467200_phone_hangup | Phone Hangup.wav | ThunderQuads | https://freesound.org/people/ThunderQuads/sounds/467200/ | CC0 | 057edaac23800024 | ch02 sec02 与陈念通话后挂断（听筒咔哒落座；座机实录用于手机通话）；峰值截取 1.0s+尾淡出 |
+| fs_380482_chime_notification | Chime Notification | Jofae | https://freesound.org/people/Jofae/sounds/380482/ | CC0 | 05818c6578000012 | ch02 sec03 语音频道有人进场的叮响提示（单声短叮）；0.32s 原样+尾淡出 |
