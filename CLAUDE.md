@@ -27,7 +27,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | `07_场景美术/` | 平面图、Spot 脚本、各机位的背景图 | 场景链的 skill |
 | `13_BGM/` | BGM 的描述文档与音频 | `bgm-designer`，音频由人放入 |
 | `14_声音设计/`、`15_声音/` | 声音候选、配音母带、依赖清单 | `char-voice-design`、`section-voice-publisher` |
-| `25_剧本/` | 节级 `台词.ink` | Harness 的洗稿器，或 `chapter-dialoguer` |
+| `25_剧本/` | 节级 `台词.ink` | Harness 的洗稿器 |
 | `99_game/` | Godot 工程与发布工具 | 发布链；整体不入库 |
 | `env/` | 声音与环境音两条链的独立环境；不入库 | 人，清单在 `15_声音/requirements/` |
 
